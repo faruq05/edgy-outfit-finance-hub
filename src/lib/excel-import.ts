@@ -103,12 +103,12 @@ export function parseWorkbook(input: ArrayBuffer | Uint8Array): WorkbookPayload 
     const startMonth = date(settings.rows[0]?.[9]) ?? "2027-01-01";
     out.settings.push({
       id: 1,
-      inventory_opening: num(opening?.rows[6]?.[1]) ?? 0,
-      accessories_opening: num(opening?.rows[7]?.[1]) ?? 0,
-      assets_opening: num(opening?.rows[8]?.[1]) ?? 0,
-      receivable_opening: num(opening?.rows[9]?.[1]) ?? 0,
-      payable_opening: num(opening?.rows[10]?.[1]) ?? 0,
-      prior_net_profit: num(opening?.rows[11]?.[1]) ?? 0,
+      inventory_opening: num(opening?.rows[5]?.[1]) ?? 0,
+      accessories_opening: num(opening?.rows[6]?.[1]) ?? 0,
+      assets_opening: num(opening?.rows[7]?.[1]) ?? 0,
+      receivable_opening: num(opening?.rows[8]?.[1]) ?? 0,
+      payable_opening: num(opening?.rows[9]?.[1]) ?? 0,
+      prior_net_profit: num(opening?.rows[10]?.[1]) ?? 0,
       start_month: startMonth,
       reminder_days_ahead: 7,
       updated_at: stamp(),

@@ -30,9 +30,9 @@ describe("Excel workbook import", () => {
       [new Date("2027-01-06T00:00:00Z"), "EO-1", "Tee", 3, 900, "Delivered", "Yes"],
     ]));
     expect(result.orders).toHaveLength(1);
-    expect(result.orders[0]?.qty).toBe(1);
+    expect(result.orders[0]?.["qty"]).toBe(1);
     expect(result.skipped).toBe(1);
-    expect(result.issues[0]?.message).toContain("Duplicate eo-1");
+    expect(result.issues[0]).toMatchObject({ sheet: "Customers", row: 3 });
   });
 
   it("rejects missing required fields and unsupported statuses", () => {

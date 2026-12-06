@@ -23,8 +23,14 @@ export function ExcelImportPage() {
 
   const choose = async (selected: File | undefined) => {
     if (!selected) return;
-    if (selected.size > 5 * 1024 * 1024) return toast.error("Choose an Excel file smaller than 5 MB.");
-    if (!/\.(xlsx|xls)$/i.test(selected.name)) return toast.error("Choose an .xlsx or .xls workbook.");
+    if (selected.size > 5 * 1024 * 1024) {
+      toast.error("Choose an Excel file smaller than 5 MB.");
+      return;
+    }
+    if (!/\.(xlsx|xls)$/i.test(selected.name)) {
+      toast.error("Choose an .xlsx or .xls workbook.");
+      return;
+    }
     setBusy(true);
     setResult(null);
     try {
