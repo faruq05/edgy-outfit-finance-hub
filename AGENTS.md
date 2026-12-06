@@ -28,3 +28,6 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+- Keep each navigation destination as a named child of the protected layout; a childless pathless layout conflicts with the public home route.
+- Reuse RecordsPage for existing table editors and HistoryPage for read-only histories; this keeps missing upload workflows from becoming simulated controls.

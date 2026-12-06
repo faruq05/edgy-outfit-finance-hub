@@ -14,4 +14,15 @@ describe("App routing", () => {
 
     expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
   });
+
+  it.each([
+    "/dashboard", "/orders", "/products", "/purchases", "/expenses",
+    "/accounts", "/dues", "/shareholders", "/calendar", "/documents",
+    "/reports", "/import", "/settings",
+  ])("matches the protected content page for %s", (path) => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+    const matches = router.matchRoutes(path);
+    expect(matches.at(-1)?.routeId).toBe(`/_authenticated${path}`);
+    expect(matches.some((match) => match.routeId === "/_authenticated")).toBe(true);
+  });
 });
