@@ -1,0 +1,1 @@
+insert into public.invitations (email, role) values ('infoedgyoutfit@gmail.com', 'admin');

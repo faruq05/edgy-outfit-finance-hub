@@ -1,0 +1,44 @@
+export function toCSV(headers: string[], rows: (string | number | null | undefined)[][]) {
+  const esc = (v: string | number | null | undefined) => {
+    const s = v === null || v === undefined ? "" : String(v);
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  return [headers, ...rows].map((r) => r.map(esc).join(",")).join("\n");
+}
+
+export function download(filename: string, content: BlobPart, type = "text/csv;charset=utf-8") {
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+export async function exportPDF(title: string, sections: { heading: string; headers: string[]; rows: (string | number)[][] }[]) {
+  const { jsPDF } = await import("jspdf");
+  const autoTable = (await import("jspdf-autotable")).default;
+  const doc = new jsPDF({ orientation: "landscape" });
+  doc.setFontSize(16);
+  doc.text(title, 14, 16);
+  doc.setFontSize(9);
+  doc.text(`Generated ${new Date().toLocaleString()}`, 14, 22);
+  let y = 28;
+  for (const s of sections) {
+    doc.setFontSize(12);
+    doc.text(s.heading, 14, y);
+    autoTable(doc, {
+      startY: y + 3,
+      head: [s.headers],
+      body: s.rows.map((r) => r.map(String)),
+      styles: { fontSize: 8 },
+      headStyles: { fillColor: [20, 20, 20], textColor: [215, 255, 54] },
+    });
+    y = ((doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY ?? y) + 10;
+    if (y > 180) {
+      doc.addPage();
+      y = 16;
+    }
+  }
+  doc.save(`${title.replace(/\s+/g, "_")}.pdf`);
+}

@@ -1,0 +1,133 @@
+import { createFileRoute, redirect, Outlet, Link, useRouter } from "@tanstack/react-router";
+import { useState } from "react";
+import {
+  LayoutDashboard, ShoppingBag, Shirt, PackagePlus, Receipt, Wallet, HandCoins, Users, CalendarDays,
+  FileText, BarChart3, Upload, Settings, LogOut, Menu, UserCog,
+} from "lucide-react";
+import { lovable } from "@/integrations/lovable-client";
+import { useMyRoles } from "@/lib/data";
+import { Button } from "@/components/ui/button";
+import { GlobalSearch } from "@/components/app/GlobalSearch";
+
+export const Route = createFileRoute("/_authenticated")({
+  beforeLoad: ({ context }) => {
+    if (!context.session) throw redirect({ to: "/" });
+  },
+  component: Layout,
+});
+
+const NAV = [
+  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { to: "/orders", label: "Orders", icon: ShoppingBag },
+  { to: "/products", label: "Products", icon: Shirt },
+  { to: "/purchases", label: "Purchases", icon: PackagePlus },
+  { to: "/expenses", label: "Expenses", icon: Receipt },
+  { to: "/accounts", label: "Cash & Accounts", icon: Wallet },
+  { to: "/dues", label: "Dues", icon: HandCoins },
+  { to: "/shareholders", label: "Shareholders", icon: Users },
+  { to: "/calendar", label: "Calendar", icon: CalendarDays },
+  { to: "/documents", label: "Documents", icon: FileText },
+  { to: "/reports", label: "Reports", icon: BarChart3 },
+  { to: "/import", label: "Excel Import", icon: Upload },
+  { to: "/settings", label: "Settings", icon: Settings },
+] as const;
+
+function Layout() {
+  const { data: session } = lovable.auth.useSession();
+  const roles = useMyRoles();
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const user = session?.user;
+  const myRoles = (roles.data ?? []).filter((r) => r.user_id === user?.id).map((r) => r.role);
+
+  const signOut = async () => {
+    const { error } = await lovable.auth.signOut({ callbackURL: "/" });
+    if (!error) await router.invalidate();
+  };
+
+  const nav = (
+    <nav className="flex flex-col gap-1">
+      {NAV.map((n) => (
+        <Link
+          key={n.to}
+          to={n.to}
+          onClick={() => setOpen(false)}
+          className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
+          activeProps={{ className: "!bg-primary !text-primary-foreground font-medium" }}
+        >
+          <n.icon className="size-4 shrink-0" /> {n.label}
+        </Link>
+      ))}
+    </nav>
+  );
+
+  return (
+    <div className="flex min-h-screen bg-background">
+      <aside className="hidden w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar p-4 lg:flex">
+        <Brand />
+        <div className="mt-6 flex-1">{nav}</div>
+      </aside>
+      {open && (
+        <div className="fixed inset-0 z-40 bg-background/80 lg:hidden" onClick={() => setOpen(false)}>
+          <aside className="h-full w-64 overflow-y-auto border-r border-sidebar-border bg-sidebar p-4" onClick={(e) => e.stopPropagation()}>
+            <Brand />
+            <div className="mt-6">{nav}</div>
+          </aside>
+        </div>
+      )}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-border bg-background/90 px-4 py-3 backdrop-blur">
+          <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu">
+            <Menu className="size-5" />
+          </Button>
+          <div className="min-w-0 flex-1">
+            <GlobalSearch />
+          </div>
+          <div className="flex items-center gap-2">
+            {user?.image ? (
+              <img src={user.image} alt="" className="size-8 rounded-full" />
+            ) : (
+              <div className="grid size-8 place-items-center rounded-full bg-secondary text-xs font-semibold">
+                {(user?.name ?? user?.email ?? "?").slice(0, 1).toUpperCase()}
+              </div>
+            )}
+            <span className="hidden max-w-40 truncate text-sm md:block">{user?.name ?? user?.email}</span>
+            <Button variant="ghost" size="icon" aria-label="Manage account" onClick={async () => {
+              const { error } = await lovable.auth.openAccount({ locale: "en" });
+              if (error) alert("Account page is unavailable right now.");
+            }}>
+              <UserCog className="size-4" />
+            </Button>
+            <Button variant="ghost" size="sm" onClick={signOut}>
+              <LogOut className="size-4" /> Sign out
+            </Button>
+          </div>
+        </header>
+        <main className="mx-auto w-full max-w-7xl flex-1 p-4 md:p-8">
+          {roles.isLoading ? (
+            <p className="text-muted-foreground">Loading…</p>
+          ) : myRoles.length === 0 ? (
+            <div className="mx-auto mt-20 max-w-lg rounded-xl border border-border bg-card p-8 text-center">
+              <h1 className="text-xl font-semibold">Access pending</h1>
+              <p className="mt-2 text-sm text-muted-foreground">
+                You're signed in, but an admin hasn't given this account access yet. Ask the admin to invite your email in Settings → Team.
+              </p>
+              <p className="mt-4 break-all text-xs text-muted-foreground">Your account ID: {user?.id}</p>
+            </div>
+          ) : (
+            <Outlet />
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}
+
+function Brand() {
+  return (
+    <Link to="/dashboard" className="flex items-center gap-2 px-2">
+      <span className="grid size-8 place-items-center rounded-md bg-primary text-sm font-bold text-primary-foreground">E</span>
+      <span className="font-semibold tracking-tight">EDGY<span className="text-primary">OUTFIT</span></span>
+    </Link>
+  );
+}

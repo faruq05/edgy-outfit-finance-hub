@@ -1,0 +1,3 @@
+create policy "team read docs" on storage.objects for select to authenticated using (bucket_id = 'documents' and (select public.is_member((select auth.uid()))));
+create policy "team upload docs" on storage.objects for insert to authenticated with check (bucket_id = 'documents' and (select public.is_member((select auth.uid()))));
+create policy "admin delete docs" on storage.objects for delete to authenticated using (bucket_id = 'documents' and (select public.has_role((select auth.uid()), 'admin')));

@@ -1,0 +1,792 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "17.1"
+  }
+  public: {
+    Tables: {
+      accessory_purchases: {
+        Row: {
+          created_at: string
+          fingerprint: string | null
+          id: string
+          item: string
+          note: string | null
+          paid_from: string | null
+          purchase_date: string
+          qty: number
+          rate: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          fingerprint?: string | null
+          id?: string
+          item: string
+          note?: string | null
+          paid_from?: string | null
+          purchase_date: string
+          qty?: number
+          rate?: number
+        }
+        Update: {
+          created_at?: string
+          fingerprint?: string | null
+          id?: string
+          item?: string
+          note?: string | null
+          paid_from?: string | null
+          purchase_date?: string
+          qty?: number
+          rate?: number
+        }
+        Relationships: []
+      }
+      asset_purchases: {
+        Row: {
+          created_at: string
+          fingerprint: string | null
+          id: string
+          item: string
+          note: string | null
+          paid_from: string | null
+          purchase_date: string
+          qty: number
+          rate: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          fingerprint?: string | null
+          id?: string
+          item: string
+          note?: string | null
+          paid_from?: string | null
+          purchase_date: string
+          qty?: number
+          rate?: number
+        }
+        Update: {
+          created_at?: string
+          fingerprint?: string | null
+          id?: string
+          item?: string
+          note?: string | null
+          paid_from?: string | null
+          purchase_date?: string
+          qty?: number
+          rate?: number
+        }
+        Relationships: []
+      }
+      business_settings: {
+        Row: {
+          accessories_opening: number
+          assets_opening: number
+          id: number
+          inventory_opening: number
+          payable_opening: number
+          prior_net_profit: number
+          receivable_opening: number
+          reminder_days_ahead: number
+          start_month: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          accessories_opening?: number
+          assets_opening?: number
+          id?: number
+          inventory_opening?: number
+          payable_opening?: number
+          prior_net_profit?: number
+          receivable_opening?: number
+          reminder_days_ahead?: number
+          start_month?: string
+          updated_at?: string
+        }
+        Update: {
+          accessories_opening?: number
+          assets_opening?: number
+          id?: number
+          inventory_opening?: number
+          payable_opening?: number
+          prior_net_profit?: number
+          receivable_opening?: number
+          reminder_days_ahead?: number
+          start_month?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      capital_log: {
+        Row: {
+          amount: number
+          created_at: string
+          entry_date: string
+          entry_type: string
+          fingerprint: string | null
+          id: string
+          note: string | null
+          shareholder: string
+          wallet: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount?: number
+          created_at?: string
+          entry_date: string
+          entry_type: string
+          fingerprint?: string | null
+          id?: string
+          note?: string | null
+          shareholder: string
+          wallet?: string | null
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          entry_date?: string
+          entry_type?: string
+          fingerprint?: string | null
+          id?: string
+          note?: string | null
+          shareholder?: string
+          wallet?: string | null
+        }
+        Relationships: []
+      }
+      documents: {
+        Row: {
+          category: string
+          created_at: string
+          id: string
+          linked_ref: string | null
+          linked_type: string | null
+          mime_type: string | null
+          name: string
+          size_bytes: number | null
+          storage_path: string
+          uploaded_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          category?: string
+          created_at?: string
+          id?: string
+          linked_ref?: string | null
+          linked_type?: string | null
+          mime_type?: string | null
+          name: string
+          size_bytes?: number | null
+          storage_path: string
+          uploaded_by?: string | null
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          id?: string
+          linked_ref?: string | null
+          linked_type?: string | null
+          mime_type?: string | null
+          name?: string
+          size_bytes?: number | null
+          storage_path?: string
+          uploaded_by?: string | null
+        }
+        Relationships: []
+      }
+      dues: {
+        Row: {
+          amount: number
+          created_at: string
+          due_created: string
+          due_date: string | null
+          due_type: string
+          fingerprint: string | null
+          id: string
+          money_moved: boolean
+          person: string
+          reason: string | null
+          settled: number
+          wallet: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount?: number
+          created_at?: string
+          due_created: string
+          due_date?: string | null
+          due_type: string
+          fingerprint?: string | null
+          id?: string
+          money_moved?: boolean
+          person: string
+          reason?: string | null
+          settled?: number
+          wallet?: string | null
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          due_created?: string
+          due_date?: string | null
+          due_type?: string
+          fingerprint?: string | null
+          id?: string
+          money_moved?: boolean
+          person?: string
+          reason?: string | null
+          settled?: number
+          wallet?: string | null
+        }
+        Relationships: []
+      }
+      expense_categories: {
+        Row: {
+          id: string
+          name: string
+          sort: number
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          name: string
+          sort?: number
+        }
+        Update: {
+          id?: string
+          name?: string
+          sort?: number
+        }
+        Relationships: []
+      }
+      expenses: {
+        Row: {
+          amount: number
+          category: string
+          created_at: string
+          description: string | null
+          expense_date: string
+          fingerprint: string | null
+          id: string
+          paid_from: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount?: number
+          category: string
+          created_at?: string
+          description?: string | null
+          expense_date: string
+          fingerprint?: string | null
+          id?: string
+          paid_from?: string | null
+        }
+        Update: {
+          amount?: number
+          category?: string
+          created_at?: string
+          description?: string | null
+          expense_date?: string
+          fingerprint?: string | null
+          id?: string
+          paid_from?: string | null
+        }
+        Relationships: []
+      }
+      import_logs: {
+        Row: {
+          created_at: string
+          file_name: string
+          id: string
+          imported_by: string | null
+          inserted: number
+          issues: NonNullable<Json>
+          skipped: number
+          summary: NonNullable<Json>
+          updated: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          file_name: string
+          id?: string
+          imported_by?: string | null
+          inserted?: number
+          issues?: NonNullable<Json>
+          skipped?: number
+          summary?: NonNullable<Json>
+          updated?: number
+        }
+        Update: {
+          created_at?: string
+          file_name?: string
+          id?: string
+          imported_by?: string | null
+          inserted?: number
+          issues?: NonNullable<Json>
+          skipped?: number
+          summary?: NonNullable<Json>
+          updated?: number
+        }
+        Relationships: []
+      }
+      inventory_purchases: {
+        Row: {
+          amount: number
+          created_at: string
+          fingerprint: string | null
+          id: string
+          note: string | null
+          paid_from: string | null
+          pieces: number
+          product_name: string
+          purchase_date: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount?: number
+          created_at?: string
+          fingerprint?: string | null
+          id?: string
+          note?: string | null
+          paid_from?: string | null
+          pieces?: number
+          product_name: string
+          purchase_date: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          fingerprint?: string | null
+          id?: string
+          note?: string | null
+          paid_from?: string | null
+          pieces?: number
+          product_name?: string
+          purchase_date?: string
+        }
+        Relationships: []
+      }
+      invitations: {
+        Row: {
+          created_at: string
+          email: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          used_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          email: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          used_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          used_at?: string | null
+        }
+        Relationships: []
+      }
+      orders: {
+        Row: {
+          address: string | null
+          boosting_cost: number
+          courier_cost: number
+          created_at: string
+          customer_name: string | null
+          delivery_charge: number
+          design_cost: number
+          id: string
+          order_date: string
+          order_no: string
+          other_cost: number
+          packaging_cost: number
+          payment_received: boolean
+          phone: string | null
+          product_name: string
+          qty: number
+          status: string
+          unit_price: number
+          updated_at: string
+          wallet: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string | null
+          boosting_cost?: number
+          courier_cost?: number
+          created_at?: string
+          customer_name?: string | null
+          delivery_charge?: number
+          design_cost?: number
+          id?: string
+          order_date: string
+          order_no: string
+          other_cost?: number
+          packaging_cost?: number
+          payment_received?: boolean
+          phone?: string | null
+          product_name: string
+          qty?: number
+          status?: string
+          unit_price?: number
+          updated_at?: string
+          wallet?: string | null
+        }
+        Update: {
+          address?: string | null
+          boosting_cost?: number
+          courier_cost?: number
+          created_at?: string
+          customer_name?: string | null
+          delivery_charge?: number
+          design_cost?: number
+          id?: string
+          order_date?: string
+          order_no?: string
+          other_cost?: number
+          packaging_cost?: number
+          payment_received?: boolean
+          phone?: string | null
+          product_name?: string
+          qty?: number
+          status?: string
+          unit_price?: number
+          updated_at?: string
+          wallet?: string | null
+        }
+        Relationships: []
+      }
+      products: {
+        Row: {
+          created_at: string
+          earlier_investment: number | null
+          id: string
+          name: string
+          old_cost: number | null
+          sku: string | null
+          usual_price: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          earlier_investment?: number | null
+          id?: string
+          name: string
+          old_cost?: number | null
+          sku?: string | null
+          usual_price?: number | null
+        }
+        Update: {
+          created_at?: string
+          earlier_investment?: number | null
+          id?: string
+          name?: string
+          old_cost?: number | null
+          sku?: string | null
+          usual_price?: number | null
+        }
+        Relationships: []
+      }
+      reminders: {
+        Row: {
+          category: string
+          created_at: string
+          done: boolean
+          id: string
+          note: string | null
+          recurrence: string
+          remind_date: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          category?: string
+          created_at?: string
+          done?: boolean
+          id?: string
+          note?: string | null
+          recurrence?: string
+          remind_date: string
+          title: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          done?: boolean
+          id?: string
+          note?: string | null
+          recurrence?: string
+          remind_date?: string
+          title?: string
+        }
+        Relationships: []
+      }
+      report_snapshots: {
+        Row: {
+          created_at: string
+          data: NonNullable<Json>
+          id: string
+          period_start: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          data: NonNullable<Json>
+          id?: string
+          period_start: string
+        }
+        Update: {
+          created_at?: string
+          data?: NonNullable<Json>
+          id?: string
+          period_start?: string
+        }
+        Relationships: []
+      }
+      shareholders: {
+        Row: {
+          created_at: string
+          id: string
+          initial_investment: number
+          name: string
+          share_pct: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          initial_investment?: number
+          name: string
+          share_pct?: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          initial_investment?: number
+          name?: string
+          share_pct?: number
+        }
+        Relationships: []
+      }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
+      wallets: {
+        Row: {
+          correction: number
+          created_at: string
+          id: string
+          name: string
+          sort: number
+          starting_balance: number
+        }
+        ComputedFields: never
+        Insert: {
+          correction?: number
+          created_at?: string
+          id?: string
+          name: string
+          sort?: number
+          starting_balance?: number
+        }
+        Update: {
+          correction?: number
+          created_at?: string
+          id?: string
+          name?: string
+          sort?: number
+          starting_balance?: number
+        }
+        Relationships: []
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
+      is_member: { Args: { _user_id: string }; Returns: boolean }
+      roll_recurring_reminders: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      run_monthly_automation: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+    }
+    Enums: {
+      app_role: "admin" | "staff"
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {
+      app_role: ["admin", "staff"],
+    },
+  },
+} as const
