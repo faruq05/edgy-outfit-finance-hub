@@ -1,6 +1,12 @@
-# Preview repair
-- [x] Restore missing global search.
-- [x] Add real pages for all existing navigation destinations; resolve the childless layout conflict.
-- [x] Verify route matching and signed-in preview rendering; save the repair.
+# Complete Edgy Outfit finance app
 
-This repair does not complete the original unfinished product: Excel processing, document uploads, full calendar views and deployment documentation still need implementation.
+- [x] Restore navigation, global search, and all protected pages.
+- [ ] Map workbook sheets and formulas to import rules.
+- [ ] Add validated Excel import with preview, duplicate handling, updates, history, and tests.
+- [ ] Add secure document upload, preview, download, linking, search, and deletion.
+- [ ] Build monthly, weekly, and daily calendar with reminders, recurring events, filters, and status actions.
+- [ ] Finish dashboard charts, deadlines, and quick actions.
+- [ ] Finish monthly/yearly reports, account/category summaries, PDF/CSV exports, history, and monthly automation.
+- [ ] Complete business, wallet, team, and report settings.
+- [ ] Add deployment, backup/recovery, testing, maintenance, and environment documentation.
+- [ ] Run unit/integration checks and verify the central signed-in workflows in the preview.

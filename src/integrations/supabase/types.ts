@@ -647,6 +647,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      import_workbook: {
+        Args: { _file_name: string; _payload: Json }
+        Returns: Json
+      }
       is_member: { Args: { _user_id: string }; Returns: boolean }
       roll_recurring_reminders: {
         Args: Record<PropertyKey, never>
