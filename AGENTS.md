@@ -31,3 +31,5 @@ use the editor.
 
 - Keep each navigation destination as a named child of the protected layout; a childless pathless layout conflicts with the public home route.
 - Reuse RecordsPage for existing table editors and HistoryPage for read-only histories; this keeps missing upload workflows from becoming simulated controls.
+- Calendar recurrence is expanded virtually from original reminder dates; never insert occurrences from the UI, to avoid month-end drift and duplicate records.
+- Document uploads use an authenticated server function with file-signature validation and private storage; only administrators may delete documents.

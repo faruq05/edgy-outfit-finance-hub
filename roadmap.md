@@ -5,6 +5,8 @@
 - [ ] Add validated Excel import with preview, duplicate handling, updates, history, and tests.
 - [ ] Add secure document upload, preview, download, linking, search, and deletion.
 - [ ] Build monthly, weekly, and daily calendar with reminders, recurring events, filters, and status actions.
+  - Calendar implemented; reminder save/reload/delete verified. Remove the old recurring-reminder duplication schedule before closing this task.
+- Document page implemented; upload/download/preview/delete end-to-end checks remain.
 - [ ] Finish dashboard charts, deadlines, and quick actions.
 - [ ] Finish monthly/yearly reports, account/category summaries, PDF/CSV exports, history, and monthly automation.
 - [ ] Complete business, wallet, team, and report settings.

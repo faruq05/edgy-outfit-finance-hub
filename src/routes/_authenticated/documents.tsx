@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { HistoryPage } from "@/components/app/RecordsPage";
+import { DocumentsPage } from "@/components/app/DocumentsPage";
 export const Route = createFileRoute("/_authenticated/documents")({
   head: () => ({ meta: [
     { title: "Documents — Edgy Outfit" },
@@ -9,6 +9,5 @@ export const Route = createFileRoute("/_authenticated/documents")({
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary_large_image" },
   ] }),
-  component: Page,
+  component: DocumentsPage,
 });
-function Page() { return (<HistoryPage table="documents" title="Documents" columns={[{key:"name",label:"Name"},{key:"category",label:"Category"},{key:"linked_ref",label:"Linked record"},{key:"created_at",label:"Uploaded"}]} />); }
