@@ -98,6 +98,8 @@ export type Database = {
           prior_net_profit: number
           receivable_opening: number
           reminder_days_ahead: number
+          report_day: number
+          report_frequency: string
           start_month: string
           updated_at: string
         }
@@ -111,6 +113,8 @@ export type Database = {
           prior_net_profit?: number
           receivable_opening?: number
           reminder_days_ahead?: number
+          report_day?: number
+          report_frequency?: string
           start_month?: string
           updated_at?: string
         }
@@ -123,6 +127,8 @@ export type Database = {
           prior_net_profit?: number
           receivable_opening?: number
           reminder_days_ahead?: number
+          report_day?: number
+          report_frequency?: string
           start_month?: string
           updated_at?: string
         }

@@ -29,6 +29,13 @@
       "when": 1796558042087,
       "tag": "0003_add_transactional_excel_import",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796612468859,
+      "tag": "0004_configurable_report_automation",
+      "breakpoints": true
     }
   ]
 }

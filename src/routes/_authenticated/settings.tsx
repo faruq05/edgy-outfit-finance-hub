@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { RecordsPage } from "@/components/app/RecordsPage";
+import { SettingsPage } from "@/components/app/SettingsPage";
 export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({ meta: [
     { title: "Settings — Edgy Outfit" },
@@ -11,4 +11,4 @@ export const Route = createFileRoute("/_authenticated/settings")({
   ] }),
   component: Page,
 });
-function Page() { return (<RecordsPage table="expense_categories" title="Expense categories" fields={[{key:"name",label:"Category",type:"text",required:true},{key:"sort",label:"Sort order",type:"number",required:true}]} defaults={{sort:0}} />); }
+function Page() { return <SettingsPage />; }
