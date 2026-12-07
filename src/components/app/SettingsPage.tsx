@@ -63,8 +63,14 @@ function BusinessForm({ settings }: { settings: Tables<"business_settings"> | nu
   const set = (key: keyof typeof form, value: string | number) => setForm((old) => ({ ...old, [key]: value }));
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (form.reminder_days_ahead < 0 || form.reminder_days_ahead > 365) return toast.error("Reminder days must be between 0 and 365.");
-    if (form.report_day < 1 || form.report_day > 28) return toast.error("Report day must be between 1 and 28.");
+    if (form.reminder_days_ahead < 0 || form.reminder_days_ahead > 365) {
+      toast.error("Reminder days must be between 0 and 365.");
+      return;
+    }
+    if (form.report_day < 1 || form.report_day > 28) {
+      toast.error("Report day must be between 1 and 28.");
+      return;
+    }
     setBusy(true);
     const { error } = await supabase.from("business_settings").upsert({
       id: settings?.id ?? 1,
