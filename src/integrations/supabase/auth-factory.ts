@@ -18,13 +18,15 @@ export interface AuthImplementation {
 
 type LovableAuthClient = {
   getSession(): Promise<{ data: { user: AuthUser } | null; error: Error | null }>;
-  accessTokenProvider(options: { audience: string }): { get(): Promise<string | null> };
+  accessTokenProvider(options: { audience: string; scope?: string }): { get(): Promise<string | null> };
 };
 
-const CLOUD_PROXY_AUDIENCE = 'urn:lovable:service:cloud-proxy';
+const CLOUD_PROXY_AUDIENCE = 'https://cloud-proxy.lovableapis.com';
+const REALTIME_SCOPE = 'https://www.lovableapis.com/scope/cloud-proxy.realtime';
 
 let override: AuthImplementation | null = null;
 let cloudTokens: { get(): Promise<string | null> } | null = null;
+let realtimeTokens: { get(): Promise<string | null> } | null = null;
 
 export function setAuth(auth: AuthImplementation): void {
   override = auth;
@@ -64,6 +66,9 @@ const overrideLoaded: Promise<void> = loadLovableAuth
         const client = (mod as { lovable?: { auth?: LovableAuthClient } }).lovable?.auth;
         if (!client) return;
         cloudTokens = client.accessTokenProvider({ audience: CLOUD_PROXY_AUDIENCE });
+        realtimeTokens = REALTIME_SCOPE
+          ? client.accessTokenProvider({ audience: CLOUD_PROXY_AUDIENCE, scope: REALTIME_SCOPE })
+          : null;
         if (!override) override = lovableAuthAdapter(client);
       })
       .catch(() => undefined)
@@ -87,4 +92,9 @@ export async function getAuth(): Promise<AuthImplementation> {
 export async function getCloudAccessToken(): Promise<string | null> {
   await overrideLoaded;
   return cloudTokens ? cloudTokens.get() : null;
+}
+
+export async function getRealtimeAccessToken(): Promise<string | null> {
+  await overrideLoaded;
+  return realtimeTokens ? realtimeTokens.get() : null;
 }
