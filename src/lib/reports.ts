@@ -94,7 +94,7 @@ export function buildReportSnapshot(
 export function parseReportSnapshot(value: Json): ReportSnapshotData | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const row = value as Record<string, Json | undefined>;
-  const numbers = ["sales", "order_profit", "expenses", "net_profit", "orders_delivered"] as const;
+  const numbers = ["sales", "order_profit", "expenses", "orders_delivered"] as const;
   if (numbers.some((key) => typeof row[key] !== "number")) return null;
   if ((row["frequency"] !== "monthly" && row["frequency"] !== "yearly") ||
       typeof row["period_start"] !== "string" || typeof row["period_end"] !== "string") return null;
@@ -122,7 +122,10 @@ export function parseReportSnapshot(value: Json): ReportSnapshotData | null {
     sales: row["sales"] as number,
     order_profit: row["order_profit"] as number,
     expenses: row["expenses"] as number,
-    net_profit: row["net_profit"] as number,
+    // Automatically saved reports store order profit and expenses only; net profit is always their difference.
+    net_profit: typeof row["net_profit"] === "number"
+      ? row["net_profit"]
+      : (row["order_profit"] as number) - (row["expenses"] as number),
     orders_delivered: row["orders_delivered"] as number,
     categories,
     ...(accounts ? { accounts } : {}),

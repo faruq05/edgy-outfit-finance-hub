@@ -89,4 +89,13 @@ describe("financial report snapshots", () => {
     expect(() => reportPeriod("2027-02-30", "monthly")).toThrow("Choose a valid report period");
     expect(parseReportSnapshot({ frequency: "monthly" })).toBeNull();
   });
+
+  it("reads an automatically saved report and derives net profit as order profit minus expenses", () => {
+    const report = parseReportSnapshot({
+      frequency: "monthly", period_start: "2027-01-01", period_end: "2027-02-01",
+      sales: 1600, order_profit: 950, expenses: 500, orders_delivered: 1, categories: { Transport: 500 },
+    });
+    expect(report?.net_profit).toBe(450);
+    expect(report?.categories).toEqual({ Transport: 500 });
+  });
 });

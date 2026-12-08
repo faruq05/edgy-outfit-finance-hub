@@ -58,7 +58,6 @@ function Landing() {
             <Button size="lg" className="hover:bg-primary-hover" onClick={() => after(lovable.auth.signIn(opts))}>
               {search.error ? "Try signing in again" : "Sign in"}
             </Button>
-            <Button size="lg" variant="secondary" onClick={() => after(lovable.auth.signUp(opts))}>Create account</Button>
           </div>
         </div>
         <div className="grid grid-cols-2 gap-4">

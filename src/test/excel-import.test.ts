@@ -13,6 +13,16 @@ function workbook(customers: unknown[][]) {
   utils.book_append_sheet(book, opening, "Opening");
   utils.book_append_sheet(book, utils.aoa_to_sheet([["Product Name (use this exact name everywhere)", "Product Code / SKU", "Usual Selling Price"], ["Tee", "T-1", 800]]), "Products");
   utils.book_append_sheet(book, utils.aoa_to_sheet([["Date", "Order No", "Product", "Qty", "Selling Price (per piece)", "Order Status (Delivered = counted)", "Payment Received?"], ...customers]), "Customers");
+  utils.book_append_sheet(book, utils.aoa_to_sheet([
+    ["Shareholder Name", "Money put in at start", "Added later (CapitalLog)", "Total put in", "Share %"],
+    ["Shareholder 1", 21500, null, null, 0.25],
+    ["Shareholder 2", 21500, null, null, 0.25],
+    [null, null, null, null, null],
+    ["TOTAL", 43000, null, null, 0.5],
+    ["Names are placeholders - type the real names."],
+    ["NEW INVESTOR CALCULATOR"],
+    ["Current business value", 100000],
+  ]), "Shareholders");
   return write(book, { type: "array", bookType: "xlsx" }) as ArrayBuffer;
 }
 
@@ -43,5 +53,11 @@ describe("Excel workbook import", () => {
     expect(result.orders).toHaveLength(0);
     expect(result.skipped).toBe(2);
     expect(result.issues.map((i) => i.row)).toEqual([2, 3]);
+  });
+
+  it("imports only the shareholders listed above the TOTAL row", () => {
+    const result = parseWorkbook(workbook([]));
+    expect(result.shareholders.map((row) => row["name"])).toEqual(["Shareholder 1", "Shareholder 2"]);
+    expect(result.shareholders[0]).toMatchObject({ initial_investment: 21500, share_pct: 25 });
   });
 });

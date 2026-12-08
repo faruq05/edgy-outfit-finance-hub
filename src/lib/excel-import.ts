@@ -225,9 +225,12 @@ export function parseWorkbook(input: ArrayBuffer | Uint8Array): WorkbookPayload 
   });
 
   const shareholders = table(workbook, "Shareholders");
+  // The sheet continues below the TOTAL row with notes and the new-investor calculator; none of that is a shareholder.
+  let pastShareholderTotal = false;
   shareholders?.rows.forEach((row, index) => {
     const name = text(cell(shareholders, row, "Shareholder Name"));
-    if (!name || name === "TOTAL") return;
+    if (name?.toUpperCase() === "TOTAL") pastShareholderTotal = true;
+    if (!name || pastShareholderTotal) return;
     const share = num(cell(shareholders, row, "Share %")) ?? 0;
     add("shareholders", norm(name), {
       name, initial_investment: num(cell(shareholders, row, "Money put in at start")) ?? 0,

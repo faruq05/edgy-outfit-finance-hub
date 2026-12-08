@@ -53,7 +53,7 @@ Order numbers, names, and record fingerprints prevent duplicates. Calculated wor
 
 ## Automatic reports
 
-**Settings → Business → Automatic report schedule** supports monthly, yearly, or off. The existing scheduler checks at **00:05 UTC daily** and saves the previous completed period on the configured day (1–28). Monthly reports run every month; yearly reports run in January. Saving the same period replaces its snapshot rather than duplicating it.
+**Settings → Business → Automatic report schedule** supports monthly, yearly, or off. The existing scheduler checks at **00:05 UTC daily** and saves the previous completed period on the configured day (1–28). Monthly reports run every month; yearly reports run in January. Saving the same period and report type replaces its snapshot rather than duplicating it.
 
 Recurring reminders are expanded virtually from their original date. Do not re-enable the retired duplicate-creating reminder job.
 

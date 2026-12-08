@@ -548,6 +548,7 @@ export type Database = {
         Row: {
           created_at: string
           data: NonNullable<Json>
+          frequency: string
           id: string
           period_start: string
         }
@@ -555,12 +556,14 @@ export type Database = {
         Insert: {
           created_at?: string
           data: NonNullable<Json>
+          frequency?: string
           id?: string
           period_start: string
         }
         Update: {
           created_at?: string
           data?: NonNullable<Json>
+          frequency?: string
           id?: string
           period_start?: string
         }

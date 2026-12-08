@@ -43,4 +43,4 @@ The application does not claim automatic database backups. Scheduled report gene
 
 ## Scheduled jobs
 
-The report scheduler checks daily at 00:05 UTC. It writes at most one snapshot per period start and updates an existing snapshot on conflict. Changes to its timing or target must preserve caller authentication and be tested after deployment.
+The report scheduler checks daily at 00:05 UTC. It writes at most one snapshot per period and report type and updates an existing snapshot on conflict. Changes to its timing or target must preserve caller authentication and be tested after deployment.

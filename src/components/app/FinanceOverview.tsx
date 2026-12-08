@@ -61,8 +61,9 @@ function OverviewContent({ data, reports, reminders, snapshots }: {
     setSaving(true);
     const { error } = await supabase.from("report_snapshots").upsert({
       period_start: currentReport.period_start,
+      frequency: currentReport.frequency,
       data: currentReport as unknown as NonNullable<Json>,
-    }, { onConflict: "period_start" });
+    }, { onConflict: "period_start,frequency" });
     setSaving(false);
     if (error) {
       toast.error(error.message);
