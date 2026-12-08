@@ -1,14 +1,13 @@
 # Complete Edgy Outfit finance app
 
-- [x] Restore navigation, global search, and all protected pages.
-- [ ] Map workbook sheets and formulas to import rules.
-- [ ] Add validated Excel import with preview, duplicate handling, updates, history, and tests.
-- [ ] Add secure document upload, preview, download, linking, search, and deletion.
-- [ ] Build monthly, weekly, and daily calendar with reminders, recurring events, filters, and status actions.
-  - Calendar implemented; reminder save/reload/delete verified. Remove the old recurring-reminder duplication schedule before closing this task.
-- Document page implemented; upload/download/preview/delete end-to-end checks remain.
-- [ ] Finish dashboard charts, deadlines, and quick actions.
-- [ ] Finish monthly/yearly reports, account/category summaries, PDF/CSV exports, history, and monthly automation.
-- [ ] Complete business, wallet, team, and report settings.
-- [ ] Add deployment, backup/recovery, testing, maintenance, and environment documentation.
-- [ ] Run unit/integration checks and verify the central signed-in workflows in the preview.
+- [x] Navigation, global search, and all protected pages.
+- [x] Validated Excel import with preview, duplicate handling, updates, history, and tests.
+- [x] Secure document upload, preview, download, linking, search, and deletion.
+- [x] Monthly, weekly, and daily calendar with reminders and virtual recurrence.
+- [x] Dashboard charts, deadlines, and quick actions.
+- [x] Monthly/yearly reports, account/category summaries, PDF/CSV exports, history, and automation.
+- [x] Business, wallet, team, and report settings.
+- [x] Deployment, backup/recovery, testing, maintenance, and environment documentation.
+- [x] Sign-in page without account creation.
+- [ ] Confirm a real workbook import end to end — waits on the owner's filled-in tracker (the supplied file has no orders, purchases, or expenses).
+- [ ] Publish the app — waits on the owner.
