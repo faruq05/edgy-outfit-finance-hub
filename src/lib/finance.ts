@@ -12,6 +12,7 @@ export type Shareholder = Tables<"shareholders">;
 export type CapitalEntry = Tables<"capital_log">;
 export type Wallet = Tables<"wallets">;
 export type BusinessSettings = Tables<"business_settings">;
+export type ValuationItem = Tables<"valuation_items">;
 
 export interface FinanceData {
   orders: Order[];
@@ -25,6 +26,8 @@ export interface FinanceData {
   capital: CapitalEntry[];
   wallets: Wallet[];
   settings: BusinessSettings | null;
+  /** Manual assets and liabilities that no other record covers (loans, furniture, revaluations). */
+  valuationItems?: ValuationItem[];
 }
 
 const n = (v: number | null | undefined) => Number(v ?? 0) || 0;
@@ -248,7 +251,13 @@ export function summary(d: FinanceData, today = new Date()) {
   const accessoriesValue =
     n(s?.accessories_opening) + d.accessories.reduce((a, r) => a + n(r.qty) * n(r.rate), 0) - d.orders.reduce((a, o) => a + n(o.packaging_cost), 0);
   const assetsValue = n(s?.assets_opening) + d.assets.reduce((a, r) => a + n(r.qty) * n(r.rate), 0);
-  const businessValue = totalCash + inventoryValue + accessoriesValue + assetsValue + receivable - payable;
+  // Manual valuation items count once they are active and effective; void items never count.
+  const todayStr = today.toISOString().slice(0, 10);
+  const manualItems = (d.valuationItems ?? []).filter((i) => i.status === "active" && i.effective_date <= todayStr);
+  const manualAssets = manualItems.filter((i) => i.kind === "asset").reduce((a, i) => a + n(i.amount), 0);
+  const manualLiabilities = manualItems.filter((i) => i.kind === "liability").reduce((a, i) => a + n(i.amount), 0);
+  const businessValue =
+    totalCash + inventoryValue + accessoriesValue + assetsValue + receivable - payable + manualAssets - manualLiabilities;
   const delivered = oc.filter((r) => r.order.status === "Delivered");
   const salesAll = delivered.reduce((a, r) => a + r.calc.totalSale, 0);
   const orderProfitAll = oc.reduce((a, r) => a + r.calc.profit, 0);
@@ -268,6 +277,9 @@ export function summary(d: FinanceData, today = new Date()) {
     inventoryValue,
     accessoriesValue,
     assetsValue,
+    manualItems,
+    manualAssets,
+    manualLiabilities,
     businessValue,
     salesAll,
     orderProfitAll,

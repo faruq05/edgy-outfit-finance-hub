@@ -569,27 +569,137 @@ export type Database = {
         }
         Relationships: []
       }
+      share_transactions: {
+        Row: {
+          amount: number | null
+          capital_log_id: string | null
+          created_at: string
+          created_by: string | null
+          currency: string
+          from_shareholder_id: string | null
+          id: string
+          investment_type: string | null
+          note: string | null
+          pre_money_valuation: number | null
+          price_per_share: number | null
+          reference: string | null
+          request_id: string | null
+          reversed_at: string | null
+          reversed_by: string | null
+          reverses_id: string | null
+          shares: number
+          status: string
+          to_shareholder_id: string | null
+          tx_date: string
+          tx_type: string
+          wallet: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount?: number | null
+          capital_log_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          from_shareholder_id?: string | null
+          id?: string
+          investment_type?: string | null
+          note?: string | null
+          pre_money_valuation?: number | null
+          price_per_share?: number | null
+          reference?: string | null
+          request_id?: string | null
+          reversed_at?: string | null
+          reversed_by?: string | null
+          reverses_id?: string | null
+          shares: number
+          status?: string
+          to_shareholder_id?: string | null
+          tx_date: string
+          tx_type: string
+          wallet?: string | null
+        }
+        Update: {
+          amount?: number | null
+          capital_log_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          from_shareholder_id?: string | null
+          id?: string
+          investment_type?: string | null
+          note?: string | null
+          pre_money_valuation?: number | null
+          price_per_share?: number | null
+          reference?: string | null
+          request_id?: string | null
+          reversed_at?: string | null
+          reversed_by?: string | null
+          reverses_id?: string | null
+          shares?: number
+          status?: string
+          to_shareholder_id?: string | null
+          tx_date?: string
+          tx_type?: string
+          wallet?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "share_transactions_from_shareholder_id_fkey"
+            columns: ["from_shareholder_id"]
+            isOneToOne: false
+            referencedRelation: "shareholders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "share_transactions_reverses_id_fkey"
+            columns: ["reverses_id"]
+            isOneToOne: false
+            referencedRelation: "share_transactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "share_transactions_to_shareholder_id_fkey"
+            columns: ["to_shareholder_id"]
+            isOneToOne: false
+            referencedRelation: "shareholders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       shareholders: {
         Row: {
+          active: boolean
           created_at: string
+          email: string | null
           id: string
           initial_investment: number
+          joined_on: string | null
           name: string
+          phone: string | null
           share_pct: number
         }
         ComputedFields: never
         Insert: {
+          active?: boolean
           created_at?: string
+          email?: string | null
           id?: string
           initial_investment?: number
+          joined_on?: string | null
           name: string
+          phone?: string | null
           share_pct?: number
         }
         Update: {
+          active?: boolean
           created_at?: string
+          email?: string | null
           id?: string
           initial_investment?: number
+          joined_on?: string | null
           name?: string
+          phone?: string | null
           share_pct?: number
         }
         Relationships: []
@@ -613,6 +723,119 @@ export type Database = {
           id?: string
           role?: Database["public"]["Enums"]["app_role"]
           user_id?: string
+        }
+        Relationships: []
+      }
+      valuation_items: {
+        Row: {
+          amount: number
+          category: string
+          created_at: string
+          created_by: string | null
+          currency: string
+          description: string
+          effective_date: string
+          id: string
+          kind: string
+          note: string | null
+          reference: string | null
+          status: string
+          updated_at: string
+          updated_by: string | null
+          valuation_basis: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          category: string
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          description: string
+          effective_date?: string
+          id?: string
+          kind: string
+          note?: string | null
+          reference?: string | null
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+          valuation_basis?: string
+        }
+        Update: {
+          amount?: number
+          category?: string
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          description?: string
+          effective_date?: string
+          id?: string
+          kind?: string
+          note?: string | null
+          reference?: string | null
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+          valuation_basis?: string
+        }
+        Relationships: []
+      }
+      valuation_snapshots: {
+        Row: {
+          breakdown: NonNullable<Json>
+          created_at: string
+          created_by: string | null
+          currency: string
+          id: string
+          method: string
+          net_valuation: number
+          note: string | null
+          ownership: NonNullable<Json>
+          snapshot_at: string
+          source: string
+          source_ref: string | null
+          total_assets: number
+          total_liabilities: number
+          total_shares: number
+          value_per_share: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          breakdown?: NonNullable<Json>
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          id?: string
+          method?: string
+          net_valuation: number
+          note?: string | null
+          ownership?: NonNullable<Json>
+          snapshot_at?: string
+          source: string
+          source_ref?: string | null
+          total_assets: number
+          total_liabilities: number
+          total_shares: number
+          value_per_share?: number | null
+        }
+        Update: {
+          breakdown?: NonNullable<Json>
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          id?: string
+          method?: string
+          net_valuation?: number
+          note?: string | null
+          ownership?: NonNullable<Json>
+          snapshot_at?: string
+          source?: string
+          source_ref?: string | null
+          total_assets?: number
+          total_liabilities?: number
+          total_shares?: number
+          value_per_share?: number | null
         }
         Relationships: []
       }
@@ -661,6 +884,11 @@ export type Database = {
         Returns: Json
       }
       is_member: { Args: { _user_id: string }; Returns: boolean }
+      record_share_transaction: { Args: { _p: Json }; Returns: string }
+      reverse_share_transaction: {
+        Args: { _id: string; _reason: string }
+        Returns: string
+      }
       roll_recurring_reminders: {
         Args: Record<PropertyKey, never>
         Returns: undefined
@@ -669,6 +897,12 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      setup_opening_shares: {
+        Args: { _date: string; _rows: Json }
+        Returns: number
+      }
+      share_balance: { Args: { _sid: string }; Returns: number }
+      sync_share_pct: { Args: Record<PropertyKey, never>; Returns: undefined }
     }
     Enums: {
       app_role: "admin" | "staff"

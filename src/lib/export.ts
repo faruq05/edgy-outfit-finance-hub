@@ -42,3 +42,20 @@ export async function exportPDF(title: string, sections: { heading: string; head
   }
   doc.save(`${title.replace(/\s+/g, "_")}.pdf`);
 }
+
+
+export type ReportSection = { heading: string; headers: string[]; rows: (string | number)[][] };
+
+/** One worksheet per section; numbers stay numeric so they can be summed in Excel. */
+export async function exportExcel(title: string, sections: ReportSection[]) {
+  const XLSX = await import("xlsx");
+  const wb = XLSX.utils.book_new();
+  const used = new Set<string>();
+  for (const s of sections) {
+    let name = s.heading.replace(/[\\/?*[\]:]/g, " ").slice(0, 28) || "Sheet";
+    while (used.has(name)) name = name.slice(0, 26) + " 2";
+    used.add(name);
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([s.headers, ...s.rows]), name);
+  }
+  XLSX.writeFile(wb, `${title.replace(/\s+/g, "_")}.xlsx`);
+}

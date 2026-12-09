@@ -24,7 +24,7 @@ export function useTable<T extends TableName>(table: T) {
   });
 }
 
-const FIN_TABLES = ["orders", "products", "inventory_purchases", "accessory_purchases", "asset_purchases", "expenses", "dues", "shareholders", "capital_log", "wallets", "business_settings"] as const;
+const FIN_TABLES = ["orders", "products", "inventory_purchases", "accessory_purchases", "asset_purchases", "expenses", "dues", "shareholders", "capital_log", "wallets", "business_settings", "valuation_items"] as const;
 
 export function useFinance() {
   return useQuery({
@@ -44,6 +44,7 @@ export function useFinance() {
         capital: g(8),
         wallets: g(9),
         settings: (g(10)[0] ?? null) as FinanceData["settings"],
+        valuationItems: g(11),
       };
     },
   });
