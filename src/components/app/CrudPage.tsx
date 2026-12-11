@@ -16,6 +16,8 @@ export interface Field {
   required?: boolean;
   hideInTable?: boolean;
   bulk?: boolean;
+  /** Extra values to fill in when this field changes, e.g. a product's selling price. */
+  autofill?: (value: unknown, row: Record<string, unknown>) => Record<string, unknown> | undefined;
 }
 export interface Computed<R> {
   label: string;
@@ -48,14 +50,14 @@ export function CrudPage<R extends Row>({
   extra,
 }: {
   title: string;
-  subtitle?: string;
+  subtitle?: string | undefined;
   table: TableName;
   rows: R[];
   fields: Field[];
-  computed?: Computed<R>[];
-  dateKey?: string;
-  filterKey?: string;
-  defaults?: Record<string, unknown>;
+  computed?: Computed<R>[] | undefined;
+  dateKey?: string | undefined;
+  filterKey?: string | undefined;
+  defaults?: Record<string, unknown> | undefined;
   canDelete?: boolean;
   extra?: ReactNode;
 }) {
@@ -104,8 +106,10 @@ export function CrudPage<R extends Row>({
 
   const headers = [...tableFields.map((f) => f.label), ...computed.map((c) => c.label)];
   const exportCsv = () => {
-    const data = visible.map((r) => [...tableFields.map((f) => cell(r, f.key)), ...computed.map((c) => c.value(r))]);
-    download(`${table}-${new Date().toISOString().slice(0, 10)}.csv`, toCSV(headers, data));
+    // The CSV keeps every field, including ones hidden from the on-screen table.
+    const csvHeaders = [...fields.map((f) => f.label), ...computed.map((c) => c.label)];
+    const data = visible.map((r) => [...fields.map((f) => cell(r, f.key)), ...computed.map((c) => c.value(r))]);
+    download(`${table}-${new Date().toISOString().slice(0, 10)}.csv`, toCSV(csvHeaders, data));
   };
 
   const submit = async () => {
@@ -295,14 +299,20 @@ export function CrudPage<R extends Row>({
           <div className="grid gap-3 sm:grid-cols-2">
             {fields.map((f) => {
               const v = editing?.[f.key];
-              const set = (val: unknown) => setEditing((e) => ({ ...(e ?? {}), [f.key]: val }));
+              const set = (val: unknown) => setEditing((e) => {
+                const next = { ...(e ?? {}), [f.key]: val };
+                return { ...next, ...(f.autofill?.(val, next) ?? {}) };
+              });
+              // Keep a saved value selectable even if it is no longer in the configured list.
+              const options = [...(f.options ?? [])];
+              if (f.type === "select" && typeof v === "string" && v !== "" && !options.includes(v)) options.push(v);
               return (
                 <label key={f.key} className={"grid gap-1 text-sm " + (f.type === "textarea" ? "sm:col-span-2" : "")}>
                   <span className="text-muted-foreground">{f.label}{f.required && " *"}</span>
                   {f.type === "select" ? (
                     <NativeSelect value={String(v ?? "")} onChange={(e) => set(e.target.value)}>
                       <option value="">—</option>
-                      {(f.options ?? []).map((o) => (
+                      {options.map((o) => (
                         <option key={o}>{o}</option>
                       ))}
                     </NativeSelect>

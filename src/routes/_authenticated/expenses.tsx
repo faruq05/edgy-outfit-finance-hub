@@ -11,4 +11,22 @@ export const Route = createFileRoute("/_authenticated/expenses")({
   ] }),
   component: Page,
 });
-function Page() { return (<RecordsPage table="expenses" title="Expenses" fields={[{"key": "expense_date", "label": "Date", "type": "date", "required": true}, {"key": "category", "label": "Category", "type": "text", "required": true}, {"key": "description", "label": "Description", "type": "textarea"}, {"key": "amount", "label": "Amount (BDT)", "type": "number", "required": true}, {"key": "paid_from", "label": "Paid from", "type": "text"}]} defaults={{"amount": 0}} />); }
+function Page() {
+  return (
+    <RecordsPage
+      table="expenses"
+      title="Expenses"
+      fields={[
+        { key: "expense_date", label: "Date", type: "date", required: true },
+        { key: "category", label: "Category", type: "text", required: true },
+        { key: "description", label: "Description", type: "textarea" },
+        { key: "amount", label: "Amount (BDT)", type: "number", required: true },
+        { key: "paid_from", label: "Paid from", type: "text" },
+      ]}
+      filterKey="category"
+      dateKey="expense_date"
+      optionSources={{ category: "expense_categories", paid_from: "wallets" }}
+      defaults={{ amount: 0 }}
+    />
+  );
+}

@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { RecordsPage } from "@/components/app/RecordsPage";
+import { useWalletColumns } from "@/components/app/FinanceColumns";
 export const Route = createFileRoute("/_authenticated/accounts")({
   head: () => ({ meta: [
     { title: "Cash & Accounts — Edgy Outfit" },
@@ -11,4 +12,21 @@ export const Route = createFileRoute("/_authenticated/accounts")({
   ] }),
   component: Page,
 });
-function Page() { return (<RecordsPage table="wallets" title="Cash & Accounts" fields={[{"key": "name", "label": "Wallet", "type": "text", "required": true}, {"key": "sort", "label": "Sort order", "type": "number"}, {"key": "starting_balance", "label": "Starting balance (BDT)", "type": "number"}, {"key": "correction", "label": "Correction (BDT)", "type": "number"}]} defaults={{"sort": 0, "starting_balance": 0, "correction": 0}} />); }
+function Page() {
+  const computed = useWalletColumns();
+  return (
+    <RecordsPage
+      table="wallets"
+      title="Cash & Accounts"
+      subtitle="Balance = starting balance + money in − money out + correction."
+      fields={[
+        { key: "name", label: "Wallet", type: "text", required: true },
+        { key: "sort", label: "Sort order", type: "number", hideInTable: true },
+        { key: "starting_balance", label: "Starting balance (BDT)", type: "number" },
+        { key: "correction", label: "Correction (BDT)", type: "number" },
+      ]}
+      computed={computed}
+      defaults={{ sort: 0, starting_balance: 0, correction: 0 }}
+    />
+  );
+}
