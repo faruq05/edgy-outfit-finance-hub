@@ -34,3 +34,5 @@ use the editor.
 - Calendar recurrence is expanded virtually from original reminder dates; never insert occurrences from the UI, to avoid month-end drift and duplicate records.
 - Document uploads use an authenticated server function with file-signature validation and private storage; only administrators may delete documents.
 - Automatic reports use the existing daily database scheduler and business settings; keep one snapshot per period and report type and never revive duplicate-creating reminder recurrence.
+- Share and valuation figures are recalculated on the server and written only through the admin-only database functions; the ledger is append-only (reversals, never edits), so ownership history stays auditable.
+- Every UPDATE or DELETE inside a database function needs a WHERE clause; the database rejects statements without one at run time.

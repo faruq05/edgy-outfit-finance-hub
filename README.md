@@ -5,7 +5,8 @@ A browser-based financial management application for Edgy Outfit. It preserves t
 ## Included
 
 - Dashboard with business value, cash, receivables, payables, charts, deadlines, and quick actions.
-- Orders, products, purchases, expenses, wallets, dues, shareholders, and capital records.
+- Orders, products, purchases, expenses, wallets, dues, and capital records.
+- Shareholders: asset-based business valuation, share records (opening shares, new shares, transfers, reversals), value per share, investor workflows, valuation history, and eight PDF/Excel reports.
 - Validated Excel import with preview, duplicate handling, transactional updates, and import history.
 - Monthly, weekly, and daily calendar views with virtual recurring reminders.
 - Private PDF, image, and workbook uploads with record linking, previews, downloads, search, and administrator-only deletion.

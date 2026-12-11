@@ -57,6 +57,13 @@
       "when": 1796818561345,
       "tag": "0007_setup_opening_shares",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796960853339,
+      "tag": "0008_fix_sync_share_pct",
+      "breakpoints": true
     }
   ]
 }

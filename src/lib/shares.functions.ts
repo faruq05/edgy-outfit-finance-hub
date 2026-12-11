@@ -7,6 +7,7 @@ import { loadSharePosition, requireAdmin, writeSnapshot } from "./shares.server"
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Enter a valid date.");
 const text = (max: number) => z.string().trim().max(max).optional();
 
+export type ShareTxInput = z.input<typeof txSchema>;
 const txSchema = z.object({
   tx_type: z.enum(["issuance", "transfer"]),
   tx_date: date,

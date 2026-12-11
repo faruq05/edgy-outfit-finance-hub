@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { useSave } from "@/lib/data";
 import type { FinanceData, Shareholder, ValuationItem } from "@/lib/finance";
 import { displayPercentages, issuancePreview, priceNeedsConfirmation, roundShares, transferProblem, TX_LABEL, type OwnershipRow, type ShareTx } from "@/lib/shares";
-import { recordShareTransactionFn, reverseShareTransactionFn, setupOpeningSharesFn } from "@/lib/shares.functions";
+import { type ShareTxInput, recordShareTransactionFn, reverseShareTransactionFn, setupOpeningSharesFn } from "@/lib/shares.functions";
 import type { Snapshot } from "@/lib/share-reports";
 import { MANUAL_CATEGORIES, VALUATION_BASES, type Valuation } from "@/lib/valuation";
 import { NativeSelect } from "./CrudPage";
@@ -135,7 +135,7 @@ export function InvestorDialog({ ctx, requestId, onClose }: { ctx: ShareCtx; req
   const refresh = useRefresh();
   const record = useServerFn(recordShareTransactionFn);
   const run = useMutation({
-    mutationFn: (data: Parameters<typeof record>[0]["data"]) => record({ data }),
+    mutationFn: (data: ShareTxInput) => record({ data }),
     onSuccess: (r) => {
       refresh(r.snapshotSaved, type === "issuance" ? "New shares issued." : "Share transfer recorded.");
       onClose();
@@ -253,7 +253,7 @@ export function InvestorDialog({ ctx, requestId, onClose }: { ctx: ShareCtx; req
                     <Row k="Money received by the business" v={money2(amt)} />
                     <Row k="Valuation after the investment" v={money2(preview.postMoney)} />
                     <Row k="Value per share afterwards" v={money2(preview.postVps)} />
-                    <Row k={`${buyerName} ownership of new shares`} v={pctFmt(preview.investorPct)} />
+                    <Row k={`${buyerName} ownership after the investment`} v={pctFmt(preview.investorPct)} />
                   </dl>
                 ) : <p className="text-muted-foreground">Enter the investment amount and issue price to see the result.</p>
               ) : (

@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { CartesianGrid, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Download, Eye, Pencil, Plus, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,7 +31,7 @@ export function ShareholdersPage() {
   const txQ = useTable("share_transactions");
   const snapQ = useTable("valuation_snapshots");
   const roles = useMyRoles();
-  const session = lovable.auth.useSession();
+  const { data: session } = lovable.auth.useSession();
   const admin = Boolean(roles.data?.some((r) => r.user_id === session?.user.id && r.role === "admin"));
 
   const ctx = useMemo<ShareCtx | null>(() => {
@@ -130,27 +130,28 @@ function OwnershipChart({ rows }: { rows: OwnershipRow[] }) {
     <div className="h-64" aria-label="Ownership distribution chart">
       <ResponsiveContainer width="100%" height="100%">
         <PieChart>
-          <Pie data={data} dataKey="value" nameKey="name" innerRadius={50} outerRadius={90} stroke="var(--card)">
+          <Pie data={data} dataKey="value" nameKey="name" innerRadius={50} outerRadius={90} isAnimationActive={false} stroke="var(--card)">
             {data.map((d, i) => <Cell key={d.name} fill={COLORS[i % COLORS.length] ?? "var(--primary)"} />)}
           </Pie>
           <Tooltip contentStyle={tip} itemStyle={{ color: "var(--foreground)" }} formatter={(v: number) => `${sharesFmt(v)} shares`} />
+          <Legend wrapperStyle={{ fontSize: 12 }} />
         </PieChart>
       </ResponsiveContainer>
     </div>
   );
 }
 function Trend({ snapshots, field, label }: { snapshots: Snapshot[]; field: "net_valuation" | "value_per_share"; label: string }) {
-  const data = [...snapshots].reverse().filter((s) => s[field] !== null).map((s) => ({ date: s.snapshot_at.slice(0, 10), value: Number(s[field]) }));
+  const data = [...snapshots].reverse().filter((s) => s[field] !== null).map((s) => ({ date: s.snapshot_at.slice(0, 16).replace("T", " "), value: Number(s[field]) }));
   if (data.length === 0) return <Empty>No saved valuation snapshots yet.</Empty>;
   return (
     <div className="h-64" aria-label={`${label} trend chart`}>
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data}>
           <CartesianGrid stroke="var(--border)" vertical={false} />
-          <XAxis dataKey="date" stroke="var(--muted-foreground)" />
+          <XAxis dataKey="date" stroke="var(--muted-foreground)" tickFormatter={(d: string) => d.slice(0, 10)} minTickGap={40} />
           <YAxis stroke="var(--muted-foreground)" width={70} />
           <Tooltip contentStyle={tip} />
-          <Line type="monotone" dataKey="value" name={label} stroke="var(--primary)" strokeWidth={2} />
+          <Line type="monotone" dataKey="value" name={label} stroke="var(--primary)" strokeWidth={2} isAnimationActive={false} />
         </LineChart>
       </ResponsiveContainer>
     </div>

@@ -13,6 +13,7 @@ Current suites cover:
 - Protected navigation destinations and global search rendering.
 - Workbook column mapping, opening balances, required fields, unsupported statuses, and duplicate order handling.
 - Calendar ranges, daylight-saving-safe date arithmetic, month-end recurrence, leap years, and reminder status.
+- Share rules: net valuation, value per share, ownership percentages that total 100%, new-share dilution, transfers, reversals, and ownership on a past date.
 - Monthly/yearly report periods, concrete financial totals, category summaries, account balances, and malformed saved reports.
 
 Run tests after changing financial formulas, import mappings, access rules, recurrence, report periods, or limits. Add a focused test for every changed business rule.
@@ -29,7 +30,8 @@ Use the app test account, never an owner's credentials. Preview and published en
 6. **Documents:** upload a small valid PDF, search for it, preview and download it, confirm an invalid file is rejected, and delete it as an administrator.
 7. **Dashboard/reports:** confirm charts and deadlines, create monthly and yearly reports, export CSV/PDF, save a snapshot, and reopen it from history.
 8. **Settings:** save business/report settings, manage a wallet/category, invite a test email as staff, and confirm staff cannot manage team access or delete documents.
-9. **Automation:** after the configured run, confirm one snapshot for the period and no duplicated recurring reminders.
+9. **Shareholders:** as an administrator set opening shares, add a manual asset, issue new shares to a new investor, record and reverse a transfer, save a snapshot, and download a PDF and an Excel report. Share records cannot be deleted in the app, so remove test rows through Lovable afterwards.
+10. **Automation:** after the configured run, confirm one snapshot for the period and no duplicated recurring reminders.
 
 Record any unchecked path explicitly in the delivery note.
 
