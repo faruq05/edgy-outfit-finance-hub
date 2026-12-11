@@ -17,9 +17,10 @@ async function fetchAll(table: TableName) {
   return out;
 }
 
-export function useTable<T extends TableName>(table: T) {
+export function useTable<T extends TableName>(table: T, enabled = true) {
   return useQuery({
     queryKey: ["table", table],
+    enabled,
     queryFn: async () => (await fetchAll(table)) as unknown as Database["public"]["Tables"][T]["Row"][],
   });
 }

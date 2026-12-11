@@ -13,11 +13,27 @@ export const Route = createFileRoute("/_authenticated/purchases")({
   ] }),
   component: Page,
 });
-function Page() { return (<div className="space-y-10">
-<RecordsPage table="inventory_purchases" title="Inventory purchases" fields={[
-{key:"purchase_date",label:"Date",type:"date",required:true}, {key:"product_name",label:"Product",type:"text",required:true},
-{key:"pieces",label:"Pieces",type:"number",required:true}, {key:"amount",label:"Amount (BDT)",type:"number",required:true},
-{key:"paid_from",label:"Paid from",type:"text"}, {key:"note",label:"Note",type:"text"}]} defaults={{pieces:0,amount:0}} />
-<RecordsPage table="accessory_purchases" title="Accessories" fields={purchaseFields} defaults={{qty:0,rate:0}} />
-<RecordsPage table="asset_purchases" title="Assets" fields={purchaseFields} defaults={{qty:0,rate:0}} />
-</div>); }
+function Page() {
+  return (
+    <div className="space-y-10">
+      <RecordsPage
+        table="inventory_purchases"
+        title="Inventory purchases"
+        subtitle="Add the product on the Products page first; each purchase raises that product's stock and average cost."
+        fields={[
+          { key: "purchase_date", label: "Date", type: "date", required: true },
+          { key: "product_name", label: "Product", type: "text", required: true },
+          { key: "pieces", label: "Pieces", type: "number", required: true },
+          { key: "amount", label: "Amount (BDT)", type: "number", required: true },
+          { key: "paid_from", label: "Paid from", type: "text" },
+          { key: "note", label: "Note", type: "text" },
+        ]}
+        defaults={{ pieces: 0, amount: 0 }}
+        dateKey="purchase_date"
+        optionSources={{ product_name: "products", paid_from: "wallets" }}
+      />
+      <RecordsPage table="accessory_purchases" title="Accessories" fields={purchaseFields} defaults={{ qty: 0, rate: 0 }} dateKey="purchase_date" optionSources={{ paid_from: "wallets" }} />
+      <RecordsPage table="asset_purchases" title="Assets" fields={purchaseFields} defaults={{ qty: 0, rate: 0 }} dateKey="purchase_date" optionSources={{ paid_from: "wallets" }} />
+    </div>
+  );
+}
