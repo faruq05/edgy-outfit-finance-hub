@@ -130,3 +130,24 @@ export const LOW_STOCK_LIMIT = 3;
 export function lowStockProducts(ledger: ProductLedger[], limit = LOW_STOCK_LIMIT): ProductLedger[] {
   return ledger.filter((l) => l.purchaseQty > 0 && l.remainingStock <= limit).sort((a, b) => a.remainingStock - b.remainingStock);
 }
+
+/**
+ * Checks an edited inventory purchase: lowering its pieces (or moving it to another product) must not
+ * leave that product with more pieces sold than purchased.
+ */
+export function purchaseEditProblem(
+  d: { products: Product[]; inventory: InventoryPurchase[]; orders: Order[] },
+  edit: { id: string | undefined; product_name: string; product_id?: string | null | undefined; pieces: number },
+): string | null {
+  if (!edit.id) return null;
+  const before = d.inventory.find((r) => r.id === edit.id);
+  if (!before) return null;
+  // Only the product the purchase used to belong to can lose stock.
+  const after = productLedger({ ...d, inventory: d.inventory.map((r) => (r.id === edit.id ? { ...r, product_name: edit.product_name, product_id: edit.product_id ?? null, pieces: edit.pieces } : r)) });
+  const was = productLedger(d);
+  const oldOwner = before.product_id ?? d.products.find((p) => p.name === before.product_name)?.id;
+  const l = after.find((x) => x.product.id === oldOwner);
+  const w = was.find((x) => x.product.id === oldOwner);
+  if (!l || !w || l.remainingStock >= 0 || l.remainingStock >= w.remainingStock) return null;
+  return `This change would leave ${l.product.name} with ${l.remainingStock} in stock, because more pieces are already sold than would be purchased. Fix the orders first, or keep at least ${w.soldQty} pieces.`;
+}

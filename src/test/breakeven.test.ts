@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { productLedger, stockProblem } from "@/lib/breakeven";
+import { productLedger, purchaseEditProblem, stockProblem } from "@/lib/breakeven";
 import { product, purchase, sale } from "./fixtures";
 
 const katua = product("Regular Katua", { sku: "KAT-01", usual_price: 500 });
@@ -214,5 +214,19 @@ describe("pieces still to sell", () => {
     const noPrice = productLedger({ products: [product("X")], inventory: [purchase("X", 2, 100)], orders: [] })[0]!;
     expect(noPrice.piecesToBreakEven).toBeNull();
     expect(productLedger({ products: [product("Y")], inventory: [], orders: [] })[0]!.piecesToBreakEven).toBeNull();
+  });
+});
+
+describe("purchase edit guard", () => {
+  const p = product("Tee");
+  const buy = purchase("Tee", 5, 1000);
+  const d = { products: [p], inventory: [buy], orders: [sale("Tee", 4, 500)] };
+  it("blocks lowering pieces below what is already sold", () => {
+    expect(purchaseEditProblem(d, { id: buy.id, product_name: "Tee", pieces: 3 })).toMatch(/Tee with -1 in stock/);
+  });
+  it("allows edits that keep enough stock, and new purchases", () => {
+    expect(purchaseEditProblem(d, { id: buy.id, product_name: "Tee", pieces: 4 })).toBeNull();
+    expect(purchaseEditProblem(d, { id: buy.id, product_name: "Tee", pieces: 9 })).toBeNull();
+    expect(purchaseEditProblem(d, { id: undefined, product_name: "Tee", pieces: 1 })).toBeNull();
   });
 });

@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { RecordsPage } from "@/components/app/RecordsPage";
 import type { Field } from "@/components/app/CrudPage";
-import { useTable } from "@/lib/data";
+import { useFinance, useTable } from "@/lib/data";
+import { purchaseEditProblem } from "@/lib/breakeven";
 import { supabase } from "@/integrations/supabase/client";
 const purchaseFields: Field[] = [
   { key: "purchase_date", label: "Date", type: "date", required: true },
@@ -26,6 +27,7 @@ export const Route = createFileRoute("/_authenticated/purchases")({
 });
 function Page() {
   const products = useTable("products");
+  const finance = useFinance();
 
   // A purchase for a SKU or name that is not in the list creates the product; a known SKU or name reuses it.
   const beforeSave = async (values: Record<string, unknown>) => {
@@ -78,12 +80,19 @@ function Page() {
         dateKey="purchase_date"
         optionSources={{ product_name: "products", paid_from: "wallets" }}
         beforeSave={beforeSave}
-        validate={(v) =>
-          !v["product_name"] && !String(v["new_product_name"] ?? "").trim()
+        validate={(v, id) =>
+          (finance.data &&
+            purchaseEditProblem(finance.data, {
+              id,
+              product_name: String(v["product_name"] ?? ""),
+              product_id: (v["product_id"] as string | null) ?? null,
+              pieces: Number(v["pieces"] ?? 0),
+            })) ||
+          (!v["product_name"] && !String(v["new_product_name"] ?? "").trim()
             ? "Choose a product or enter a new product name."
             : Number(v["pieces"] ?? 0) <= 0
               ? "Pieces must be greater than zero."
-              : null
+              : null)
         }
       />
       <RecordsPage
