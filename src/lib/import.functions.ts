@@ -8,6 +8,8 @@ export interface ImportResult {
   updated: number;
   skipped: number;
   summary: Record<string, { inserted: number; updated: number }>;
+  /** Sheets a staff import left out because only administrators may change them. */
+  admin_only_skipped?: string[];
 }
 
 export const importWorkbookFn = createServerFn({ method: "POST" })
