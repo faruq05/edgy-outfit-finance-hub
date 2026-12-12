@@ -1,4 +1,5 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useRouterState } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Plus, Download, Trash2, Pencil, Search, ArrowUpDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,8 @@ export interface Field {
   hideInTable?: boolean;
   /** Saved with the record but never shown, e.g. the product id behind a chosen product name. */
   hidden?: boolean;
+  /** Only used while filling in the form (not saved, not in the table or CSV). */
+  transient?: boolean;
   bulk?: boolean;
   /** Extra values to fill in when this field changes, e.g. a product's selling price. */
   autofill?: (value: unknown, row: Record<string, unknown>) => Record<string, unknown> | undefined;
@@ -52,6 +55,8 @@ export function CrudPage<R extends Row>({
   extra,
   validate,
   defaultSort,
+  beforeSave,
+  rowActions,
 }: {
   title: string;
   subtitle?: string | undefined;
@@ -66,11 +71,21 @@ export function CrudPage<R extends Row>({
   /** Return a message to block saving, or null to allow it. */
   validate?: ((values: Record<string, unknown>, editingId: string | undefined) => string | null) | undefined;
   defaultSort?: { col: string; dir: 1 | -1 } | undefined;
+  /** Runs just before saving; may create related records and must return the values to store. */
+  beforeSave?: ((values: Record<string, unknown>) => Promise<Record<string, unknown>>) | undefined;
+  /** Extra buttons for each row, shown next to edit and delete. */
+  rowActions?: ((row: R) => ReactNode) | undefined;
   extra?: ReactNode;
 }) {
   const save = useSave(table);
   const remove = useRemove(table);
   const [q, setQ] = useState("");
+  // Global search links here with ?q=… so the matching record is already filtered.
+  const searchStr = useRouterState({ select: (state) => state.location.searchStr });
+  useEffect(() => {
+    const initial = new URLSearchParams(searchStr).get("q");
+    if (initial) setQ(initial);
+  }, [searchStr]);
   const [filter, setFilter] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -80,7 +95,7 @@ export function CrudPage<R extends Row>({
   const [bulkField, setBulkField] = useState("");
   const [bulkValue, setBulkValue] = useState("");
 
-  const tableFields = fields.filter((f) => !f.hideInTable && !f.hidden);
+  const tableFields = fields.filter((f) => !f.hideInTable && !f.hidden && !f.transient);
   const filterField = fields.find((f) => f.key === filterKey);
   const bulkFields = fields.filter((f) => f.bulk);
 
@@ -114,8 +129,8 @@ export function CrudPage<R extends Row>({
   const headers = [...tableFields.map((f) => f.label), ...computed.map((c) => c.label)];
   const exportCsv = () => {
     // The CSV keeps every field, including ones hidden from the on-screen table.
-    const csvHeaders = [...fields.filter((f) => !f.hidden).map((f) => f.label), ...computed.map((c) => c.label)];
-    const data = visible.map((r) => [...fields.filter((f) => !f.hidden).map((f) => cell(r, f.key)), ...computed.map((c) => c.value(r))]);
+    const csvHeaders = [...fields.filter((f) => !f.hidden && !f.transient).map((f) => f.label), ...computed.map((c) => c.label)];
+    const data = visible.map((r) => [...fields.filter((f) => !f.hidden && !f.transient).map((f) => cell(r, f.key)), ...computed.map((c) => c.value(r))]);
     download(`${table}-${new Date().toISOString().slice(0, 10)}.csv`, toCSV(csvHeaders, data));
   };
 
@@ -143,7 +158,7 @@ export function CrudPage<R extends Row>({
       return;
     }
     try {
-      await save.mutateAsync({ id: editing["id"] as string | undefined, values });
+      await save.mutateAsync({ id: editing["id"] as string | undefined, values: beforeSave ? await beforeSave(values) : values });
       toast.success("Saved");
       setEditing(null);
     } catch (e) {
@@ -287,6 +302,7 @@ export function CrudPage<R extends Row>({
                   <td key={c.label} className="whitespace-nowrap p-3">{c.render ? c.render(r) : String(c.value(r) ?? "—")}</td>
                 ))}
                 <td className="whitespace-nowrap p-3 text-right">
+                  {rowActions?.(r)}
                   <Button size="icon" variant="ghost" aria-label="Edit" onClick={() => setEditing({ ...r })}>
                     <Pencil className="size-4" />
                   </Button>

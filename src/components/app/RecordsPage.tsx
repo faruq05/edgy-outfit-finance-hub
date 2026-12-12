@@ -1,8 +1,9 @@
+import type { ReactNode } from "react";
 import { useTable, type TableName } from "@/lib/data";
 import { CrudPage, type Computed, type Field } from "./CrudPage";
 
 /** Lists configured elsewhere in the app that a field can pick from. */
-export type OptionSource = "wallets" | "expense_categories" | "products";
+export type OptionSource = "wallets" | "expense_categories" | "products" | "shareholders";
 
 type Row = Record<string, unknown> & { id: string };
 
@@ -16,6 +17,10 @@ export function RecordsPage({
   filterKey,
   dateKey,
   optionSources = {},
+  validate,
+  defaultSort,
+  beforeSave,
+  rowActions,
 }: {
   table: TableName;
   title: string;
@@ -30,12 +35,15 @@ export function RecordsPage({
   validate?:
     ((values: Record<string, unknown>, editingId: string | undefined) => string | null) | undefined;
   defaultSort?: { col: string; dir: 1 | -1 } | undefined;
+  beforeSave?: ((values: Record<string, unknown>) => Promise<Record<string, unknown>>) | undefined;
+  rowActions?: ((row: Row) => ReactNode) | undefined;
 }) {
   const query = useTable(table);
   const sources = new Set(Object.values(optionSources));
   const wallets = useTable("wallets", sources.has("wallets"));
   const categories = useTable("expense_categories", sources.has("expense_categories"));
   const products = useTable("products", sources.has("products"));
+  const holders = useTable("shareholders", sources.has("shareholders"));
   if (query.isPending)
     return <p className="text-muted-foreground">Loading {title.toLowerCase()}…</p>;
   if (query.error)
@@ -49,6 +57,7 @@ export function RecordsPage({
     expense_categories: [...(categories.data ?? [])]
       .sort((a, b) => a.sort - b.sort)
       .map((c) => c.name),
+    shareholders: (holders.data ?? []).map((h) => h.name).sort((a, b) => a.localeCompare(b)),
     products: (products.data ?? []).map((p) => p.name).sort((a, b) => a.localeCompare(b)),
   };
   const resolved = fields.map((f) => {
@@ -70,6 +79,10 @@ export function RecordsPage({
       computed={computed}
       filterKey={filterKey}
       dateKey={dateKey}
+      validate={validate}
+      defaultSort={defaultSort}
+      beforeSave={beforeSave}
+      rowActions={rowActions}
     />
   );
 }

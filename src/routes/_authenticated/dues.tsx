@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { RecordsPage } from "@/components/app/RecordsPage";
+import { DuePayButton } from "@/components/app/RowActions";
 import { useDueColumns } from "@/components/app/FinanceColumns";
 export const Route = createFileRoute("/_authenticated/dues")({
   head: () => ({ meta: [
@@ -31,6 +32,7 @@ function Page() {
         { key: "due_date", label: "Due date", type: "date" },
       ]}
       computed={computed}
+      rowActions={(row) => <DuePayButton row={row} />}
       filterKey="due_type"
       dateKey="due_created"
       optionSources={{ wallet: "wallets" }}

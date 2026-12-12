@@ -17,9 +17,10 @@ import { saveValuationSnapshotFn } from "@/lib/shares.functions";
 import { buildShareReport, SHARE_REPORTS, SNAPSHOT_SOURCE, type ShareReportId, type Snapshot } from "@/lib/share-reports";
 import { businessValuation, VALUATION_METHODS, type ValuationGroup } from "@/lib/valuation";
 import { NativeSelect } from "./CrudPage";
+import { RecordsPage } from "./RecordsPage";
 import { Field, InvestorDialog, money2, OpeningSetup, pctFmt, ReverseDialog, ShareholderDialog, sharesFmt, todayISO, ValuationItemDialog, type ShareCtx } from "./ShareForms";
 
-const tabs = ["Overview", "Shareholders", "Business Valuation", "Share Valuation", "Investors", "Share Transactions", "Valuation History", "Reports", "Settings"] as const;
+const tabs = ["Overview", "Shareholders", "Business Valuation", "Share Valuation", "Investors", "Share Transactions", "Valuation History", "Capital Entries", "Reports", "Settings"] as const;
 type Tab = (typeof tabs)[number];
 const ESTIMATE = "Asset-based net valuation estimate. It is not a guaranteed market value.";
 const COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
@@ -62,11 +63,36 @@ export function ShareholdersPage() {
           {tab === "Investors" && <Investors ctx={ctx} />}
           {tab === "Share Transactions" && <Transactions ctx={ctx} />}
           {tab === "Valuation History" && <History ctx={ctx} />}
+          {tab === "Capital Entries" && <CapitalEntries />}
           {tab === "Reports" && <Reports ctx={ctx} />}
           {tab === "Settings" && <ShareSettings ctx={ctx} />}
         </>
       )}
     </section>
+  );
+}
+
+/** Money put in or taken out by a shareholder without issuing or transferring shares. */
+function CapitalEntries() {
+  return (
+    <RecordsPage
+      table="capital_log"
+      title="Capital entries"
+      subtitle="Contributions and withdrawals that do not involve shares. They change the wallet balance and the business valuation. Entries made by a share issuance should be undone with a reversal under Share Transactions, not edited here."
+      fields={[
+        { key: "entry_date", label: "Date", type: "date", required: true },
+        { key: "shareholder", label: "Shareholder", type: "text", required: true },
+        { key: "entry_type", label: "Type", type: "select", options: ["Investment", "Withdrawal"], required: true },
+        { key: "amount", label: "Amount (BDT)", type: "number", required: true },
+        { key: "wallet", label: "Wallet", type: "text", required: true },
+        { key: "note", label: "Note", type: "text" },
+      ]}
+      defaults={{ entry_type: "Investment", amount: 0 }}
+      dateKey="entry_date"
+      filterKey="entry_type"
+      optionSources={{ shareholder: "shareholders", wallet: "wallets" }}
+      validate={(v) => (Number(v["amount"] ?? 0) <= 0 ? "The amount must be greater than zero." : null)}
+    />
   );
 }
 

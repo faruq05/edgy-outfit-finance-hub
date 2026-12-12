@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { RecordsPage } from "@/components/app/RecordsPage";
 import type { Field } from "@/components/app/CrudPage";
+import { ReceiptButton } from "@/components/app/RowActions";
 import { useOrderColumns } from "@/components/app/FinanceColumns";
 import { useFinance, useTable } from "@/lib/data";
 import { stockProblem } from "@/lib/breakeven";
@@ -79,6 +80,7 @@ function Page() {
             })
           : null
       }
+      rowActions={(row) => <ReceiptButton row={row} />}
       filterKey="status"
       dateKey="order_date"
       optionSources={{ product_name: "products", wallet: "wallets" }}

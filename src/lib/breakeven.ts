@@ -114,3 +114,11 @@ export function stockProblem(
   if (n(next.qty) <= ledger.remainingStock) return null;
   return `Not enough stock for ${ledger.product.name}: ${Math.max(0, ledger.remainingStock)} in stock, ${n(next.qty)} requested. Record the purchase first.`;
 }
+
+/** Pieces left at or below which a product is flagged on the dashboard. */
+export const LOW_STOCK_LIMIT = 3;
+
+/** Products that have recorded purchases and are running out (or have run out). Lowest stock first. */
+export function lowStockProducts(ledger: ProductLedger[], limit = LOW_STOCK_LIMIT): ProductLedger[] {
+  return ledger.filter((l) => l.purchaseQty > 0 && l.remainingStock <= limit).sort((a, b) => a.remainingStock - b.remainingStock);
+}

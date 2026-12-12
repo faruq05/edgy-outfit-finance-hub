@@ -15,7 +15,7 @@ export const uploadDocumentFn = createServerFn({ method: "POST" })
     if (!category || category.length > 80 || file.name.length > 255) throw new Error("Invalid document name or category.");
     const linkedType = String(data.get("linked_type") ?? "");
     const linkedRef = String(data.get("linked_ref") ?? "");
-    const allowed = ["orders", "expenses", "inventory_purchases", "dues"] as const;
+    const allowed = ["orders", "expenses", "inventory_purchases", "dues", "share_transactions"] as const;
     const table = allowed.find((t) => t === linkedType);
     if (linkedType && (!table || !linkedRef)) throw new Error("Choose a linked record.");
     if (table) {

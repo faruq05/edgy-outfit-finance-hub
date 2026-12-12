@@ -18,8 +18,8 @@ export function GlobalSearch() {
         <div className="absolute top-11 z-50 w-full rounded-lg border border-border bg-popover p-2 text-sm shadow-sm">
           {error ? <p className="p-2 text-destructive">Search unavailable.</p> : !data ? <p className="p-2">Searching…</p> : (
             <>
-              {orders.map((r) => <Link key={r.id} to="/orders" onClick={() => setQuery("")} className="block rounded-md p-2 hover:bg-accent">{r.order_no} · {r.customer_name ?? "—"}</Link>)}
-              {products.map((r) => <Link key={r.id} to="/products" onClick={() => setQuery("")} className="block rounded-md p-2 hover:bg-accent">{r.name} · {r.sku ?? "—"}</Link>)}
+              {orders.map((r) => <Link key={r.id} to="/orders" search={{ q: r.order_no } as never} onClick={() => setQuery("")} className="block rounded-md p-2 hover:bg-accent">{r.order_no} · {r.customer_name ?? "—"}</Link>)}
+              {products.map((r) => <Link key={r.id} to="/products" search={{ q: r.name } as never} onClick={() => setQuery("")} className="block rounded-md p-2 hover:bg-accent">{r.name} · {r.sku ?? "—"}</Link>)}
               {!orders.length && !products.length && <p className="p-2 text-muted-foreground">No matching records.</p>}
             </>
           )}
