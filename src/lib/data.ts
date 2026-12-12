@@ -51,15 +51,28 @@ export function useFinance() {
   });
 }
 
+const NOT_ALLOWED = "Only administrators can make this change.";
+
+/** Turns database refusals into plain messages. */
+export function saveErrorMessage(error: { code?: string; message: string }) {
+  if (error.code === "23505") return "A record with the same key already exists (duplicate).";
+  if (error.code === "42501") return NOT_ALLOWED;
+  return error.message;
+}
+
 export function useSave(table: TableName) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, values }: { id?: string | undefined; values: Record<string, unknown> }) => {
-      const q = id
-        ? supabase.from(table).update(values as never).eq("id" as never, id as never)
-        : supabase.from(table).insert(values as never);
-      const { error } = await q;
-      if (error) throw new Error(error.code === "23505" ? "A record with the same key already exists (duplicate)." : error.message);
+      if (id) {
+        // Row security hides rows a person may not edit, so an update can "succeed" on nothing; check it landed.
+        const { data, error } = await supabase.from(table).update(values as never).eq("id" as never, id as never).select("id");
+        if (error) throw new Error(saveErrorMessage(error));
+        if (!data?.length) throw new Error(`${NOT_ALLOWED} Nothing was saved.`);
+        return;
+      }
+      const { error } = await supabase.from(table).insert(values as never);
+      if (error) throw new Error(saveErrorMessage(error));
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["table"] }),
   });
@@ -69,8 +82,9 @@ export function useRemove(table: TableName) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (ids: string[]) => {
-      const { error } = await supabase.from(table).delete().in("id" as never, ids as never);
-      if (error) throw new Error(error.message);
+      const { data, error } = await supabase.from(table).delete().in("id" as never, ids as never).select("id");
+      if (error) throw new Error(saveErrorMessage(error));
+      if (ids.length && !data?.length) throw new Error(`${NOT_ALLOWED} Nothing was deleted.`);
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["table"] }),
   });

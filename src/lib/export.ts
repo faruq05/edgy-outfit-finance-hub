@@ -1,6 +1,16 @@
+/**
+ * Spreadsheet apps run a cell as a formula when its text starts with = + - @ (or a tab/CR before one).
+ * Text from records is prefixed with an apostrophe so it always opens as plain text. Real numbers,
+ * and text that is only a number such as "-500", are left alone.
+ */
+export function neutralizeFormula(value: string): string {
+  if (/^-?\d+(\.\d+)?$/.test(value.trim())) return value;
+  return /^[\s]*[=+\-@]|^[\t\r]/.test(value) ? `'${value}` : value;
+}
+
 export function toCSV(headers: string[], rows: (string | number | null | undefined)[][]) {
   const esc = (v: string | number | null | undefined) => {
-    const s = v === null || v === undefined ? "" : String(v);
+    const s = v === null || v === undefined ? "" : typeof v === "number" ? String(v) : neutralizeFormula(String(v));
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   return [headers, ...rows].map((r) => r.map(esc).join(",")).join("\n");
@@ -55,7 +65,7 @@ export async function exportExcel(title: string, sections: ReportSection[]) {
     let name = s.heading.replace(/[\\/?*[\]:]/g, " ").slice(0, 28) || "Sheet";
     while (used.has(name)) name = name.slice(0, 26) + " 2";
     used.add(name);
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([s.headers, ...s.rows]), name);
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([s.headers, ...s.rows].map((r) => r.map((v) => (typeof v === "string" ? neutralizeFormula(v) : v)))), name);
   }
   XLSX.writeFile(wb, `${title.replace(/\s+/g, "_")}.xlsx`);
 }

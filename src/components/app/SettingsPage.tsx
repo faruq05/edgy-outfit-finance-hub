@@ -15,12 +15,14 @@ const tabs = ["Business", "Wallets", "Expense categories", "Team", "Guide"] as c
 type Tab = (typeof tabs)[number];
 
 export function SettingsPage() {
-  const [tab, setTab] = useState<Tab>("Business");
+  const [selected, setTab] = useState<Tab>("Business");
   const roles = useMyRoles();
   const { data: session } = lovable.auth.useSession();
   const admin = Boolean(roles.data?.some((row) => row.user_id === session?.user.id && row.role === "admin"));
-  // The Guide tab is for administrators only.
-  const visibleTabs = tabs.filter((item) => item !== "Guide" || admin);
+  // Opening figures, wallets and the guide are for administrators only (the database enforces it too).
+  const adminOnly: Tab[] = ["Business", "Wallets", "Guide"];
+  const visibleTabs = tabs.filter((item) => admin || !adminOnly.includes(item));
+  const tab = visibleTabs.includes(selected) ? selected : (visibleTabs[0] ?? "Team");
   return <section className="space-y-6">
     <div>
       <h1 className="text-2xl font-semibold">Settings</h1>
@@ -29,8 +31,9 @@ export function SettingsPage() {
     <div className="flex flex-wrap gap-2 border-b border-border pb-3" role="tablist" aria-label="Settings sections">
       {visibleTabs.map((item) => <Button key={item} type="button" role="tab" aria-selected={tab === item} variant={tab === item ? "default" : "ghost"} onClick={() => setTab(item)}>{item}</Button>)}
     </div>
-    {tab === "Business" && <BusinessSettings />}
-    {tab === "Wallets" && <RecordsPage table="wallets" title="Wallets" fields={[
+    {!admin && !roles.isPending && <p className="text-sm text-muted-foreground">Opening figures and wallets can only be changed by an administrator.</p>}
+    {tab === "Business" && admin && <BusinessSettings />}
+    {tab === "Wallets" && admin && <RecordsPage table="wallets" title="Wallets" fields={[
       { key: "name", label: "Wallet", type: "text", required: true },
       { key: "sort", label: "Sort order", type: "number", required: true },
       { key: "starting_balance", label: "Starting balance (BDT)", type: "number", required: true },

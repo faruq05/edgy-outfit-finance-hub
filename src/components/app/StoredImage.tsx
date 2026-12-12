@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ImagePlus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -9,17 +9,30 @@ import { validateImage } from "@/lib/images";
 
 const BUCKET = "documents";
 
+/**
+ * Loads a private image through the signed-in session and shows it from a local object URL.
+ * No shareable signed link is created, so removing someone's access stops them seeing images at once.
+ */
 function useSignedUrl(path: string | null | undefined) {
-  return useQuery({
-    queryKey: ["signed-image", path],
+  const blob = useQuery({
+    queryKey: ["private-image", path],
     enabled: Boolean(path),
-    staleTime: 30 * 60 * 1000,
+    staleTime: 5 * 60 * 1000,
+    gcTime: 5 * 60 * 1000,
     queryFn: async () => {
-      const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path as string, 3600);
+      const { data, error } = await supabase.storage.from(BUCKET).download(path as string);
       if (error) throw new Error(error.message);
-      return data.signedUrl;
+      return data;
     },
   });
+  const [url, setUrl] = useState<string | undefined>();
+  useEffect(() => {
+    if (!blob.data) return setUrl(undefined);
+    const next = URL.createObjectURL(blob.data);
+    setUrl(next);
+    return () => URL.revokeObjectURL(next);
+  }, [blob.data]);
+  return { data: url, isError: blob.isError };
 }
 
 /** Small picture for a table cell; click to see it larger. Shows a dash when there is no image. */

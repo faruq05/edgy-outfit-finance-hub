@@ -56,6 +56,7 @@ export function ExcelImportPage() {
       if (input.current) input.current.value = "";
       await queryClient.invalidateQueries({ queryKey: ["table"] });
       toast.success(`Import complete: ${saved.inserted} added, ${saved.updated} updated.`);
+      if (saved.admin_only_skipped?.length) toast.warning(`Skipped admin-only sheets: ${saved.admin_only_skipped.join(", ")}.`);
     } catch (error) {
       toast.error(`Import was not saved: ${(error as Error).message}`);
     } finally {
@@ -100,6 +101,7 @@ export function ExcelImportPage() {
       {result && <div className="rounded-xl border border-success/40 bg-card p-5">
         <h2 className="flex items-center gap-2 font-semibold text-success"><CheckCircle2 className="size-5" />Import saved</h2>
         <p className="mt-2 text-sm text-muted-foreground">{result.inserted} added · {result.updated} updated · {result.skipped} skipped. The full entry is available below.</p>
+        {!!result.admin_only_skipped?.length && <p className="mt-2 text-sm text-warning">Not imported because only an administrator can change them: {result.admin_only_skipped.join(", ")}. Saved expenses and accessory or asset purchases were also left unchanged.</p>}
       </div>}
     </section>
     <HistoryPage table="import_logs" title="Import history" columns={[{ key: "file_name", label: "File" }, { key: "inserted", label: "Inserted" }, { key: "updated", label: "Updated" }, { key: "skipped", label: "Skipped" }, { key: "issues", label: "Issues" }, { key: "created_at", label: "Date" }]} />

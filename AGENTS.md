@@ -37,3 +37,6 @@ use the editor.
 - A scheduled job (`/api/public/monthly-snapshot`, once per month, `source=scheduled`) may write the monthly valuation snapshot; pages must still never write snapshots on load. Archived rows (`archived_at`) stay in all totals and are read-only; only admins delete them.
 - Share and valuation figures are recalculated on the server and written only through the admin-only database functions; the ledger is append-only (reversals, never edits), so ownership history stays auditable.
 - Every UPDATE or DELETE inside a database function needs a WHERE clause; the database rejects statements without one at run time.
+- Only admins write business_settings, wallets, shareholders and capital_log; staff may add expenses and purchases but must name a real wallet, and only admins edit saved expenses and accessory/asset purchases (`enforce_staff_money_rules`). Keep import_workbook's per-sheet access list in step with these rules.
+- has_role/is_member only answer for the signed-in user. Open private files through the session (`storage.download`), never with shareable signed URLs. Admin-only guide text lives server-side in `src/lib/guide-content.server.ts`.
+- Invitations are claimed only by a verified email that exactly matches the invite; never use pattern matching (ilike) on emails.
