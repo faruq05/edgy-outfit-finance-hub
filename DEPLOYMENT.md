@@ -16,35 +16,34 @@ Database schema changes are applied through Lovable Cloud migrations before publ
 
 Lovable Cloud's Users page controls Lovable's own login service, and its backend has Supabase's email sign-in
 turned off (the error is "Email logins are disabled"). Its secrets (`LOVABLE_AUTH_*`, the service key) can't be
-read out of Lovable. So the app runs off Lovable against its own free Supabase project. Sign-in is an emailed
-6-digit code (`src/lib/auth.ts`); access still needs an invitation.
+read out of Lovable. So the app runs off Lovable against its own free Supabase project.
+
+Sign-in is email + password (`src/lib/auth.ts`). Nobody can sign themselves up and no email is ever sent:
+an admin creates each account in **Settings → Team** (role, email, password) and shares the email and
+password on WhatsApp. The server function that does this (`src/lib/team.functions.ts`) needs
+`SUPABASE_SERVICE_ROLE_KEY` and checks that the caller is an admin.
 
 1. Create a project at supabase.com (free plan). Note the database password.
 2. **SQL Editor → New query**: paste all of `deploy/new-supabase-setup.sql` and Run, once. It builds every table,
-   policy, the private `documents` bucket, and invites `infoedgyoutfit@gmail.com` as the only admin.
-3. **Authentication → Emails → SMTP Settings → Set up SMTP** (Supabase's built-in email only reaches your own
-   team and sends very few per hour, and templates stay locked until SMTP is set). Easiest: Gmail. In the Google
-   account of the sending address turn on 2-Step Verification, then create an **App password** (Google Account →
-   Security → App passwords). In Supabase use host `smtp.gmail.com`, port `465`, username the Gmail address,
-   password the App password, sender email the same Gmail address, sender name `Edgy Outfit`. Save.
-   Then in **Authentication → Emails → Templates**, edit **Magic Link** and **Confirm signup**: set the body to
-   `<p>Your Edgy Outfit code is <b>{{ .Token }}</b></p><p><a href="{{ .ConfirmationURL }}">Or click here to sign in</a></p>`.
-   Keep **Confirm email** on under Sign In / Providers → Email. The sign-in link also works without editing the template.
-4. **Authentication → URL Configuration**: set **Site URL** to your Hostinger address.
-5. **Project Settings → API**: copy the Project URL, the anon (publishable) key and the service_role key,
-   and the project reference (the id in the URL).
+   policy and the private `documents` bucket, and invites `infoedgyoutfit@gmail.com` as admin.
+3. **Authentication → Sign In / Providers**: keep **Email** enabled and turn **OFF** "Allow new users to sign up"
+   (admin-created accounts still work). No SMTP or email template is needed.
+4. **Authentication → Users → Add user → Create new user**: email `infoedgyoutfit@gmail.com`, a password you
+   choose, and tick **Auto Confirm User**. That account becomes admin the first time it signs in
+   (`claim_my_invitations`). Change the password afterwards with the key icon in the app.
+5. **Project Settings → API**: copy the Project URL, the anon (publishable) key, the service_role key and the
+   project reference (the id in the URL).
 6. Hostinger **Environment variables** (set them before the build, then redeploy):
    `VITE_SUPABASE_URL` and `SUPABASE_URL` = Project URL; `VITE_SUPABASE_PUBLISHABLE_KEY` and
    `SUPABASE_PUBLISHABLE_KEY` = anon key; `VITE_SUPABASE_PROJECT_ID` and `SUPABASE_PROJECT_ID` = project
    reference; `SUPABASE_SERVICE_ROLE_KEY` = service_role key (server only, never `VITE_`). Optional for
    emails: `JOBS_CRON_SECRET`, `RESEND_API_KEY`, `REMINDER_EMAIL_FROM`, `REMINDER_EMAIL_TO`.
 7. Hostinger Node.js app: build `npm run build`, entry file `.output/server/index.mjs`, Node 22 or newer.
-8. Open the site, **Sign in**, enter `infoedgyoutfit@gmail.com`, type the emailed code. That account becomes admin.
+8. Open the site, press **Sign in**, use the email and password from step 4. Then add the team in Settings → Team.
 9. Reminder emails and the monthly snapshot: replace the two placeholders in
    `deploy/new-supabase-scheduled-jobs.sql` and run it in the SQL Editor.
 
-The Supabase free plan sends few auth emails per hour; add custom SMTP (Authentication → SMTP, e.g. Resend)
-once the team grows.
+Never put a real password in the repository, a pull request or an SQL file; type it only in Supabase or the app.
 
 The build targets a Node server outside Lovable (`nitro.preset: "node-server"` in `vite.config.ts`);
 Lovable's own builds still use their Cloudflare target. Existing records in Lovable Cloud are not copied;
@@ -76,7 +75,7 @@ Changing hosting providers is a deployment migration, not only a file upload. Ke
 
 ## External configuration checklist
 
-- Supabase Authentication: email enabled, Confirm email on, code email template, Site URL for the domain.
+- Supabase Authentication: email enabled, public sign-ups off, first admin created by hand.
 - Initial administrator invitation and subsequent team invitations.
 - Production custom domain and Auth callback URLs.
 - Cloud database migrations and private storage policies.

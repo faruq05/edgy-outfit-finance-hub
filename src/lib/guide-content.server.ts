@@ -284,9 +284,10 @@ export const GUIDE_BLOCKS: GuideEntry[] = [
       "Staff can add expenses and accessory or asset purchases, but only admins can change one after it is saved. Staff can still archive old purchases.",
       "Anything staff save with money going out must name the wallet in Paid from, so cash and business value stay in step.",
       "Only admins can change opening figures, wallets, shareholders and capital entries. A staff Excel import skips those sheets.",
-      "A new person gets access only by signing in with the exact email address that was invited, and only after that email is verified.",
-      "To sign in, type your email on the home page and press Send code. Type the 6-digit code from the email. No password is needed.",
-      "A new teammate can sign in with the email you invited. Access is given automatically once their email is confirmed by the code.",
+      "A person gets access only when an admin creates their account and picks their role. The role is set on the server by an admin, never by the person signing in.",
+      "To sign in, open the site, press Sign in and type your email and password. Nobody can sign themselves up and no emails are sent.",
+      "Admins add people in Settings, Team: choose the role, type their email and a password, press Create account, then copy the message or open WhatsApp to send them the email and password.",
+      "A forgotten password is fixed in the same place with Reset a password. Everyone can change their own password with the key icon at the top.",
     ],
   },
 ];

@@ -33,6 +33,7 @@ import { claimMyInvitations, getSession, signOut as authSignOut, useSession } fr
 import { useMyRoles } from "@/lib/data";
 import { Button } from "@/components/ui/button";
 import { GlobalSearch } from "@/components/app/GlobalSearch";
+import { ChangePasswordDialog } from "@/components/app/ChangePasswordDialog";
 
 export const Route = createFileRoute("/_authenticated")({
   // The sign-in session is kept in the browser, so these pages render there, after the check below.
@@ -196,6 +197,7 @@ function Layout() {
             <span className="hidden max-w-40 truncate text-sm md:block">
               {user?.name ?? user?.email}
             </span>
+            <ChangePasswordDialog />
             <Button variant="ghost" size="sm" onClick={signOut}>
               <LogOut className="size-4" /> Sign out
             </Button>

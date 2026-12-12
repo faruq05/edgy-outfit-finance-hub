@@ -1,4 +1,5 @@
-// Email one-time-code sign-in through the project's own Supabase Auth.
+// Email + password sign-in through the project's own Supabase Auth. Accounts are created by an admin
+// (Settings → Team); nobody can sign themselves up, and no email is ever sent.
 // It needs no Lovable-managed secret, so it works on Lovable hosting and on any other host
 // (Hostinger) that has the public VITE_SUPABASE_* values.
 import { useEffect, useState } from "react";
@@ -60,22 +61,15 @@ export async function getSession(): Promise<AppSession | null> {
   return toAppSession(data.session);
 }
 
-/** Sends a one-time code to the email. A new address gets an account too; access still needs an invitation. */
-export async function sendLoginCode(email: string) {
-  const { error } = await supabase.auth.signInWithOtp({
-    email: email.trim(),
-    options: { shouldCreateUser: true },
-  });
+/** Signs in with the email and password the admin created for this person. */
+export async function signInWithPassword(email: string, password: string) {
+  const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
   return { error: error ? friendlyAuthError(error.message) : null };
 }
 
-/** Checks the 6-digit code from the email and signs the person in. */
-export async function verifyLoginCode(email: string, code: string) {
-  const { error } = await supabase.auth.verifyOtp({
-    email: email.trim(),
-    token: code.trim(),
-    type: "email",
-  });
+/** Lets a signed-in person choose a new password. */
+export async function changePassword(password: string) {
+  const { error } = await supabase.auth.updateUser({ password });
   return { error: error ? friendlyAuthError(error.message) : null };
 }
 
@@ -96,16 +90,15 @@ export async function claimMyInvitations(): Promise<void> {
 
 export function friendlyAuthError(message: string): string {
   const m = message.toLowerCase();
+  if (m.includes("invalid login credentials")) return "Wrong email or password.";
   if (m.includes("logins are disabled") || m.includes("provider is disabled"))
     return "This backend has email sign-in turned off. Point the app at your own Supabase project (see DEPLOYMENT.md).";
-  if (
-    m.includes("signups not allowed") ||
-    m.includes("signup is disabled") ||
-    m.includes("sign-ups")
-  )
-    return "New sign-ups are turned off on the backend. Turn on Allow new users to sign up in Supabase Authentication settings.";
-  if (m.includes("token has expired") || (m.includes("invalid") && m.includes("otp")))
-    return "That code is wrong or has expired. Ask for a new code.";
+  if (m.includes("email not confirmed"))
+    return "This account is not confirmed yet. Ask the admin to create it again.";
+  if (m.includes("password should be") || m.includes("weak"))
+    return "Choose a stronger password (at least 8 characters).";
+  if (m.includes("same password"))
+    return "Choose a password that is different from your current one.";
   if (m.includes("rate limit") || m.includes("too many") || m.includes("security purposes"))
     return "Too many attempts. Wait a minute and try again.";
   return message;
