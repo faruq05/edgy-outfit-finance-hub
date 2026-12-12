@@ -12,34 +12,38 @@ The current application is configured for Lovable's managed preview, Cloud datab
 
 Database schema changes are applied through Lovable Cloud migrations before publishing the code that uses them. The preview and published app share the project's Cloud instance, so treat imports and deletions in preview as real data changes.
 
-## Sign-in
+## Own Supabase project (needed for Hostinger or any non-Lovable host)
 
-Sign-in is email and password through the project's Cloud user accounts (Supabase Auth), so it works on
-Lovable hosting and on any other host. It does not use Lovable's managed sign-in service, whose secrets
-(`LOVABLE_AUTH_*`) cannot be read out of Lovable and only work on Lovable hosting.
+Lovable Cloud's Users page controls Lovable's own login service, and its backend has Supabase's email sign-in
+turned off (the error is "Email logins are disabled"). Its secrets (`LOVABLE_AUTH_*`, the service key) can't be
+read out of Lovable. So the app runs off Lovable against its own free Supabase project. Sign-in is an emailed
+6-digit code (`src/lib/auth.ts`); access still needs an invitation.
 
-- In Lovable: **More → Users → Settings → Sign in methods → Email: Enabled**. Keep email confirmation on;
-  an invitation is claimed only after the invited address is confirmed from its inbox
-  (`claim_my_invitations`, from `phase7-supabase-auth.sql`).
-- **More → Users → Settings → Advanced**: set **Site URL** to the main address people use, and add every
-  address the app is served from to **Redirect URLs** as `https://your-domain/**`.
-- New teammates: admin invites the email in **Settings → Team**; the teammate chooses **Sign in → Create an
-  account** with that email and opens the confirmation link.
+1. Create a project at supabase.com (free plan). Note the database password.
+2. **SQL Editor → New query**: paste all of `deploy/new-supabase-setup.sql` and Run, once. It builds every table,
+   policy, the private `documents` bucket, and invites `infoedgyoutfit@gmail.com` as the only admin.
+3. **Authentication → Sign In / Providers → Email**: keep it enabled and turn **Confirm email** on. In
+   **Authentication → Email Templates → Magic Link** (and **Confirm signup**), make the body show the code,
+   for example `<p>Your Edgy Outfit code is <b>{{ .Token }}</b></p>`, so people receive a 6-digit code.
+4. **Authentication → URL Configuration**: set **Site URL** to your Hostinger address.
+5. **Project Settings → API**: copy the Project URL, the anon (publishable) key and the service_role key,
+   and the project reference (the id in the URL).
+6. Hostinger **Environment variables** (set them before the build, then redeploy):
+   `VITE_SUPABASE_URL` and `SUPABASE_URL` = Project URL; `VITE_SUPABASE_PUBLISHABLE_KEY` and
+   `SUPABASE_PUBLISHABLE_KEY` = anon key; `VITE_SUPABASE_PROJECT_ID` and `SUPABASE_PROJECT_ID` = project
+   reference; `SUPABASE_SERVICE_ROLE_KEY` = service_role key (server only, never `VITE_`). Optional for
+   emails: `JOBS_CRON_SECRET`, `RESEND_API_KEY`, `REMINDER_EMAIL_FROM`, `REMINDER_EMAIL_TO`.
+7. Hostinger Node.js app: build `npm run build`, entry file `.output/server/index.mjs`, Node 22 or newer.
+8. Open the site, **Sign in**, enter `infoedgyoutfit@gmail.com`, type the emailed code. That account becomes admin.
+9. Reminder emails and the monthly snapshot: replace the two placeholders in
+   `deploy/new-supabase-scheduled-jobs.sql` and run it in the SQL Editor.
 
-## Hostinger (Node.js web app)
+The Supabase free plan sends few auth emails per hour; add custom SMTP (Authentication → SMTP, e.g. Resend)
+once the team grows.
 
-The build targets a Node server outside Lovable (`nitro.preset: "node-server"` in `vite.config.ts`;
-Lovable's own builds still use their Cloudflare target).
-
-- Build command `npm run build`, entry file `.output/server/index.mjs`, Node 22 or newer.
-- Environment variables (all public values from the repository's `.env`; `VITE_` ones are baked in at build,
-  so redeploy after changing them): `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`,
-  `VITE_SUPABASE_PROJECT_ID`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_PROJECT_ID`.
-- Leave out `LOVABLE_AUTH_*`, `LOVABLE_API_KEY`, `LOVABLE_CRON_SECRET` and `SUPABASE_SERVICE_ROLE_KEY`:
-  Lovable never shows their values and the app no longer needs them for sign-in or pages.
-- Scheduled jobs (reminder emails, monthly snapshot) need the service key, so keep the database scheduler
-  (`phase5-scheduled-jobs.sql`) pointed at the Lovable-hosted address. On a host without the key these
-  endpoints answer 503.
+The build targets a Node server outside Lovable (`nitro.preset: "node-server"` in `vite.config.ts`);
+Lovable's own builds still use their Cloudflare target. Existing records in Lovable Cloud are not copied;
+move them with the Excel export and import, or start fresh.
 
 ## GitHub setup
 
@@ -59,7 +63,7 @@ git push -u origin <connected-branch>
 | --- | --- | --- |
 | Lovable publishing | Best fit | Uses the existing Auth, Cloud, scheduled jobs, preview, and deployment workflow with the least configuration. |
 | Vercel | Possible with additional setup | TanStack Start is supported, but the current Worker-oriented build, Auth callbacks, environment variables, and scheduled callback target must be configured and tested separately. |
-| Hostinger Node.js web app | Works | See the Hostinger section above. Scheduled jobs stay on the Lovable address. |
+| Hostinger Node.js web app | Works | Needs your own Supabase project (section above). |
 | Hostinger shared PHP hosting | Not supported | Shared PHP hosting does not provide the required full-stack React server runtime. |
 | Hostinger VPS | Possible but higher maintenance | Requires a compatible server adapter, process supervision, HTTPS, deployment automation, environment secrets, monitoring, and backup operations. |
 
@@ -67,7 +71,7 @@ Changing hosting providers is a deployment migration, not only a file upload. Ke
 
 ## External configuration checklist
 
-- Cloud user sign-in settings: Email enabled, email confirmation on, Site URL and Redirect URLs for every domain.
+- Supabase Authentication: email enabled, Confirm email on, code email template, Site URL for the domain.
 - Initial administrator invitation and subsequent team invitations.
 - Production custom domain and Auth callback URLs.
 - Cloud database migrations and private storage policies.
