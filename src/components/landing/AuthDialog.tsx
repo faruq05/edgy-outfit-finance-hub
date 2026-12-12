@@ -50,7 +50,9 @@ export function AuthDialog({
       if (error) setError(error);
       else {
         setStep("code");
-        setNotice(`We sent a 6-digit code to ${email.trim()}. It can take a minute.`);
+        setNotice(
+          `We emailed ${email.trim()}. Type the 6-digit code below, or click the sign-in link in the email. It can take a minute.`,
+        );
       }
     } finally {
       setBusy(false);
@@ -77,8 +79,8 @@ export function AuthDialog({
           <DialogTitle>{step === "email" ? "Sign in" : "Enter your code"}</DialogTitle>
           <DialogDescription>
             {step === "email"
-              ? "Enter the email your admin invited. We'll send you a 6-digit code. No password needed."
-              : "Type the 6-digit code from the email."}
+              ? "Enter the email your admin invited. We'll email you a code or a sign-in link. No password needed."
+              : "Type the 6-digit code from the email, or click the link in it."}
           </DialogDescription>
         </DialogHeader>
 

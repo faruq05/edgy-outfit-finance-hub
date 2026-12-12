@@ -22,9 +22,14 @@ read out of Lovable. So the app runs off Lovable against its own free Supabase p
 1. Create a project at supabase.com (free plan). Note the database password.
 2. **SQL Editor → New query**: paste all of `deploy/new-supabase-setup.sql` and Run, once. It builds every table,
    policy, the private `documents` bucket, and invites `infoedgyoutfit@gmail.com` as the only admin.
-3. **Authentication → Sign In / Providers → Email**: keep it enabled and turn **Confirm email** on. In
-   **Authentication → Email Templates → Magic Link** (and **Confirm signup**), make the body show the code,
-   for example `<p>Your Edgy Outfit code is <b>{{ .Token }}</b></p>`, so people receive a 6-digit code.
+3. **Authentication → Emails → SMTP Settings → Set up SMTP** (Supabase's built-in email only reaches your own
+   team and sends very few per hour, and templates stay locked until SMTP is set). Easiest: Gmail. In the Google
+   account of the sending address turn on 2-Step Verification, then create an **App password** (Google Account →
+   Security → App passwords). In Supabase use host `smtp.gmail.com`, port `465`, username the Gmail address,
+   password the App password, sender email the same Gmail address, sender name `Edgy Outfit`. Save.
+   Then in **Authentication → Emails → Templates**, edit **Magic Link** and **Confirm signup**: set the body to
+   `<p>Your Edgy Outfit code is <b>{{ .Token }}</b></p><p><a href="{{ .ConfirmationURL }}">Or click here to sign in</a></p>`.
+   Keep **Confirm email** on under Sign In / Providers → Email. The sign-in link also works without editing the template.
 4. **Authentication → URL Configuration**: set **Site URL** to your Hostinger address.
 5. **Project Settings → API**: copy the Project URL, the anon (publishable) key and the service_role key,
    and the project reference (the id in the URL).
