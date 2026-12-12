@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useFinance, useMyRoles, useTable } from "@/lib/data";
 import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable-client";
+import { useSession } from "@/lib/auth";
 import { deleteDocumentFn, uploadDocumentFn } from "@/lib/documents.functions";
 import { NativeSelect } from "./CrudPage";
 import type { Tables } from "@/integrations/supabase/types";
@@ -18,7 +18,7 @@ export function DocumentsPage() {
   const finance = useFinance();
   const shareTxs = useTable("share_transactions");
   const roles = useMyRoles();
-  const { data: session } = lovable.auth.useSession();
+  const { data: session } = useSession();
   const admin = roles.data?.some((r) => r.user_id === session?.user.id && r.role === "admin");
   const upload = useServerFn(uploadDocumentFn);
   const remove = useServerFn(deleteDocumentFn);

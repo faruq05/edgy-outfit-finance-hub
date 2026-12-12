@@ -10,19 +10,9 @@ import {
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
 
-import { AuthSessionProvider } from "@lovable.dev/lovable-auth-js";
-import { createServerFn } from "@tanstack/react-start";
-import { lovable } from "@/integrations/lovable-client";
 import { Toaster } from "@/components/ui/sonner";
+import { getSession } from "@/lib/auth";
 import appCss from "../styles.css?url";
-
-const getClientSessionFn = createServerFn({ method: "GET" }).handler(async () => {
-  const { getRequest, setResponseHeader } = await import("@tanstack/react-start/server");
-  const { lovable: lovableServer } = await import("@/integrations/lovable.server");
-  setResponseHeader("Cache-Control", "private, no-store");
-  const request = getRequest();
-  return request ? lovableServer.auth.getClientSession({ request }) : null;
-});
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
 function NotFoundComponent() {
@@ -87,8 +77,10 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   headers: () => ({ "Cache-Control": "private, no-store" }),
+  // The session lives in the browser (Supabase Auth), so it is null while rendering on the server.
+  // Signed-in pages opt out of server rendering and check it again in the browser.
   beforeLoad: async () => ({
-    session: await getClientSessionFn().catch((error) => {
+    session: await getSession().catch((error) => {
       console.error("Failed to load the session", error);
       return null;
     }),
@@ -142,15 +134,13 @@ function RootShell({ children }: { children: ReactNode }) {
 }
 
 function RootComponent() {
-  const { queryClient, session } = Route.useRouteContext();
+  const { queryClient } = Route.useRouteContext();
 
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <AuthSessionProvider client={lovable.auth} session={session}>
-        <Outlet />
-        <Toaster theme="dark" richColors />
-      </AuthSessionProvider>
+      <Outlet />
+      <Toaster theme="dark" richColors />
     </QueryClientProvider>
   );
 }

@@ -1,17 +1,22 @@
 import { createFileRoute, redirect, Outlet, Link, useRouter, useRouterState } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   LayoutDashboard, ShoppingBag, Shirt, PackagePlus, Receipt, Wallet, HandCoins, Users, CalendarDays,
   FileText, BarChart3, Upload, Settings, LogOut, Menu, UserCog, Contact, Truck, History, Archive,
 } from "lucide-react";
-import { lovable } from "@/integrations/lovable-client";
+import { claimMyInvitations, getSession, signOut as authSignOut, useSession } from "@/lib/auth";
 import { useMyRoles } from "@/lib/data";
 import { Button } from "@/components/ui/button";
 import { GlobalSearch } from "@/components/app/GlobalSearch";
 
 export const Route = createFileRoute("/_authenticated")({
-  beforeLoad: ({ context }) => {
-    if (!context.session) throw redirect({ to: "/" });
+  // The sign-in session is kept in the browser, so these pages render there, after the check below.
+  ssr: false,
+  beforeLoad: async () => {
+    const session = await getSession();
+    if (!session) throw redirect({ to: "/" });
+    return { session };
   },
   component: Layout,
 });
@@ -63,17 +68,30 @@ const NAV = [
 ] as const;
 
 function Layout() {
-  const { data: session } = lovable.auth.useSession();
+  const { data: session } = useSession();
   const roles = useMyRoles();
   const router = useRouter();
+  const queryClient = useQueryClient();
+  const userId = session?.user.id;
+
+  // Claim any invitation for this (confirmed) email, then reload the roles it may have granted.
+  useEffect(() => {
+    if (!userId) return;
+    void claimMyInvitations().then(() => queryClient.invalidateQueries({ queryKey: ["my-roles"] }));
+  }, [userId, queryClient]);
   const [open, setOpen] = useState(false);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const user = session?.user;
   const myRoles = (roles.data ?? []).filter((r) => r.user_id === user?.id).map((r) => r.role);
 
   const signOut = async () => {
-    const { error } = await lovable.auth.signOut({ callbackURL: "/" });
-    if (!error) await router.invalidate();
+    const { error } = await authSignOut();
+    if (error) {
+      alert(error);
+      return;
+    }
+    queryClient.clear();
+    await router.navigate({ to: "/" });
   };
 
   const nav = (
@@ -132,11 +150,10 @@ function Layout() {
               </div>
             )}
             <span className="hidden max-w-40 truncate text-sm md:block">{user?.name ?? user?.email}</span>
-            <Button variant="ghost" size="icon" aria-label="Manage account" onClick={async () => {
-              const { error } = await lovable.auth.openAccount({ locale: "en" });
-              if (error) alert("Account page is unavailable right now.");
-            }}>
-              <UserCog className="size-4" />
+            <Button variant="ghost" size="icon" aria-label="Change password" title="Change password" asChild>
+              <Link to="/reset-password">
+                <UserCog className="size-4" />
+              </Link>
             </Button>
             <Button variant="ghost" size="sm" onClick={signOut}>
               <LogOut className="size-4" /> Sign out
