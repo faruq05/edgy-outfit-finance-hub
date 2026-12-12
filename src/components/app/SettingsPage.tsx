@@ -10,6 +10,7 @@ import type { Tables } from "@/integrations/supabase/types";
 import { NativeSelect } from "./CrudPage";
 import { HistoryPage, RecordsPage } from "./RecordsPage";
 import { GuidePage } from "./GuidePage";
+import { TeamMembers } from "./TeamMembers";
 
 const tabs = ["Business", "Wallets", "Expense categories", "Team", "Guide"] as const;
 type Tab = (typeof tabs)[number];
@@ -130,14 +131,11 @@ function TeamSettings() {
     <section className="rounded-xl border border-border bg-card p-5 text-sm">
       <h2 className="font-semibold">Your account</h2>
       <p className="mt-2 break-all text-muted-foreground">Account ID: {session?.user.id}</p>
-      <p className="mt-2 text-muted-foreground">Invite a teammate by email. Their role is granted when they first sign in with that address.</p>
+      <p className="mt-2 text-muted-foreground">Admins create team accounts below. Nobody can sign themselves up.</p>
     </section>
     {admin ? <>
-      <RecordsPage table="invitations" title="Team invitations" fields={[
-        { key: "email", label: "Email", type: "text", required: true },
-        { key: "role", label: "Role", type: "select", options: ["staff", "admin"], required: true },
-      ]} defaults={{ role: "staff" }} />
+      <TeamMembers />
       <HistoryPage table="user_roles" title="Current access" columns={[{ key: "user_id", label: "Account ID" }, { key: "role", label: "Role" }, { key: "created_at", label: "Granted" }]} />
-    </> : <p className="text-sm text-muted-foreground">Only administrators can manage invitations and team access.</p>}
+    </> : <p className="text-sm text-muted-foreground">Only administrators can manage team accounts.</p>}
   </div>;
 }
