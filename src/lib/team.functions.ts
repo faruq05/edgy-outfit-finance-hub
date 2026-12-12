@@ -84,3 +84,39 @@ export const resetTeamPasswordFn = createServerFn({ method: "POST" })
     if (error) throw new Error("Could not change the password. Try again.");
     return { email: data.email };
   });
+
+/** Admin-only. Removes a team member: clears their roles and deletes the sign-in account. Not yourself. */
+export const removeTeamMemberFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => {
+    const v = (input ?? {}) as Record<string, unknown>;
+    const email = typeof v["email"] === "string" ? v["email"].trim().toLowerCase() : "";
+    if (!email) throw new Error("Enter the member's email.");
+    return { email };
+  })
+  .handler(async ({ data, context }) => {
+    const { data: admin, error: roleError } = await context.supabase.rpc("has_role", {
+      _user_id: context.userId,
+      _role: "admin",
+    });
+    if (roleError || !admin) throw new Error("Only administrators can remove team members.");
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: users, error: listError } = await supabaseAdmin.auth.admin.listUsers({
+      perPage: 1000,
+    });
+    if (listError) throw new Error("Could not look up the account.");
+    const target = users.users.find((u) => u.email?.toLowerCase() === data.email);
+    if (!target) throw new Error("No account with this email.");
+    if (target.id === context.userId) throw new Error("You can't remove your own account.");
+
+    const { error: rolesError } = await supabaseAdmin
+      .from("user_roles")
+      .delete()
+      .eq("user_id", target.id);
+    if (rolesError) throw new Error("Could not remove their roles. Nothing was deleted.");
+    const { error } = await supabaseAdmin.auth.admin.deleteUser(target.id);
+    if (error)
+      throw new Error("Could not delete the account. Their roles were removed; try again.");
+    return { email: data.email };
+  });

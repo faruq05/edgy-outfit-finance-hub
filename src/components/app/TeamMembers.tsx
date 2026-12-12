@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { generatePassword, inviteMessage, type TeamRole } from "@/lib/team";
-import { createTeamMemberFn, resetTeamPasswordFn } from "@/lib/team.functions";
+import { createTeamMemberFn, removeTeamMemberFn, resetTeamPasswordFn } from "@/lib/team.functions";
 import { NativeSelect } from "./CrudPage";
 
 // Admin tools: create a team account (email, role, password) and reset a password.
@@ -23,6 +23,32 @@ export function TeamMembers() {
   const [resetBusy, setResetBusy] = useState(false);
   const [resetError, setResetError] = useState<string | null>(null);
   const [resetMessage, setResetMessage] = useState<string | null>(null);
+
+  const [removeEmail, setRemoveEmail] = useState("");
+  const [removeBusy, setRemoveBusy] = useState(false);
+  const [removeError, setRemoveError] = useState<string | null>(null);
+
+  const remove = async (e: FormEvent) => {
+    e.preventDefault();
+    setRemoveError(null);
+    if (
+      !window.confirm(
+        `Remove ${removeEmail.trim()} from the team? They will no longer be able to sign in. This cannot be undone.`,
+      )
+    )
+      return;
+    setRemoveBusy(true);
+    try {
+      const done = await removeTeamMemberFn({ data: { email: removeEmail } });
+      setRemoveEmail("");
+      await queryClient.invalidateQueries();
+      toast.success(`Removed ${done.email}`);
+    } catch (err) {
+      setRemoveError(err instanceof Error ? err.message : "Could not remove the member.");
+    } finally {
+      setRemoveBusy(false);
+    }
+  };
 
   const site = typeof window === "undefined" ? "" : window.location.origin;
 
@@ -126,6 +152,37 @@ export function TeamMembers() {
           </div>
         </form>
         {message && <ShareBox title="Account created. Send this to them:" message={message} />}
+      </section>
+
+      <section className="rounded-xl border border-destructive/40 bg-card p-5 text-sm">
+        <h2 className="font-semibold">Remove a team member</h2>
+        <p className="mt-1 text-muted-foreground">
+          They lose all access and can no longer sign in. You can't remove your own account.
+        </p>
+        <form onSubmit={(e) => void remove(e)} className="mt-4 grid gap-3 sm:grid-cols-2">
+          <label className="grid gap-1 sm:col-span-2">
+            <span className="text-muted-foreground">Email</span>
+            <Input
+              type="email"
+              required
+              value={removeEmail}
+              onChange={(e) => setRemoveEmail(e.target.value)}
+            />
+          </label>
+          {removeError && (
+            <p
+              role="alert"
+              className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 sm:col-span-2"
+            >
+              {removeError}
+            </p>
+          )}
+          <div className="sm:col-span-2">
+            <Button type="submit" variant="destructive" disabled={removeBusy}>
+              {removeBusy ? "Removing…" : "Remove member"}
+            </Button>
+          </div>
+        </form>
       </section>
 
       <section className="rounded-xl border border-border bg-card p-5 text-sm">
