@@ -285,8 +285,8 @@ export const GUIDE_BLOCKS: GuideEntry[] = [
       "Anything staff save with money going out must name the wallet in Paid from, so cash and business value stay in step.",
       "Only admins can change opening figures, wallets, shareholders and capital entries. A staff Excel import skips those sheets.",
       "A new person gets access only by signing in with the exact email address that was invited, and only after that email is verified.",
-      "To join, a teammate opens the site, chooses Sign in, then Create an account with the invited email and a password, and opens the confirmation link sent to that email.",
-      "Forgot a password? Choose Forgot password on the sign-in box. The person icon at the top of the app changes your password.",
+      "To sign in, type your email on the home page and press Send code. Type the 6-digit code from the email. No password is needed.",
+      "A new teammate can sign in with the email you invited. Access is given automatically once their email is confirmed by the code.",
     ],
   },
 ];

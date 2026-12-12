@@ -1,4 +1,4 @@
-// Email and password sign-in through the project's own Supabase Auth.
+// Email one-time-code sign-in through the project's own Supabase Auth.
 // It needs no Lovable-managed secret, so it works on Lovable hosting and on any other host
 // (Hostinger) that has the public VITE_SUPABASE_* values.
 import { useEffect, useState } from "react";
@@ -60,37 +60,22 @@ export async function getSession(): Promise<AppSession | null> {
   return toAppSession(data.session);
 }
 
-const siteURL = (path: string) => `${window.location.origin}${path}`;
-
-export async function signInWithPassword(email: string, password: string) {
-  const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-  return { error: error ? friendlyAuthError(error.message) : null };
-}
-
-/** Creates the account. Supabase emails a confirmation link; access is granted only after that link is opened. */
-export async function signUp(email: string, password: string, name: string) {
-  const { data, error } = await supabase.auth.signUp({
+/** Sends a one-time code to the email. A new address gets an account too; access still needs an invitation. */
+export async function sendLoginCode(email: string) {
+  const { error } = await supabase.auth.signInWithOtp({
     email: email.trim(),
-    password,
-    options: {
-      emailRedirectTo: siteURL("/dashboard"),
-      ...(name.trim() ? { data: { full_name: name.trim() } } : {}),
-    },
-  });
-  if (error) return { error: friendlyAuthError(error.message), needsConfirmation: false };
-  // With email confirmation on (required), no session is returned until the link is opened.
-  return { error: null, needsConfirmation: !data.session };
-}
-
-export async function sendPasswordReset(email: string) {
-  const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-    redirectTo: siteURL("/reset-password"),
+    options: { shouldCreateUser: true },
   });
   return { error: error ? friendlyAuthError(error.message) : null };
 }
 
-export async function updatePassword(password: string) {
-  const { error } = await supabase.auth.updateUser({ password });
+/** Checks the 6-digit code from the email and signs the person in. */
+export async function verifyLoginCode(email: string, code: string) {
+  const { error } = await supabase.auth.verifyOtp({
+    email: email.trim(),
+    token: code.trim(),
+    type: "email",
+  });
   return { error: error ? friendlyAuthError(error.message) : null };
 }
 

@@ -122,7 +122,7 @@ export function HomeHero({ onSignIn, error }: { onSignIn: () => void; error?: { 
               <Button size="lg" onClick={onSignIn} className="fx-sweep relative overflow-hidden shadow-[0_0_32px_-4px_var(--primary)] hover:bg-primary-hover">
                 {error ? "Try signing in again" : "Sign in"} <ArrowRight className="size-4" />
               </Button>
-              <span className="text-xs text-muted-foreground">Email and password · invited teammates only</span>
+              <span className="text-xs text-muted-foreground">Email code · invited teammates only</span>
             </div>
           </div>
 
