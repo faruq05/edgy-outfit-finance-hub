@@ -11,6 +11,7 @@ const order = (order_date: string, amount: number): Order => ({
   customer_name: null,
   phone: null,
   address: null,
+  product_id: null,
   product_name: "Tee",
   qty: 1,
   unit_price: amount,

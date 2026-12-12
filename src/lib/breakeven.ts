@@ -29,32 +29,38 @@ export interface ProductLedger {
 const n = (v: number | null | undefined) => Number(v ?? 0) || 0;
 export const round2 = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
 
-/** How purchases and orders are matched to a product. Today that is the product name. */
-export type ProductKey = (p: Product) => string;
-const byName: ProductKey = (p) => p.name;
-
-export function productLedger(
-  d: { products: Product[]; inventory: InventoryPurchase[]; orders: Order[] },
-  key: ProductKey = byName,
-): ProductLedger[] {
+/**
+ * Records are matched to a product by `product_id` when they have one (SKU-linked records) and fall back
+ * to the product name for older records. Similar names with different products never share figures.
+ */
+export function productLedger(d: {
+  products: Product[];
+  inventory: InventoryPurchase[];
+  orders: Order[];
+}): ProductLedger[] {
+  const byName = new Map(d.products.map((p) => [p.name, p.id]));
+  const owner = (productId: string | null | undefined, name: string) =>
+    productId ?? byName.get(name) ?? `name:${name}`;
   const purchases = new Map<string, { qty: number; cost: number }>();
   for (const r of d.inventory) {
-    const t = purchases.get(r.product_name) ?? { qty: 0, cost: 0 };
+    const k = owner(r.product_id, r.product_name);
+    const t = purchases.get(k) ?? { qty: 0, cost: 0 };
     t.qty += n(r.pieces);
     t.cost += n(r.amount);
-    purchases.set(r.product_name, t);
+    purchases.set(k, t);
   }
   const sales = new Map<string, { qty: number; amount: number }>();
   // Only delivered orders are completed sales; pending, returned and cancelled orders never count.
   for (const o of d.orders) {
     if (o.status !== "Delivered") continue;
-    const t = sales.get(o.product_name) ?? { qty: 0, amount: 0 };
+    const k = owner(o.product_id, o.product_name);
+    const t = sales.get(k) ?? { qty: 0, amount: 0 };
     t.qty += n(o.qty);
     t.amount += n(o.qty) * n(o.unit_price);
-    sales.set(o.product_name, t);
+    sales.set(k, t);
   }
   return d.products.map((product) => {
-    const k = key(product);
+    const k = product.id;
     const p = purchases.get(k) ?? { qty: 0, cost: 0 };
     const s = sales.get(k) ?? { qty: 0, amount: 0 };
     const purchaseCost = round2(p.cost);
@@ -82,4 +88,29 @@ export function productLedger(
       oversold: remainingStock < 0,
     };
   });
+}
+
+/**
+ * Checks whether saving a delivered order would sell more pieces than were purchased.
+ * Only products that already have recorded purchases are checked, because older stock bought before
+ * this system (opening inventory) has no piece count to compare against.
+ */
+export function stockProblem(
+  d: { products: Product[]; inventory: InventoryPurchase[]; orders: Order[] },
+  next: {
+    id?: string | undefined;
+    product_name: string;
+    product_id?: string | null | undefined;
+    qty: number;
+    status: string;
+  },
+): string | null {
+  if (next.status !== "Delivered") return null;
+  const ledger = productLedger({ ...d, orders: d.orders.filter((o) => o.id !== next.id) }).find(
+    (l) =>
+      next.product_id ? l.product.id === next.product_id : l.product.name === next.product_name,
+  );
+  if (!ledger || ledger.purchaseQty <= 0) return null;
+  if (n(next.qty) <= ledger.remainingStock) return null;
+  return `Not enough stock for ${ledger.product.name}: ${Math.max(0, ledger.remainingStock)} in stock, ${n(next.qty)} requested. Record the purchase first.`;
 }
