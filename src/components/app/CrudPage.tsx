@@ -7,13 +7,16 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { useSave, useRemove, type TableName } from "@/lib/data";
 import { toCSV, download } from "@/lib/export";
+import { ImageInput, ImageThumb } from "./StoredImage";
 
-export type FieldType = "text" | "number" | "date" | "select" | "bool" | "textarea";
+export type FieldType = "text" | "number" | "date" | "select" | "bool" | "textarea" | "image";
 export interface Field {
   key: string;
   label: string;
   type: FieldType;
   options?: string[];
+  /** Text shown for an option when it differs from the saved value, e.g. "SKU · name". */
+  optionLabels?: Record<string, string>;
   required?: boolean;
   hideInTable?: boolean;
   /** Saved with the record but never shown, e.g. the product id behind a chosen product name. */
@@ -129,8 +132,8 @@ export function CrudPage<R extends Row>({
   const headers = [...tableFields.map((f) => f.label), ...computed.map((c) => c.label)];
   const exportCsv = () => {
     // The CSV keeps every field, including ones hidden from the on-screen table.
-    const csvHeaders = [...fields.filter((f) => !f.hidden && !f.transient).map((f) => f.label), ...computed.map((c) => c.label)];
-    const data = visible.map((r) => [...fields.filter((f) => !f.hidden && !f.transient).map((f) => cell(r, f.key)), ...computed.map((c) => c.value(r))]);
+    const csvHeaders = [...fields.filter((f) => !f.hidden && !f.transient && f.type !== "image").map((f) => f.label), ...computed.map((c) => c.label)];
+    const data = visible.map((r) => [...fields.filter((f) => !f.hidden && !f.transient && f.type !== "image").map((f) => cell(r, f.key)), ...computed.map((c) => c.value(r))]);
     download(`${table}-${new Date().toISOString().slice(0, 10)}.csv`, toCSV(csvHeaders, data));
   };
 
@@ -295,7 +298,7 @@ export function CrudPage<R extends Row>({
                 </td>
                 {tableFields.map((f) => (
                   <td key={f.key} className="max-w-56 truncate whitespace-nowrap p-3">
-                    {f.type === "number" && typeof r[f.key] === "number" ? Number(r[f.key]).toLocaleString() : String(cell(r, f.key) ?? "—")}
+                    {f.type === "image" ? <ImageThumb path={r[f.key]} alt={String(r["name"] ?? f.label)} /> : f.type === "number" && typeof r[f.key] === "number" ? Number(r[f.key]).toLocaleString() : String(cell(r, f.key) ?? "—")}
                   </td>
                 ))}
                 {computed.map((c) => (
@@ -334,14 +337,18 @@ export function CrudPage<R extends Row>({
               // Keep a saved value selectable even if it is no longer in the configured list.
               const options = [...(f.options ?? [])];
               if (f.type === "select" && typeof v === "string" && v !== "" && !options.includes(v)) options.push(v);
+              // An image field holds buttons, so it cannot sit inside a label.
+              const Wrap = f.type === "image" ? "div" : "label";
               return (
-                <label key={f.key} className={"grid gap-1 text-sm " + (f.type === "textarea" ? "sm:col-span-2" : "")}>
+                <Wrap key={f.key} className={"grid gap-1 text-sm " + (f.type === "textarea" || f.type === "image" ? "sm:col-span-2" : "")}>
                   <span className="text-muted-foreground">{f.label}{f.required && " *"}</span>
-                  {f.type === "select" ? (
+                  {f.type === "image" ? (
+                    <ImageInput value={v} onChange={set} alt={String(editing?.["name"] ?? f.label)} />
+                  ) : f.type === "select" ? (
                     <NativeSelect value={String(v ?? "")} onChange={(e) => set(e.target.value)}>
                       <option value="">—</option>
                       {options.map((o) => (
-                        <option key={o}>{o}</option>
+                        <option key={o} value={o}>{f.optionLabels?.[o] ?? o}</option>
                       ))}
                     </NativeSelect>
                   ) : f.type === "bool" ? (
@@ -354,7 +361,7 @@ export function CrudPage<R extends Row>({
                   ) : (
                     <Input type={f.type === "number" ? "number" : f.type === "date" ? "date" : "text"} step="any" value={v === null || v === undefined ? "" : String(v)} onChange={(e) => set(e.target.value)} />
                   )}
-                </label>
+                </Wrap>
               );
             })}
           </div>

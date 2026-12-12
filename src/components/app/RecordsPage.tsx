@@ -21,6 +21,7 @@ export function RecordsPage({
   defaultSort,
   beforeSave,
   rowActions,
+  extra,
 }: {
   table: TableName;
   title: string;
@@ -37,6 +38,7 @@ export function RecordsPage({
   defaultSort?: { col: string; dir: 1 | -1 } | undefined;
   beforeSave?: ((values: Record<string, unknown>) => Promise<Record<string, unknown>>) | undefined;
   rowActions?: ((row: Row) => ReactNode) | undefined;
+  extra?: ReactNode;
 }) {
   const query = useTable(table);
   const sources = new Set(Object.values(optionSources));
@@ -62,7 +64,13 @@ export function RecordsPage({
   };
   const resolved = fields.map((f) => {
     const source = optionSources[f.key];
-    return source ? { ...f, type: "select" as const, options: names[source] } : f;
+    if (!source) return f;
+    // Products show their SKU next to the name so a product can be picked by SKU.
+    const optionLabels =
+      source === "products"
+        ? Object.fromEntries((products.data ?? []).filter((p) => p.sku).map((p) => [p.name, `${p.sku} · ${p.name}`]))
+        : undefined;
+    return { ...f, type: "select" as const, options: names[source], ...(optionLabels ? { optionLabels } : {}) };
   });
   // All editable record tables use UUID primary keys; settings have a separate screen.
   const rows = query.data.filter(
@@ -83,6 +91,7 @@ export function RecordsPage({
       defaultSort={defaultSort}
       beforeSave={beforeSave}
       rowActions={rowActions}
+      extra={extra}
     />
   );
 }

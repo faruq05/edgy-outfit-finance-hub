@@ -10,6 +10,7 @@ export const product = (name: string, extra: Partial<Product> = {}): Product => 
   name,
   sku: null,
   category: null,
+  image_path: null,
   usual_price: null,
   old_cost: null,
   earlier_investment: null,
