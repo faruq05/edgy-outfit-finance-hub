@@ -1,9 +1,33 @@
-import { createFileRoute, redirect, Outlet, Link, useRouter, useRouterState } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  redirect,
+  Outlet,
+  Link,
+  useRouter,
+  useRouterState,
+} from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  LayoutDashboard, ShoppingBag, Shirt, PackagePlus, Receipt, Wallet, HandCoins, Users, CalendarDays,
-  FileText, BarChart3, Upload, Settings, LogOut, Menu, UserCog, Contact, Truck, History, Archive,
+  LayoutDashboard,
+  ShoppingBag,
+  Shirt,
+  PackagePlus,
+  Receipt,
+  Wallet,
+  HandCoins,
+  Users,
+  CalendarDays,
+  FileText,
+  BarChart3,
+  Upload,
+  Settings,
+  LogOut,
+  Menu,
+  Contact,
+  Truck,
+  History,
+  Archive,
 } from "lucide-react";
 import { claimMyInvitations, getSession, signOut as authSignOut, useSession } from "@/lib/auth";
 import { useMyRoles } from "@/lib/data";
@@ -101,16 +125,24 @@ function Layout() {
         if (!items.length) return null;
         return (
           <div key={g.group || "home"} className="flex flex-col gap-0.5">
-            {g.group && <div className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/70">{g.group}</div>}
+            {g.group && (
+              <div className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/70">
+                {g.group}
+              </div>
+            )}
             {items.map((n) => (
               <Link
                 key={n.to}
                 to={n.to}
                 onClick={() => setOpen(false)}
                 className="group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-all hover:translate-x-0.5 hover:bg-sidebar-accent hover:text-foreground"
-                activeProps={{ className: "!bg-primary !text-primary-foreground font-medium shadow-md shadow-primary/20 hover:!translate-x-0" }}
+                activeProps={{
+                  className:
+                    "!bg-primary !text-primary-foreground font-medium shadow-md shadow-primary/20 hover:!translate-x-0",
+                }}
               >
-                <n.icon className="size-4 shrink-0 transition-transform group-hover:scale-110" /> {n.label}
+                <n.icon className="size-4 shrink-0 transition-transform group-hover:scale-110" />{" "}
+                {n.label}
               </Link>
             ))}
           </div>
@@ -126,8 +158,14 @@ function Layout() {
         <div className="mt-6 flex-1 overflow-y-auto">{nav}</div>
       </aside>
       {open && (
-        <div className="fixed inset-0 z-40 bg-background/80 backdrop-blur-sm animate-in fade-in-0 lg:hidden" onClick={() => setOpen(false)}>
-          <aside className="h-full w-64 animate-in slide-in-from-left duration-300 overflow-y-auto border-r border-sidebar-border bg-sidebar p-4" onClick={(e) => e.stopPropagation()}>
+        <div
+          className="fixed inset-0 z-40 bg-background/80 backdrop-blur-sm animate-in fade-in-0 lg:hidden"
+          onClick={() => setOpen(false)}
+        >
+          <aside
+            className="h-full w-64 animate-in slide-in-from-left duration-300 overflow-y-auto border-r border-sidebar-border bg-sidebar p-4"
+            onClick={(e) => e.stopPropagation()}
+          >
             <Brand />
             <div className="mt-6">{nav}</div>
           </aside>
@@ -135,7 +173,13 @@ function Layout() {
       )}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-border bg-background/90 px-4 py-3 backdrop-blur">
-          <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="lg:hidden"
+            onClick={() => setOpen(true)}
+            aria-label="Open menu"
+          >
             <Menu className="size-5" />
           </Button>
           <div className="min-w-0 flex-1">
@@ -149,12 +193,9 @@ function Layout() {
                 {(user?.name ?? user?.email ?? "?").slice(0, 1).toUpperCase()}
               </div>
             )}
-            <span className="hidden max-w-40 truncate text-sm md:block">{user?.name ?? user?.email}</span>
-            <Button variant="ghost" size="icon" aria-label="Change password" title="Change password" asChild>
-              <Link to="/reset-password">
-                <UserCog className="size-4" />
-              </Link>
-            </Button>
+            <span className="hidden max-w-40 truncate text-sm md:block">
+              {user?.name ?? user?.email}
+            </span>
             <Button variant="ghost" size="sm" onClick={signOut}>
               <LogOut className="size-4" /> Sign out
             </Button>
@@ -167,12 +208,20 @@ function Layout() {
             <div className="mx-auto mt-20 max-w-lg rounded-xl border border-border bg-card p-8 text-center">
               <h1 className="text-xl font-semibold">Access pending</h1>
               <p className="mt-2 text-sm text-muted-foreground">
-                You're signed in, but an admin hasn't given this account access yet. Ask the admin to invite your email in Settings → Team.
+                You're signed in, but an admin hasn't given this account access yet. Ask the admin
+                to invite your email in Settings → Team.
               </p>
-              <p className="mt-4 break-all text-xs text-muted-foreground">Your account ID: {user?.id}</p>
+              <p className="mt-4 break-all text-xs text-muted-foreground">
+                Your account ID: {user?.id}
+              </p>
             </div>
           ) : (
-            <div key={pathname} className="animate-in fade-in-0 slide-in-from-bottom-1 duration-300"><Outlet /></div>
+            <div
+              key={pathname}
+              className="animate-in fade-in-0 slide-in-from-bottom-1 duration-300"
+            >
+              <Outlet />
+            </div>
           )}
         </main>
       </div>
