@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedAccountsRouteImport } from './routes/_authenticated/accounts'
 import { Route as AuthenticatedActivityRouteImport } from './routes/_authenticated/activity'
 import { Route as AuthenticatedArchiveRouteImport } from './routes/_authenticated/archive'
@@ -28,7 +29,6 @@ import { Route as AuthenticatedReportsRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedShareholdersRouteImport } from './routes/_authenticated/shareholders'
 import { Route as AuthenticatedSuppliersRouteImport } from './routes/_authenticated/suppliers'
-import { Route as ApiAuthSplatRouteImport } from './routes/api/auth.$'
 import { Route as ApiPublicMonthlySnapshotRouteImport } from './routes/api/public/monthly-snapshot'
 import { Route as ApiPublicSendRemindersRouteImport } from './routes/api/public/send-reminders'
 
@@ -39,6 +39,11 @@ const IndexRoute = IndexRouteImport.update({
 } as any)
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedAccountsRoute = AuthenticatedAccountsRouteImport.update({
@@ -127,11 +132,6 @@ const AuthenticatedSuppliersRoute = AuthenticatedSuppliersRouteImport.update({
   path: '/suppliers',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
-  id: '/api/auth/$',
-  path: '/api/auth/$',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiPublicMonthlySnapshotRoute =
   ApiPublicMonthlySnapshotRouteImport.update({
     id: '/api/public/monthly-snapshot',
@@ -146,6 +146,7 @@ const ApiPublicSendRemindersRoute = ApiPublicSendRemindersRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/accounts': typeof AuthenticatedAccountsRoute
   '/activity': typeof AuthenticatedActivityRoute
   '/archive': typeof AuthenticatedArchiveRoute
@@ -163,12 +164,12 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AuthenticatedSettingsRoute
   '/shareholders': typeof AuthenticatedShareholdersRoute
   '/suppliers': typeof AuthenticatedSuppliersRoute
-  '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/public/monthly-snapshot': typeof ApiPublicMonthlySnapshotRoute
   '/api/public/send-reminders': typeof ApiPublicSendRemindersRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/accounts': typeof AuthenticatedAccountsRoute
   '/activity': typeof AuthenticatedActivityRoute
   '/archive': typeof AuthenticatedArchiveRoute
@@ -186,7 +187,6 @@ export interface FileRoutesByTo {
   '/settings': typeof AuthenticatedSettingsRoute
   '/shareholders': typeof AuthenticatedShareholdersRoute
   '/suppliers': typeof AuthenticatedSuppliersRoute
-  '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/public/monthly-snapshot': typeof ApiPublicMonthlySnapshotRoute
   '/api/public/send-reminders': typeof ApiPublicSendRemindersRoute
 }
@@ -194,6 +194,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/accounts': typeof AuthenticatedAccountsRoute
   '/_authenticated/activity': typeof AuthenticatedActivityRoute
   '/_authenticated/archive': typeof AuthenticatedArchiveRoute
@@ -211,7 +212,6 @@ export interface FileRoutesById {
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/shareholders': typeof AuthenticatedShareholdersRoute
   '/_authenticated/suppliers': typeof AuthenticatedSuppliersRoute
-  '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/public/monthly-snapshot': typeof ApiPublicMonthlySnapshotRoute
   '/api/public/send-reminders': typeof ApiPublicSendRemindersRoute
 }
@@ -219,6 +219,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/reset-password'
     | '/accounts'
     | '/activity'
     | '/archive'
@@ -236,12 +237,12 @@ export interface FileRouteTypes {
     | '/settings'
     | '/shareholders'
     | '/suppliers'
-    | '/api/auth/$'
     | '/api/public/monthly-snapshot'
     | '/api/public/send-reminders'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/reset-password'
     | '/accounts'
     | '/activity'
     | '/archive'
@@ -259,13 +260,13 @@ export interface FileRouteTypes {
     | '/settings'
     | '/shareholders'
     | '/suppliers'
-    | '/api/auth/$'
     | '/api/public/monthly-snapshot'
     | '/api/public/send-reminders'
   id:
     | '__root__'
     | '/'
     | '/_authenticated'
+    | '/reset-password'
     | '/_authenticated/accounts'
     | '/_authenticated/activity'
     | '/_authenticated/archive'
@@ -283,7 +284,6 @@ export interface FileRouteTypes {
     | '/_authenticated/settings'
     | '/_authenticated/shareholders'
     | '/_authenticated/suppliers'
-    | '/api/auth/$'
     | '/api/public/monthly-snapshot'
     | '/api/public/send-reminders'
   fileRoutesById: FileRoutesById
@@ -291,7 +291,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
-  ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
   ApiPublicMonthlySnapshotRoute: typeof ApiPublicMonthlySnapshotRoute
   ApiPublicSendRemindersRoute: typeof ApiPublicSendRemindersRoute
 }
@@ -310,6 +310,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AuthenticatedRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/accounts': {
@@ -431,13 +438,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSuppliersRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/api/auth/$': {
-      id: '/api/auth/$'
-      path: '/api/auth/$'
-      fullPath: '/api/auth/$'
-      preLoaderRoute: typeof ApiAuthSplatRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/public/monthly-snapshot': {
       id: '/api/public/monthly-snapshot'
       path: '/api/public/monthly-snapshot'
@@ -501,7 +501,7 @@ const AuthenticatedRouteRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
-  ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
   ApiPublicMonthlySnapshotRoute: ApiPublicMonthlySnapshotRoute,
   ApiPublicSendRemindersRoute: ApiPublicSendRemindersRoute,
 }

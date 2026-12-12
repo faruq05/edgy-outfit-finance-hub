@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ArchiveRestore, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { lovable } from "@/integrations/lovable-client";
+import { useSession } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/client";
 import { customerDirectory } from "@/lib/customers";
 import { useFinance, useMyRoles, type TableName } from "@/lib/data";
@@ -26,7 +26,7 @@ const when = (v: string | null | undefined) => (v ? v.slice(0, 10) : "—");
 export function ArchivePage() {
   const query = useFinance();
   const roles = useMyRoles();
-  const { data: session } = lovable.auth.useSession();
+  const { data: session } = useSession();
   const admin = Boolean(roles.data?.some((r) => r.user_id === session?.user.id && r.role === "admin"));
   const qc = useQueryClient();
   const [tab, setTab] = useState<Tab>("Orders");

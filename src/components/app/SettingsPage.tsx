@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable-client";
+import { useSession } from "@/lib/auth";
 import { useMyRoles, useTable } from "@/lib/data";
 import type { Tables } from "@/integrations/supabase/types";
 import { NativeSelect } from "./CrudPage";
@@ -17,7 +17,7 @@ type Tab = (typeof tabs)[number];
 export function SettingsPage() {
   const [selected, setTab] = useState<Tab>("Business");
   const roles = useMyRoles();
-  const { data: session } = lovable.auth.useSession();
+  const { data: session } = useSession();
   const admin = Boolean(roles.data?.some((row) => row.user_id === session?.user.id && row.role === "admin"));
   // Opening figures, wallets and the guide are for administrators only (the database enforces it too).
   const adminOnly: Tab[] = ["Business", "Wallets", "Guide"];
@@ -124,7 +124,7 @@ function BusinessForm({ settings }: { settings: Tables<"business_settings"> | nu
 
 function TeamSettings() {
   const roles = useMyRoles();
-  const { data: session } = lovable.auth.useSession();
+  const { data: session } = useSession();
   const admin = roles.data?.some((row) => row.user_id === session?.user.id && row.role === "admin");
   return <div className="space-y-8">
     <section className="rounded-xl border border-border bg-card p-5 text-sm">

@@ -8,7 +8,7 @@ import { Download, Eye, Pencil, Plus, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { lovable } from "@/integrations/lovable-client";
+import { useSession } from "@/lib/auth";
 import { useFinance, useMyRoles, useSave, useTable } from "@/lib/data";
 import { exportExcel, exportPDF } from "@/lib/export";
 import type { Shareholder, ValuationItem } from "@/lib/finance";
@@ -32,7 +32,7 @@ export function ShareholdersPage() {
   const txQ = useTable("share_transactions");
   const snapQ = useTable("valuation_snapshots");
   const roles = useMyRoles();
-  const { data: session } = lovable.auth.useSession();
+  const { data: session } = useSession();
   const admin = Boolean(roles.data?.some((r) => r.user_id === session?.user.id && r.role === "admin"));
 
   const ctx = useMemo<ShareCtx | null>(() => {

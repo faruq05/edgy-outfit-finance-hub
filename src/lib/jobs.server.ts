@@ -6,6 +6,17 @@ import { authenticateCronRequest } from "@/integrations/supabase/cron-auth";
  * database scheduler can call these endpoints. Returns a Response to send back when access is refused.
  */
 export async function authenticateJob(request: Request): Promise<Response | null> {
+  const refused = await checkJobSecret(request);
+  if (refused) return refused;
+  // These jobs read every record, which needs the service key. Lovable hosting has it; other hosts
+  // usually do not, so point the database scheduler at the Lovable address (see DEPLOYMENT.md).
+  if (!process.env["SUPABASE_SERVICE_ROLE_KEY"]) {
+    return json({ ok: false, error: "This host has no SUPABASE_SERVICE_ROLE_KEY; run scheduled jobs on the Lovable-hosted address." }, 503);
+  }
+  return null;
+}
+
+async function checkJobSecret(request: Request): Promise<Response | null> {
   const own = process.env["JOBS_CRON_SECRET"];
   const token = /^Bearer ([^\s,]+)$/.exec(request.headers.get("authorization") ?? "")?.[1];
   if (own && token) {

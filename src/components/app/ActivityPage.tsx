@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { lovable } from "@/integrations/lovable-client";
+import { useSession } from "@/lib/auth";
 import { Input } from "@/components/ui/input";
 import { useMyRoles, useTable } from "@/lib/data";
 import { NativeSelect } from "./CrudPage";
@@ -9,7 +9,7 @@ const LABEL: Record<string, string> = { INSERT: "Added", UPDATE: "Changed", DELE
 /** Who changed what and when. Filled by database triggers, so every change is recorded however it was made. */
 export function ActivityPage() {
   const roles = useMyRoles();
-  const { data: session } = lovable.auth.useSession();
+  const { data: session } = useSession();
   const admin = Boolean(roles.data?.some((r) => r.user_id === session?.user.id && r.role === "admin"));
   const log = useTable("activity_log", admin);
   const [q, setQ] = useState("");

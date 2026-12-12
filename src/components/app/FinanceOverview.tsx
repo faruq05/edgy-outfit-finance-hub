@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable-client";
+import { useSession } from "@/lib/auth";
 import { useFinance, useTable } from "@/lib/data";
 import { LOW_STOCK_LIMIT, lowStockProducts, productLedger } from "@/lib/breakeven";
 import { fmt, monthlyTable, summary, type FinanceData } from "@/lib/finance";
@@ -35,7 +35,7 @@ function OverviewContent({ data, reports, reminders, snapshots }: {
 }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const { data: session } = lovable.auth.useSession();
+  const { data: session } = useSession();
   const totals = summary(data);
   const months = useMemo(() => monthlyTable(data, new Date(`${data.settings?.start_month ?? "2027-01-01"}T00:00:00Z`)), [data]);
   const [frequency, setFrequency] = useState<ReportFrequency>("monthly");

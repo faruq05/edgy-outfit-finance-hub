@@ -30,9 +30,18 @@ export const uploadDocumentFn = createServerFn({ method: "POST" })
       uploaded_by: context.userId, linked_type: table ?? null, linked_ref: linkedRef || null,
     });
     if (error) {
-      // Privileged cleanup is restricted to the new object just uploaded by this verified member.
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      await supabaseAdmin.storage.from("documents").remove([path]);
+      // Remove the object just uploaded by this verified member. Privileged cleanup is used only where the
+      // host has the service key (Lovable hosting); elsewhere, cleanup runs as the member and may be refused.
+      try {
+        if (process.env["SUPABASE_SERVICE_ROLE_KEY"]) {
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          await supabaseAdmin.storage.from("documents").remove([path]);
+        } else {
+          await context.supabase.storage.from("documents").remove([path]);
+        }
+      } catch (cleanupError) {
+        console.warn("Could not remove the orphaned upload", cleanupError);
+      }
       throw new Error(error.message);
     }
     return { name: file.name };
