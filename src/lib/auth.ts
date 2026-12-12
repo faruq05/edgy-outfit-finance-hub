@@ -98,7 +98,11 @@ export function friendlyAuthError(message: string): string {
   const m = message.toLowerCase();
   if (m.includes("logins are disabled") || m.includes("provider is disabled"))
     return "This backend has email sign-in turned off. Point the app at your own Supabase project (see DEPLOYMENT.md).";
-  if (m.includes("signups not allowed") || m.includes("signup is disabled") || m.includes("sign-ups"))
+  if (
+    m.includes("signups not allowed") ||
+    m.includes("signup is disabled") ||
+    m.includes("sign-ups")
+  )
     return "New sign-ups are turned off on the backend. Turn on Allow new users to sign up in Supabase Authentication settings.";
   if (m.includes("token has expired") || (m.includes("invalid") && m.includes("otp")))
     return "That code is wrong or has expired. Ask for a new code.";
