@@ -204,3 +204,15 @@ describe("stock check and product links", () => {
     expect(rows.map((r) => r.purchaseCost)).toEqual([100, 900]);
   });
 });
+
+describe("pieces still to sell", () => {
+  it("counts down to zero as the Katua example reaches break-even", () => {
+    const row = (sold: number) => productLedger({ products: [katua], inventory: [purchase("Regular Katua", 3, 1000)], orders: Array.from({ length: sold }, () => sale("Regular Katua", 1, 500)) })[0]!;
+    expect([0, 1, 2, 3].map((n) => row(n).piecesToBreakEven)).toEqual([2, 1, 0, 0]);
+  });
+  it("is unknown without a price or purchases", () => {
+    const noPrice = productLedger({ products: [product("X")], inventory: [purchase("X", 2, 100)], orders: [] })[0]!;
+    expect(noPrice.piecesToBreakEven).toBeNull();
+    expect(productLedger({ products: [product("Y")], inventory: [], orders: [] })[0]!.piecesToBreakEven).toBeNull();
+  });
+});

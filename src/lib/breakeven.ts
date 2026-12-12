@@ -24,6 +24,10 @@ export interface ProductLedger {
   profit: number;
   /** More pieces sold than purchased: a purchase is probably missing. */
   oversold: boolean;
+  /** Price per piece used to estimate the pieces still to sell: average realised price, else the usual selling price. */
+  unitPrice: number;
+  /** Pieces still to sell at that price to recover the purchase cost; 0 once achieved, null when no price is known. */
+  piecesToBreakEven: number | null;
 }
 
 const n = (v: number | null | undefined) => Number(v ?? 0) || 0;
@@ -67,6 +71,8 @@ export function productLedger(d: {
     const salesAmount = round2(s.amount);
     const avgCost = p.qty > 0 ? p.cost / p.qty : 0;
     const remainingStock = p.qty - s.qty;
+    const unitPrice = s.qty > 0 ? s.amount / s.qty : n(product.usual_price);
+    const gap = Math.max(0, purchaseCost - salesAmount);
     return {
       product,
       purchaseQty: p.qty,
@@ -86,6 +92,8 @@ export function productLedger(d: {
             : "Pending",
       profit: round2(Math.max(0, salesAmount - purchaseCost)),
       oversold: remainingStock < 0,
+      unitPrice: round2(unitPrice),
+      piecesToBreakEven: purchaseCost <= 0 ? null : gap === 0 ? 0 : unitPrice > 0 ? Math.ceil(gap / unitPrice) : null,
     };
   });
 }

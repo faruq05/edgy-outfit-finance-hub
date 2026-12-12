@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { useFinance } from "@/lib/data";
 import { productLedger } from "@/lib/breakeven";
-import { dueRows, fmt, orderCalcs, productStats, walletCalcs } from "@/lib/finance";
+import { dueRows, fmt, orderCalcs, walletCalcs } from "@/lib/finance";
 import type { Computed } from "./CrudPage";
 
 type Row = Record<string, unknown> & { id: string };
@@ -49,7 +49,6 @@ export function useProductColumns(): Computed<Row>[] {
   return useMemo(() => {
     if (!data) return [];
     const ledger = new Map(productLedger(data).map((l) => [l.product.id, l]));
-    const stats = new Map(productStats(data).map((s) => [s.product.id, s]));
     return [
       plain("Purchased qty", (r) => ledger.get(r.id)?.purchaseQty),
       money("Purchase cost", (r) => ledger.get(r.id)?.purchaseCost),
@@ -98,7 +97,7 @@ export function useProductColumns(): Computed<Row>[] {
         },
       },
       money("Profit after break-even", (r) => ledger.get(r.id)?.profit),
-      plain("Break-even pieces", (r) => stats.get(r.id)?.breakEvenPieces),
+      plain("Pieces to break even", (r) => ledger.get(r.id)?.piecesToBreakEven),
     ];
   }, [data]);
 }

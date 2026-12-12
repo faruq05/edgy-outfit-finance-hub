@@ -5,6 +5,7 @@ import {
   Plus, Download, Trash2, Pencil, Search, ArrowUpDown, LayoutGrid, Rows3, ChevronDown, Check, Inbox, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ImageInput, ImageThumb } from "./StoredImage";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -18,7 +19,7 @@ import { toCSV, download } from "@/lib/export";
 import { presetRange, toneFor, TONE_CLASSES, type DatePreset, type Tone } from "@/lib/tone";
 import { cn } from "@/lib/utils";
 
-export type FieldType = "text" | "number" | "date" | "select" | "bool" | "textarea";
+export type FieldType = "text" | "number" | "date" | "select" | "bool" | "textarea" | "image";
 export interface Field {
   key: string;
   label: string;
@@ -230,8 +231,8 @@ export function CrudPage<R extends Row>({
 
   const exportCsv = () => {
     // The CSV keeps every field, including ones hidden from the on-screen table.
-    const csvHeaders = [...shownFields.map((f) => f.label), ...computed.map((c) => c.label)];
-    const data = visible.map((r) => [...shownFields.map((f) => cell(r, f.key)), ...computed.map((c) => c.value(r))]);
+    const csvHeaders = [...shownFields.filter((f) => f.type !== "image").map((f) => f.label), ...computed.map((c) => c.label)];
+    const data = visible.map((r) => [...shownFields.filter((f) => f.type !== "image").map((f) => cell(r, f.key)), ...computed.map((c) => c.value(r))]);
     download(`${table}-${new Date().toISOString().slice(0, 10)}.csv`, toCSV(csvHeaders, data));
   };
 
@@ -605,7 +606,7 @@ export function CrudPage<R extends Row>({
                   </td>
                   {tableFields.map((f) => (
                     <td key={f.key} className="max-w-56 truncate whitespace-nowrap p-3">
-                      {isPillField(f) ? fieldPill(r, f) : fieldText(r, f)}
+                      {f.type === "image" ? <ImageThumb path={r[f.key]} alt={String(r["name"] ?? f.label)} /> : isPillField(f) ? fieldPill(r, f) : fieldText(r, f)}
                     </td>
                   ))}
                   {computed.map((c) => (
@@ -660,7 +661,7 @@ export function CrudPage<R extends Row>({
                 {shownFields.filter((f) => !isPillField(f) && f !== titleField && f.key !== dateKey).map((f) => (
                   <div key={f.key} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3 py-2.5 text-sm">
                     <dt className="text-muted-foreground">{f.label.replace(/\s*\(BDT\)/, "")}</dt>
-                    <dd className="whitespace-pre-wrap break-words text-right font-medium">{open[f.key] === null || open[f.key] === undefined || open[f.key] === "" ? <span className="text-muted-foreground">—</span> : fieldText(open, f)}</dd>
+                    <dd className="whitespace-pre-wrap break-words text-right font-medium">{f.type === "image" ? <ImageThumb path={open[f.key]} alt={String(open["name"] ?? f.label)} /> : open[f.key] === null || open[f.key] === undefined || open[f.key] === "" ? <span className="text-muted-foreground">—</span> : fieldText(open, f)}</dd>
                   </div>
                 ))}
               </dl>
@@ -715,11 +716,13 @@ export function CrudPage<R extends Row>({
               if (f.type === "select" && typeof v === "string" && v !== "" && !options.includes(v)) options.push(v);
               const chipChoice = f.type === "select" && options.length > 0 && options.length <= 5 && (f.bulk || f.required);
               // Chip buttons cannot sit inside a label, or clicking the label text would press the first chip.
-              const Wrap = chipChoice || f.type === "bool" ? "div" : "label";
+              const Wrap = chipChoice || f.type === "bool" || f.type === "image" ? "div" : "label";
               return (
-                <Wrap key={f.key} className={"grid gap-1 text-sm " + (f.type === "textarea" ? "sm:col-span-2" : "")}>
+                <Wrap key={f.key} className={"grid gap-1 text-sm " + (f.type === "textarea" || f.type === "image" ? "sm:col-span-2" : "")}>
                   <span className="text-muted-foreground">{f.label}{f.required && " *"}</span>
-                  {chipChoice ? (
+                  {f.type === "image" ? (
+                    <ImageInput value={v} onChange={set} alt={String(editing?.["name"] ?? f.label)} />
+                  ) : chipChoice ? (
                     <div className="flex flex-wrap gap-1.5">
                       {options.map((o) => (
                         <Chip key={o} active={v === o} tone={toneFor(o)} onClick={() => set(o)}>{f.optionLabels?.[o] ?? o}</Chip>

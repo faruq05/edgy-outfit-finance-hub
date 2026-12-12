@@ -487,6 +487,7 @@ export type Database = {
       }
       products: {
         Row: {
+          image_path: string | null
           category: string | null
           created_at: string
           earlier_investment: number | null
@@ -498,6 +499,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          image_path?: string | null
           category?: string | null
           created_at?: string
           earlier_investment?: number | null
@@ -508,6 +510,7 @@ export type Database = {
           usual_price?: number | null
         }
         Update: {
+          image_path?: string | null
           category?: string | null
           created_at?: string
           earlier_investment?: number | null

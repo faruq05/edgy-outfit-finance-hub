@@ -67,7 +67,13 @@ export function RecordsPage({
   };
   const resolved = fields.map((f) => {
     const source = optionSources[f.key];
-    return source ? { ...f, type: "select" as const, options: names[source] } : f;
+    if (!source) return f;
+    // Products show their SKU next to the name so a product can be picked by SKU.
+    const optionLabels =
+      source === "products"
+        ? Object.fromEntries((products.data ?? []).filter((p) => p.sku).map((p) => [p.name, `${p.sku} · ${p.name}`]))
+        : undefined;
+    return { ...f, type: "select" as const, options: names[source], ...(optionLabels ? { optionLabels } : {}) };
   });
   // All editable record tables use UUID primary keys; settings have a separate screen.
   const rows = query.data.filter(
