@@ -89,6 +89,7 @@ function Page() {
       ]}
       filterKey="status"
       dateKey="order_date"
+      archive={{ dateKey: "order_date", label: "orders" }}
       optionSources={{ product_name: "products", wallet: "wallets" }}
       defaults={{
         qty: 1,

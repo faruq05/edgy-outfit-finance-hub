@@ -110,6 +110,7 @@ export function buildShareReport(id: ShareReportId, ctx: ReportCtx, shareholderI
 
 export const SNAPSHOT_SOURCE: Record<string, string> = {
   manual: "Saved by an administrator",
+  scheduled: "Automatic monthly snapshot",
   opening: "Opening share structure",
   issuance: "New shares issued",
   transfer: "Share transfer",

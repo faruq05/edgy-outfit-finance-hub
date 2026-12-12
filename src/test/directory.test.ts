@@ -44,3 +44,36 @@ describe("receipt", () => {
     expect(r.lines.find((l) => l.label === "Payment")?.value).toBe("Due");
   });
 });
+
+import { buildDigest } from "@/lib/digest";
+import { due } from "./fixtures";
+
+describe("daily reminder digest", () => {
+  const reminder = (id: string, remind_date: string, extra: Record<string, unknown> = {}) => ({ id, title: `R${id}`, remind_date, category: "General", recurrence: "none", done: false, note: null, ...extra });
+  const empty = { products: [], inventory: [], orders: [], dues: [] };
+
+  it("is null when nothing is due", () => {
+    expect(buildDigest(empty, [reminder("1", "2027-06-01")], "2027-03-01", 7)).toBeNull();
+  });
+
+  it("lists upcoming and overdue reminders and dues, and skips settled and done ones", () => {
+    const d = {
+      ...empty,
+      dues: [due({ person: "Karim", amount: 500, settled: 100, due_date: "2027-03-03" }), due({ person: "Paid", amount: 500, settled: 500, due_date: "2027-03-02" })],
+    };
+    const g = buildDigest(d, [reminder("1", "2027-03-02"), reminder("2", "2027-02-20"), reminder("3", "2027-03-02", { done: true })], "2027-03-01", 7)!;
+    expect(g.items.map((i) => [i.title, i.overdue])).toEqual([["R2", true], ["R1", false], ["Karim", false]]);
+    expect(g.subject).toBe("Edgy Outfit: 1 overdue, 2 coming up");
+    expect(g.text).toContain("To receive ৳400");
+  });
+
+  it("expands a monthly reminder inside the window", () => {
+    const g = buildDigest(empty, [reminder("m", "2027-01-05", { recurrence: "monthly" })], "2027-03-01", 7)!;
+    expect(g.items.map((i) => i.date)).toEqual(["2027-03-05"]);
+  });
+
+  it("escapes html in titles", () => {
+    const g = buildDigest(empty, [reminder("x", "2027-03-02", { title: "<b>hi</b>" })], "2027-03-01", 7)!;
+    expect(g.html).toContain("&lt;b&gt;hi&lt;/b&gt;");
+  });
+});

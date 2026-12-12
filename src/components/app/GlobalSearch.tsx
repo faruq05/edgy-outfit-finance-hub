@@ -8,7 +8,7 @@ export function GlobalSearch() {
   const [query, setQuery] = useState("");
   const { data, error } = useFinance();
   const needle = query.trim().toLowerCase();
-  const orders = needle ? (data?.orders ?? []).filter((r) => [r.order_no, r.customer_name, r.phone].some((v) => v?.toLowerCase().includes(needle))).slice(0, 5) : [];
+  const orders = needle ? (data?.orders ?? []).filter((r) => !r.archived_at).filter((r) => [r.order_no, r.customer_name, r.phone].some((v) => v?.toLowerCase().includes(needle))).slice(0, 5) : [];
   const products = needle ? (data?.products ?? []).filter((r) => [r.name, r.sku].some((v) => v?.toLowerCase().includes(needle))).slice(0, 5) : [];
   return (
     <div className="relative max-w-md">

@@ -16,6 +16,7 @@ export type Database = {
     Tables: {
       accessory_purchases: {
         Row: {
+          archived_at: string | null
           created_at: string
           fingerprint: string | null
           id: string
@@ -28,6 +29,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          archived_at?: string | null
           created_at?: string
           fingerprint?: string | null
           id?: string
@@ -39,6 +41,7 @@ export type Database = {
           rate?: number
         }
         Update: {
+          archived_at?: string | null
           created_at?: string
           fingerprint?: string | null
           id?: string
@@ -53,6 +56,7 @@ export type Database = {
       }
       asset_purchases: {
         Row: {
+          archived_at: string | null
           created_at: string
           fingerprint: string | null
           id: string
@@ -65,6 +69,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          archived_at?: string | null
           created_at?: string
           fingerprint?: string | null
           id?: string
@@ -76,6 +81,7 @@ export type Database = {
           rate?: number
         }
         Update: {
+          archived_at?: string | null
           created_at?: string
           fingerprint?: string | null
           id?: string
@@ -349,6 +355,7 @@ export type Database = {
       }
       inventory_purchases: {
         Row: {
+          archived_at: string | null
           product_id: string | null
           amount: number
           created_at: string
@@ -362,6 +369,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          archived_at?: string | null
           product_id?: string | null
           amount?: number
           created_at?: string
@@ -374,6 +382,7 @@ export type Database = {
           purchase_date: string
         }
         Update: {
+          archived_at?: string | null
           product_id?: string | null
           amount?: number
           created_at?: string
@@ -414,6 +423,7 @@ export type Database = {
       }
       orders: {
         Row: {
+          archived_at: string | null
           product_id: string | null
           address: string | null
           boosting_cost: number
@@ -438,6 +448,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          archived_at?: string | null
           product_id?: string | null
           address?: string | null
           boosting_cost?: number
@@ -461,6 +472,7 @@ export type Database = {
           wallet?: string | null
         }
         Update: {
+          archived_at?: string | null
           product_id?: string | null
           address?: string | null
           boosting_cost?: number

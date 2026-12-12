@@ -1,5 +1,9 @@
 import { useMemo, useState } from "react";
-import { Download, Search } from "lucide-react";
+import { Archive, Download, Search } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { archiveBlockReason } from "@/lib/archive";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useFinance } from "@/lib/data";
@@ -11,7 +15,24 @@ import { Stat } from "./CrudPage";
 export function CustomersPage() {
   const query = useFinance();
   const [q, setQ] = useState("");
-  const all = useMemo(() => (query.data ? customerDirectory(query.data) : []), [query.data]);
+  const qc = useQueryClient();
+  // Archived orders stay in every total but do not keep a customer on this list.
+  const all = useMemo(() => (query.data ? customerDirectory({ ...query.data, orders: query.data.orders.filter((o) => !o.archived_at) }) : []), [query.data]);
+  const blockReason = (orderIds: string[]) => {
+    const orders = (query.data?.orders ?? []).filter((o) => orderIds.includes(o.id));
+    for (const o of orders) {
+      const why = archiveBlockReason({ date: o.order_date, status: o.status, archived_at: o.archived_at });
+      if (why) return `Not yet: order ${o.order_no}. ${why}`;
+    }
+    return null;
+  };
+  const archiveCustomer = async (name: string, orderIds: string[]) => {
+    if (!confirm(`Archive ${name || "this customer"} and their ${orderIds.length} order(s)? They stay in all totals and can be restored from the Archive page.`)) return;
+    const { error } = await supabase.from("orders").update({ archived_at: new Date().toISOString() }).in("id", orderIds);
+    if (error) return void toast.error(error.message);
+    await qc.invalidateQueries({ queryKey: ["table"] });
+    toast.success("Customer archived");
+  };
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return needle ? all.filter((c) => `${c.name} ${c.phone} ${c.address}`.toLowerCase().includes(needle)) : all;
@@ -51,7 +72,7 @@ export function CustomersPage() {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
-              {["Customer", "Phone", "Orders", "Delivered", "Returned/cancelled", "Billed", "Profit", "Last order"].map((h) => (
+              {["Customer", "Phone", "Orders", "Delivered", "Returned/cancelled", "Billed", "Profit", "Last order", ""].map((h) => (
                 <th key={h} className="whitespace-nowrap p-3 font-medium">{h}</th>
               ))}
             </tr>
@@ -70,10 +91,20 @@ export function CustomersPage() {
                 <td className="whitespace-nowrap p-3">{fmt(c.billed)}</td>
                 <td className="whitespace-nowrap p-3">{fmt(c.profit)}</td>
                 <td className="whitespace-nowrap p-3">{c.lastOrder}</td>
+                <td className="whitespace-nowrap p-3 text-right">
+                  {(() => {
+                    const why = blockReason(c.orderIds);
+                    return (
+                      <Button size="icon" variant="ghost" aria-label="Archive customer" disabled={Boolean(why)} title={why ?? "Archive this customer and their orders"} onClick={() => void archiveCustomer(c.name, c.orderIds)}>
+                        <Archive className="size-4" />
+                      </Button>
+                    );
+                  })()}
+                </td>
               </tr>
             ))}
             {rows.length === 0 && (
-              <tr><td colSpan={8} className="p-10 text-center text-muted-foreground">No customers found. They appear here once orders have a customer name or phone.</td></tr>
+              <tr><td colSpan={9} className="p-10 text-center text-muted-foreground">No customers found. They appear here once orders have a customer name or phone.</td></tr>
             )}
           </tbody>
         </table>

@@ -12,6 +12,8 @@ export interface CustomerRow {
   billed: number;
   profit: number;
   lastOrder: string;
+  /** Every order of this customer in the list that was passed in. */
+  orderIds: string[];
 }
 
 const norm = (v: string | null | undefined) => (v ?? "").trim().toLowerCase();
@@ -25,8 +27,9 @@ export function customerDirectory(d: Pick<FinanceData, "products" | "inventory" 
     const name = (o.customer_name ?? "").trim();
     if (!phone && !name) continue;
     const key = phone ? `p:${phone}` : `n:${norm(name)}`;
-    const row = map.get(key) ?? { key, name, phone: o.phone?.trim() ?? "", address: "", orders: 0, delivered: 0, returnedCancelled: 0, billed: 0, profit: 0, lastOrder: "" };
+    const row = map.get(key) ?? { key, name, phone: o.phone?.trim() ?? "", address: "", orders: 0, delivered: 0, returnedCancelled: 0, billed: 0, profit: 0, lastOrder: "", orderIds: [] };
     row.orders += 1;
+    row.orderIds.push(o.id);
     if (o.status === "Delivered") {
       row.delivered += 1;
       row.billed += calc.totalSale + Number(o.delivery_charge ?? 0);

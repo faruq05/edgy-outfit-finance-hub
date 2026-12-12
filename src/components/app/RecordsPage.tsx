@@ -23,6 +23,7 @@ export function RecordsPage({
   rowActions,
   totals,
   extra,
+  archive,
 }: {
   table: TableName;
   title: string;
@@ -42,6 +43,8 @@ export function RecordsPage({
   /** Figures added up over the shown records, e.g. total sales. */
   totals?: Total[];
   extra?: ReactNode;
+  /** Hides archived records and offers to archive old ones. `dateKey` is the record's date field. */
+  archive?: { dateKey: string; label: string } | undefined;
 }) {
   const query = useTable(table);
   const sources = new Set(Object.values(optionSources));
@@ -68,17 +71,18 @@ export function RecordsPage({
   const resolved = fields.map((f) => {
     const source = optionSources[f.key];
     if (!source) return f;
-    // Products show their SKU next to the name so a product can be picked by SKU.
+    // Products are listed by name first, with the SKU alongside, so either can be used to find one.
     const optionLabels =
       source === "products"
-        ? Object.fromEntries((products.data ?? []).filter((p) => p.sku).map((p) => [p.name, `${p.sku} · ${p.name}`]))
+        ? Object.fromEntries((products.data ?? []).filter((p) => p.sku).map((p) => [p.name, `${p.name} (${p.sku})`]))
         : undefined;
     return { ...f, type: "select" as const, options: names[source], ...(optionLabels ? { optionLabels } : {}) };
   });
   // All editable record tables use UUID primary keys; settings have a separate screen.
-  const rows = query.data.filter(
+  const all = query.data.filter(
     (r): r is typeof r & { id: string } => typeof r.id === "string",
   ) as unknown as Row[];
+  const rows = archive ? all.filter((r) => !r["archived_at"]) : all;
   return (
     <CrudPage
       title={title}

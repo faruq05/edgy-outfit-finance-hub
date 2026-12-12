@@ -33,8 +33,8 @@ export async function loadSharePosition(sb: Client) {
   return { finance, txs, valuation, totalShares, vps, balances: shareBalances(txs), ownership: ownership(finance.shareholders, txs, vps) };
 }
 
-/** Saves one history row. Only called after a verified administrator action, never on page load. */
-export async function writeSnapshot(sb: Client, userId: string, source: string, sourceRef: string | null, note: string | null) {
+/** Saves one history row. Called after a verified administrator action or by the monthly scheduled job (userId null), never on page load. */
+export async function writeSnapshot(sb: Client, userId: string | null, source: string, sourceRef: string | null, note: string | null) {
   const p = await loadSharePosition(sb);
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { error } = await supabaseAdmin.from("valuation_snapshots").insert({

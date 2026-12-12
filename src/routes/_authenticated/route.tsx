@@ -2,7 +2,7 @@ import { createFileRoute, redirect, Outlet, Link, useRouter, useRouterState } fr
 import { useState } from "react";
 import {
   LayoutDashboard, ShoppingBag, Shirt, PackagePlus, Receipt, Wallet, HandCoins, Users, CalendarDays,
-  FileText, BarChart3, Upload, Settings, LogOut, Menu, UserCog, Contact, Truck, History,
+  FileText, BarChart3, Upload, Settings, LogOut, Menu, UserCog, Contact, Truck, History, Archive,
 } from "lucide-react";
 import { lovable } from "@/integrations/lovable-client";
 import { useMyRoles } from "@/lib/data";
@@ -55,6 +55,7 @@ const NAV = [
     group: "Tools",
     items: [
       { to: "/import", label: "Excel Import", icon: Upload },
+      { to: "/archive", label: "Archive", icon: Archive },
       { to: "/activity", label: "Activity log", icon: History, adminOnly: true },
       { to: "/settings", label: "Settings", icon: Settings },
     ],
@@ -165,8 +166,7 @@ function Layout() {
 function Brand() {
   return (
     <Link to="/dashboard" className="flex items-center gap-2 px-2">
-      <span className="grid size-8 place-items-center rounded-md bg-primary text-sm font-bold text-primary-foreground">E</span>
-      <span className="font-semibold tracking-tight">EDGY<span className="text-primary">OUTFIT</span></span>
+      <img src="/logo.png" alt="Edgy Outfit" className="h-9 w-auto" />
     </Link>
   );
 }
