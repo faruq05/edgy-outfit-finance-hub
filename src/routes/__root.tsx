@@ -94,12 +94,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Edgy Outfit — Finance Manager" },
       { name: "description", content: "Orders, cash, inventory, dues and shareholder accounts for Edgy Outfit." },
-      { name: "author", content: "Lovable" },
+      { name: "author", content: "Edgy Outfit" },
       { property: "og:title", content: "Edgy Outfit — Finance Manager" },
       { property: "og:description", content: "Orders, cash, inventory, dues and shareholder accounts for Edgy Outfit." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:site", content: "@Lovable" },
+      
     ],
     links: [
       {
