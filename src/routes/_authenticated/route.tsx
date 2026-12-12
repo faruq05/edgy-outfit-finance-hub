@@ -1,4 +1,4 @@
-import { createFileRoute, redirect, Outlet, Link, useRouter } from "@tanstack/react-router";
+import { createFileRoute, redirect, Outlet, Link, useRouter, useRouterState } from "@tanstack/react-router";
 import { useState } from "react";
 import {
   LayoutDashboard, ShoppingBag, Shirt, PackagePlus, Receipt, Wallet, HandCoins, Users, CalendarDays,
@@ -16,23 +16,49 @@ export const Route = createFileRoute("/_authenticated")({
   component: Layout,
 });
 
+// Pages grouped by what they are for, so the menu reads like the business.
 const NAV = [
-  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { to: "/orders", label: "Orders", icon: ShoppingBag },
-  { to: "/customers", label: "Customers", icon: Contact },
-  { to: "/products", label: "Products", icon: Shirt },
-  { to: "/purchases", label: "Purchases", icon: PackagePlus },
-  { to: "/suppliers", label: "Suppliers", icon: Truck },
-  { to: "/expenses", label: "Expenses", icon: Receipt },
-  { to: "/accounts", label: "Cash & Accounts", icon: Wallet },
-  { to: "/dues", label: "Dues", icon: HandCoins },
-  { to: "/shareholders", label: "Shareholders", icon: Users },
-  { to: "/calendar", label: "Calendar", icon: CalendarDays },
-  { to: "/documents", label: "Documents", icon: FileText },
-  { to: "/reports", label: "Reports", icon: BarChart3 },
-  { to: "/import", label: "Excel Import", icon: Upload },
-  { to: "/activity", label: "Activity log", icon: History, adminOnly: true },
-  { to: "/settings", label: "Settings", icon: Settings },
+  { group: "", items: [{ to: "/dashboard", label: "Dashboard", icon: LayoutDashboard }] },
+  {
+    group: "Sales",
+    items: [
+      { to: "/orders", label: "Orders", icon: ShoppingBag },
+      { to: "/customers", label: "Customers", icon: Contact },
+    ],
+  },
+  {
+    group: "Stock",
+    items: [
+      { to: "/products", label: "Products", icon: Shirt },
+      { to: "/purchases", label: "Purchases", icon: PackagePlus },
+      { to: "/suppliers", label: "Suppliers", icon: Truck },
+    ],
+  },
+  {
+    group: "Money",
+    items: [
+      { to: "/expenses", label: "Expenses", icon: Receipt },
+      { to: "/accounts", label: "Cash & Accounts", icon: Wallet },
+      { to: "/dues", label: "Dues", icon: HandCoins },
+      { to: "/reports", label: "Reports", icon: BarChart3 },
+    ],
+  },
+  {
+    group: "Company",
+    items: [
+      { to: "/shareholders", label: "Shareholders", icon: Users },
+      { to: "/calendar", label: "Calendar", icon: CalendarDays },
+      { to: "/documents", label: "Documents", icon: FileText },
+    ],
+  },
+  {
+    group: "Tools",
+    items: [
+      { to: "/import", label: "Excel Import", icon: Upload },
+      { to: "/activity", label: "Activity log", icon: History, adminOnly: true },
+      { to: "/settings", label: "Settings", icon: Settings },
+    ],
+  },
 ] as const;
 
 function Layout() {
@@ -40,6 +66,7 @@ function Layout() {
   const roles = useMyRoles();
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
   const user = session?.user;
   const myRoles = (roles.data ?? []).filter((r) => r.user_id === user?.id).map((r) => r.role);
 
@@ -49,30 +76,39 @@ function Layout() {
   };
 
   const nav = (
-    <nav className="flex flex-col gap-1">
-      {NAV.filter((n) => !("adminOnly" in n) || myRoles.includes("admin")).map((n) => (
-        <Link
-          key={n.to}
-          to={n.to}
-          onClick={() => setOpen(false)}
-          className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
-          activeProps={{ className: "!bg-primary !text-primary-foreground font-medium" }}
-        >
-          <n.icon className="size-4 shrink-0" /> {n.label}
-        </Link>
-      ))}
+    <nav className="flex flex-col gap-4">
+      {NAV.map((g) => {
+        const items = g.items.filter((n) => !("adminOnly" in n) || myRoles.includes("admin"));
+        if (!items.length) return null;
+        return (
+          <div key={g.group || "home"} className="flex flex-col gap-0.5">
+            {g.group && <div className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/70">{g.group}</div>}
+            {items.map((n) => (
+              <Link
+                key={n.to}
+                to={n.to}
+                onClick={() => setOpen(false)}
+                className="group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-all hover:translate-x-0.5 hover:bg-sidebar-accent hover:text-foreground"
+                activeProps={{ className: "!bg-primary !text-primary-foreground font-medium shadow-md shadow-primary/20 hover:!translate-x-0" }}
+              >
+                <n.icon className="size-4 shrink-0 transition-transform group-hover:scale-110" /> {n.label}
+              </Link>
+            ))}
+          </div>
+        );
+      })}
     </nav>
   );
 
   return (
     <div className="flex min-h-screen bg-background">
-      <aside className="hidden w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar p-4 lg:flex">
+      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar p-4 lg:flex">
         <Brand />
-        <div className="mt-6 flex-1">{nav}</div>
+        <div className="mt-6 flex-1 overflow-y-auto">{nav}</div>
       </aside>
       {open && (
-        <div className="fixed inset-0 z-40 bg-background/80 lg:hidden" onClick={() => setOpen(false)}>
-          <aside className="h-full w-64 overflow-y-auto border-r border-sidebar-border bg-sidebar p-4" onClick={(e) => e.stopPropagation()}>
+        <div className="fixed inset-0 z-40 bg-background/80 backdrop-blur-sm animate-in fade-in-0 lg:hidden" onClick={() => setOpen(false)}>
+          <aside className="h-full w-64 animate-in slide-in-from-left duration-300 overflow-y-auto border-r border-sidebar-border bg-sidebar p-4" onClick={(e) => e.stopPropagation()}>
             <Brand />
             <div className="mt-6">{nav}</div>
           </aside>
@@ -118,7 +154,7 @@ function Layout() {
               <p className="mt-4 break-all text-xs text-muted-foreground">Your account ID: {user?.id}</p>
             </div>
           ) : (
-            <Outlet />
+            <div key={pathname} className="animate-in fade-in-0 slide-in-from-bottom-1 duration-300"><Outlet /></div>
           )}
         </main>
       </div>

@@ -9,19 +9,25 @@ import { useMyRoles, useTable } from "@/lib/data";
 import type { Tables } from "@/integrations/supabase/types";
 import { NativeSelect } from "./CrudPage";
 import { HistoryPage, RecordsPage } from "./RecordsPage";
+import { GuidePage } from "./GuidePage";
 
-const tabs = ["Business", "Wallets", "Expense categories", "Team"] as const;
+const tabs = ["Business", "Wallets", "Expense categories", "Team", "Guide"] as const;
 type Tab = (typeof tabs)[number];
 
 export function SettingsPage() {
   const [tab, setTab] = useState<Tab>("Business");
+  const roles = useMyRoles();
+  const { data: session } = lovable.auth.useSession();
+  const admin = Boolean(roles.data?.some((row) => row.user_id === session?.user.id && row.role === "admin"));
+  // The Guide tab is for administrators only.
+  const visibleTabs = tabs.filter((item) => item !== "Guide" || admin);
   return <section className="space-y-6">
     <div>
       <h1 className="text-2xl font-semibold">Settings</h1>
       <p className="mt-1 text-sm text-muted-foreground">Opening figures, accounts, categories, team access, and report automation.</p>
     </div>
     <div className="flex flex-wrap gap-2 border-b border-border pb-3" role="tablist" aria-label="Settings sections">
-      {tabs.map((item) => <Button key={item} type="button" role="tab" aria-selected={tab === item} variant={tab === item ? "default" : "ghost"} onClick={() => setTab(item)}>{item}</Button>)}
+      {visibleTabs.map((item) => <Button key={item} type="button" role="tab" aria-selected={tab === item} variant={tab === item ? "default" : "ghost"} onClick={() => setTab(item)}>{item}</Button>)}
     </div>
     {tab === "Business" && <BusinessSettings />}
     {tab === "Wallets" && <RecordsPage table="wallets" title="Wallets" fields={[
@@ -35,6 +41,7 @@ export function SettingsPage() {
       { key: "sort", label: "Sort order", type: "number", required: true },
     ]} defaults={{ sort: 0 }} />}
     {tab === "Team" && <TeamSettings />}
+    {tab === "Guide" && admin && <GuidePage />}
   </section>;
 }
 

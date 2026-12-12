@@ -23,6 +23,7 @@ function Page() {
         { key: "amount", label: "Amount (BDT)", type: "number", required: true },
         { key: "paid_from", label: "Paid from", type: "text" },
       ]}
+      totals={[{ key: "amount", label: "Total spent", money: true }]}
       filterKey="category"
       dateKey="expense_date"
       optionSources={{ category: "expense_categories", paid_from: "wallets" }}
