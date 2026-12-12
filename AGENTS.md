@@ -34,5 +34,6 @@ use the editor.
 - Calendar recurrence is expanded virtually from original reminder dates; never insert occurrences from the UI, to avoid month-end drift and duplicate records.
 - Document uploads use an authenticated server function with file-signature validation and private storage; only administrators may delete documents.
 - Automatic reports use the existing daily database scheduler and business settings; keep one snapshot per period and report type and never revive duplicate-creating reminder recurrence.
+- A scheduled job (`/api/public/monthly-snapshot`, once per month, `source=scheduled`) may write the monthly valuation snapshot; pages must still never write snapshots on load. Archived rows (`archived_at`) stay in all totals and are read-only; only admins delete them.
 - Share and valuation figures are recalculated on the server and written only through the admin-only database functions; the ledger is append-only (reversals, never edits), so ownership history stays auditable.
 - Every UPDATE or DELETE inside a database function needs a WHERE clause; the database rejects statements without one at run time.

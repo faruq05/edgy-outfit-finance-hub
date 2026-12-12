@@ -78,6 +78,7 @@ function Page() {
           { key: "amount", label: "Total cost", money: true },
         ]}
         dateKey="purchase_date"
+        archive={{ dateKey: "purchase_date", label: "purchases" }}
         optionSources={{ product_name: "products", paid_from: "wallets" }}
         beforeSave={beforeSave}
         validate={(v, id) =>
@@ -101,6 +102,7 @@ function Page() {
         fields={purchaseFields}
         defaults={{ qty: 0, rate: 0 }}
         dateKey="purchase_date"
+        archive={{ dateKey: "purchase_date", label: "purchases" }}
         optionSources={{ paid_from: "wallets" }}
       />
       <RecordsPage
@@ -109,6 +111,7 @@ function Page() {
         fields={purchaseFields}
         defaults={{ qty: 0, rate: 0 }}
         dateKey="purchase_date"
+        archive={{ dateKey: "purchase_date", label: "purchases" }}
         optionSources={{ paid_from: "wallets" }}
       />
     </div>

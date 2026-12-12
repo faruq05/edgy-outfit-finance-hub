@@ -128,3 +128,43 @@
     font-family: var(--app-font);
   }
 }
+
+/* Landing page effects. All motion is switched off for people who ask for reduced motion. */
+@keyframes fx-grid-move { from { background-position: 0 0, 0 0; } to { background-position: 0 56px, 56px 0; } }
+@keyframes fx-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+@keyframes fx-drift { 0%, 100% { transform: translate3d(0, 0, 0) scale(1); } 50% { transform: translate3d(30px, -24px, 0) scale(1.08); } }
+@keyframes fx-sweep { from { transform: translateX(-120%); } to { transform: translateX(220%); } }
+@keyframes fx-blink { 50% { opacity: 0; } }
+@keyframes fx-rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } }
+
+.fx-grid {
+  background-image:
+    linear-gradient(to right, color-mix(in oklch, var(--primary) 14%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklch, var(--primary) 14%, transparent) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse at 50% 35%, #000 20%, transparent 75%);
+  animation: fx-grid-move 6s linear infinite;
+}
+.fx-orb { animation: fx-drift 14s ease-in-out infinite; }
+.fx-float { animation: fx-float 6s ease-in-out infinite; }
+.fx-rise { opacity: 0; animation: fx-rise 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) forwards; }
+.fx-caret { animation: fx-blink 1s steps(1) infinite; }
+.fx-sweep::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(100deg, transparent, color-mix(in oklch, var(--primary) 35%, transparent), transparent);
+  animation: fx-sweep 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+.fx-text-glow {
+  background: linear-gradient(100deg, var(--foreground) 0%, var(--primary) 55%, var(--foreground) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fx-grid, .fx-orb, .fx-float, .fx-caret, .fx-sweep::after { animation: none; }
+  .fx-rise { opacity: 1; animation: none; }
+}
