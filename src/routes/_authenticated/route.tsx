@@ -2,7 +2,7 @@ import { createFileRoute, redirect, Outlet, Link, useRouter } from "@tanstack/re
 import { useState } from "react";
 import {
   LayoutDashboard, ShoppingBag, Shirt, PackagePlus, Receipt, Wallet, HandCoins, Users, CalendarDays,
-  FileText, BarChart3, Upload, Settings, LogOut, Menu, UserCog,
+  FileText, BarChart3, Upload, Settings, LogOut, Menu, UserCog, Contact, Truck, History,
 } from "lucide-react";
 import { lovable } from "@/integrations/lovable-client";
 import { useMyRoles } from "@/lib/data";
@@ -19,8 +19,10 @@ export const Route = createFileRoute("/_authenticated")({
 const NAV = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { to: "/orders", label: "Orders", icon: ShoppingBag },
+  { to: "/customers", label: "Customers", icon: Contact },
   { to: "/products", label: "Products", icon: Shirt },
   { to: "/purchases", label: "Purchases", icon: PackagePlus },
+  { to: "/suppliers", label: "Suppliers", icon: Truck },
   { to: "/expenses", label: "Expenses", icon: Receipt },
   { to: "/accounts", label: "Cash & Accounts", icon: Wallet },
   { to: "/dues", label: "Dues", icon: HandCoins },
@@ -29,6 +31,7 @@ const NAV = [
   { to: "/documents", label: "Documents", icon: FileText },
   { to: "/reports", label: "Reports", icon: BarChart3 },
   { to: "/import", label: "Excel Import", icon: Upload },
+  { to: "/activity", label: "Activity log", icon: History, adminOnly: true },
   { to: "/settings", label: "Settings", icon: Settings },
 ] as const;
 
@@ -47,7 +50,7 @@ function Layout() {
 
   const nav = (
     <nav className="flex flex-col gap-1">
-      {NAV.map((n) => (
+      {NAV.filter((n) => !("adminOnly" in n) || myRoles.includes("admin")).map((n) => (
         <Link
           key={n.to}
           to={n.to}
