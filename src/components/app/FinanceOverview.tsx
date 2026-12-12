@@ -1,12 +1,13 @@
 import { useMemo, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { CalendarDays, Download, FileText, Save, ShoppingBag, Upload } from "lucide-react";
+import { Banknote, CalendarDays, CheckCircle2, Clock, Download, FileText, HandCoins, Landmark, PackagePlus, Plus, Receipt, Save, ShoppingBag, TrendingUp, Upload, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
+import { lovable } from "@/integrations/lovable-client";
 import { useFinance, useTable } from "@/lib/data";
 import { LOW_STOCK_LIMIT, lowStockProducts, productLedger } from "@/lib/breakeven";
 import { fmt, monthlyTable, summary, type FinanceData } from "@/lib/finance";
@@ -33,6 +34,8 @@ function OverviewContent({ data, reports, reminders, snapshots }: {
   snapshots: Tables<"report_snapshots">[];
 }) {
   const qc = useQueryClient();
+  const navigate = useNavigate();
+  const { data: session } = lovable.auth.useSession();
   const totals = summary(data);
   const months = useMemo(() => monthlyTable(data, new Date(`${data.settings?.start_month ?? "2027-01-01"}T00:00:00Z`)), [data]);
   const [frequency, setFrequency] = useState<ReportFrequency>("monthly");
@@ -97,7 +100,7 @@ function OverviewContent({ data, reports, reminders, snapshots }: {
 
   return <section className="space-y-8">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div><h1 className="text-2xl font-semibold">{reports ? "Financial reports" : "Dashboard"}</h1><p className="mt-1 text-sm text-muted-foreground">{reports ? "Monthly and yearly performance, account summaries, exports, and saved history." : "Your business position, upcoming deadlines, and quick actions."}</p></div>
+      <div><h1 className="text-2xl font-semibold">{reports ? "Financial reports" : greeting(session?.user?.name)}</h1><p className="mt-1 text-sm text-muted-foreground">{reports ? "Monthly and yearly performance, account summaries, exports, and saved history." : "Your business position, upcoming deadlines, and quick actions."}</p></div>
       {reports && <div className="flex flex-wrap gap-2"><Button variant="secondary" onClick={exportCsv}><Download className="size-4" />CSV</Button><Button variant="secondary" onClick={exportPdf}><FileText className="size-4" />PDF</Button>{!historicalReport && <Button disabled={saving} onClick={() => void saveSnapshot()}><Save className="size-4" />{saving ? "Saving…" : "Save report"}</Button>}</div>}
     </div>
 
@@ -115,14 +118,14 @@ function OverviewContent({ data, reports, reminders, snapshots }: {
         <Stat label="Expenses" value={fmt(activeReport.expenses)} />
         <Stat label="Net profit" value={fmt(activeReport.net_profit)} tone={activeReport.net_profit < 0 ? "danger" : "success"} />
       </> : <>
-        <Stat label="Business value" value={fmt(totals.businessValue)} tone="accent" />
-        <Stat label="Total cash" value={fmt(totals.totalCash)} />
-        <Stat label="Accounts receivable" value={fmt(totals.receivable)} />
-        <Stat label="Accounts payable" value={fmt(totals.payable)} />
+        <Stat label="Business value" value={fmt(totals.businessValue)} tone="accent" icon={Landmark} hint="Open reports" onClick={() => void navigate({ to: "/reports" })} />
+        <Stat label="Total cash" value={fmt(totals.totalCash)} icon={Wallet} hint="See each account" onClick={() => void navigate({ to: "/accounts" })} />
+        <Stat label="Accounts receivable" value={fmt(totals.receivable)} icon={HandCoins} hint="Money people owe you" onClick={() => void navigate({ to: "/dues" })} />
+        <Stat label="Accounts payable" value={fmt(totals.payable)} icon={Banknote} hint="Money you owe" onClick={() => void navigate({ to: "/dues" })} />
       </>}
     </div>
     <div className="grid gap-4 sm:grid-cols-3">
-      {reports ? <><Stat label="Delivered orders" value={String(activeReport.orders_delivered)} /><Stat label="Expense categories" value={String(Object.keys(activeReport.categories).length)} /><Stat label="Period end" value={activeReport.period_end} /></> : <><Stat label="Delivered orders" value={String(totals.counts.delivered)} /><Stat label="Pending orders" value={String(totals.counts.pending)} /><Stat label="All-time net profit" value={fmt(totals.allTimeNet)} /></>}
+      {reports ? <><Stat label="Delivered orders" value={String(activeReport.orders_delivered)} /><Stat label="Expense categories" value={String(Object.keys(activeReport.categories).length)} /><Stat label="Period end" value={activeReport.period_end} /></> : <><Stat label="Delivered orders" value={String(totals.counts.delivered)} icon={CheckCircle2} onClick={() => void navigate({ to: "/orders" })} /><Stat label="Pending orders" value={String(totals.counts.pending)} icon={Clock} hint={totals.counts.pending ? "Tap to follow up" : undefined} onClick={() => void navigate({ to: "/orders", search: { q: "Pending" } as never })} /><Stat label="All-time net profit" value={fmt(totals.allTimeNet)} icon={TrendingUp} tone={totals.allTimeNet < 0 ? "danger" : "success"} onClick={() => void navigate({ to: "/reports" })} /></>}
     </div>
 
     {!reports && <>
@@ -133,7 +136,7 @@ function OverviewContent({ data, reports, reminders, snapshots }: {
       {lowStock.length > 0 && <section className="rounded-xl border border-border bg-card p-4"><div className="mb-3 flex items-center justify-between"><h2 className="font-semibold">Low stock</h2><Link to="/products" className="text-sm text-primary">Open products</Link></div><p className="mb-3 text-xs text-muted-foreground">Products with {LOW_STOCK_LIMIT} or fewer pieces left, based on recorded purchases and delivered orders.</p><div className="flex flex-wrap gap-2">{lowStock.map((l) => <Link key={l.product.id} to="/products" search={{ q: l.product.name } as never} className={`rounded-full border px-3 py-1 text-sm ${l.remainingStock <= 0 ? "border-destructive/60 text-destructive" : "border-border"}`}>{l.product.name} · {l.remainingStock <= 0 ? "out of stock" : `${l.remainingStock} left`}</Link>)}</div></section>}
       <div className="grid gap-6 lg:grid-cols-2">
         <section><div className="mb-3 flex items-center justify-between"><h2 className="text-lg font-semibold">Upcoming deadlines</h2><Link to="/calendar" className="text-sm text-primary">Open calendar</Link></div><div className="divide-y divide-border rounded-xl border border-border bg-card px-4">{deadlines.map((item) => <Link key={`${item.to}-${item.id}`} to={item.to} className="flex items-center gap-3 py-3"><CalendarDays className={`size-4 ${item.overdue ? "text-destructive" : "text-primary"}`} /><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{item.title}</p><p className="text-xs text-muted-foreground">{item.detail}</p></div><span className={`text-xs ${item.overdue ? "text-destructive" : "text-muted-foreground"}`}>{item.overdue ? "Overdue · " : ""}{item.date}</span></Link>)}{!deadlines.length && <p className="py-8 text-center text-sm text-muted-foreground">No open reminders or dues.</p>}</div></section>
-        <section><h2 className="mb-3 text-lg font-semibold">Quick actions</h2><div className="grid gap-3 sm:grid-cols-2"><Button asChild className="justify-start"><Link to="/orders"><ShoppingBag className="size-4" />Manage orders</Link></Button><Button asChild variant="secondary" className="justify-start"><Link to="/import"><Upload className="size-4" />Import workbook</Link></Button><Button asChild variant="secondary" className="justify-start"><Link to="/documents"><FileText className="size-4" />Upload documents</Link></Button><Button asChild variant="secondary" className="justify-start"><Link to="/reports"><Download className="size-4" />Export report</Link></Button></div></section>
+        <section><h2 className="mb-3 text-lg font-semibold">Quick add</h2><div className="grid gap-3 sm:grid-cols-2">{QUICK.map((q) => <Link key={q.label} to={q.to} search={{ new: q.table } as never} className="group flex items-center gap-3 rounded-xl border border-border bg-card p-3 transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-lg hover:shadow-primary/5"><span className="grid size-9 place-items-center rounded-lg bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground"><q.icon className="size-4" /></span><span className="min-w-0 flex-1"><span className="block text-sm font-medium">{q.label}</span><span className="block text-xs text-muted-foreground">{q.hint}</span></span><Plus className="size-4 text-muted-foreground group-hover:text-primary" /></Link>)}</div><div className="mt-3 flex flex-wrap gap-2"><Button asChild variant="secondary" size="sm"><Link to="/import"><Upload className="size-4" />Import workbook</Link></Button><Button asChild variant="secondary" size="sm"><Link to="/documents"><FileText className="size-4" />Upload documents</Link></Button><Button asChild variant="secondary" size="sm"><Link to="/reports"><Download className="size-4" />Export report</Link></Button></div></section>
       </div>
     </>}
 
@@ -146,6 +149,20 @@ function OverviewContent({ data, reports, reminders, snapshots }: {
       <section><h2 className="mb-3 text-lg font-semibold">Report history</h2><div className="overflow-x-auto rounded-xl border border-border bg-card"><table className="w-full text-left text-sm"><thead><tr><th className="border-b border-border p-3 text-muted-foreground">Period</th><th className="border-b border-border p-3 text-muted-foreground">Type</th><th className="border-b border-border p-3 text-muted-foreground">Saved</th><th className="border-b border-border p-3" /></tr></thead><tbody>{[...snapshots].sort((a, b) => b.period_start.localeCompare(a.period_start)).map((row) => { const snapshot = parseReportSnapshot(row.data); return <tr key={row.id} className={historyId === row.id ? "bg-accent/40" : ""}><td className="border-b border-border p-3">{row.period_start}</td><td className="border-b border-border p-3 capitalize">{snapshot?.frequency ?? "Unknown"}</td><td className="border-b border-border p-3">{new Date(row.created_at).toLocaleString()}</td><td className="border-b border-border p-3 text-right"><Button size="sm" variant="ghost" disabled={!snapshot} onClick={() => setHistoryId(row.id)}>View</Button></td></tr>; })}</tbody></table>{!snapshots.length && <p className="p-8 text-center text-muted-foreground">No saved reports yet. Save this report or wait for the automatic schedule.</p>}</div></section>
     </>}
   </section>;
+}
+
+const QUICK = [
+  { to: "/orders", table: "orders", label: "New order", hint: "Record a sale", icon: ShoppingBag },
+  { to: "/expenses", table: "expenses", label: "New expense", hint: "Rent, ads, bills…", icon: Receipt },
+  { to: "/purchases", table: "inventory_purchases", label: "New stock purchase", hint: "Buying products", icon: PackagePlus },
+  { to: "/dues", table: "dues", label: "New due", hint: "Money owed either way", icon: HandCoins },
+] as const;
+
+function greeting(name: string | null | undefined) {
+  const hour = new Date().getHours();
+  const part = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  const first = name?.trim().split(/\s+/)[0];
+  return first ? `${part}, ${first}` : part;
 }
 
 function ReportChart({ months }: { months: ReturnType<typeof monthlyTable> }) {

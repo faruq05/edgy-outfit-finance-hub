@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useTable, type TableName } from "@/lib/data";
-import { CrudPage, type Computed, type Field } from "./CrudPage";
+import { CrudPage, type Computed, type Field, type Total } from "./CrudPage";
 
 /** Lists configured elsewhere in the app that a field can pick from. */
 export type OptionSource = "wallets" | "expense_categories" | "products" | "shareholders";
@@ -21,6 +21,8 @@ export function RecordsPage({
   defaultSort,
   beforeSave,
   rowActions,
+  totals,
+  extra,
 }: {
   table: TableName;
   title: string;
@@ -37,6 +39,9 @@ export function RecordsPage({
   defaultSort?: { col: string; dir: 1 | -1 } | undefined;
   beforeSave?: ((values: Record<string, unknown>) => Promise<Record<string, unknown>>) | undefined;
   rowActions?: ((row: Row) => ReactNode) | undefined;
+  /** Figures added up over the shown records, e.g. total sales. */
+  totals?: Total[];
+  extra?: ReactNode;
 }) {
   const query = useTable(table);
   const sources = new Set(Object.values(optionSources));
@@ -83,6 +88,8 @@ export function RecordsPage({
       defaultSort={defaultSort}
       beforeSave={beforeSave}
       rowActions={rowActions}
+      totals={totals}
+      extra={extra}
     />
   );
 }

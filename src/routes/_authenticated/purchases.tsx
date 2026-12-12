@@ -71,6 +71,10 @@ function Page() {
           { key: "note", label: "Note", type: "text" },
         ]}
         defaults={{ pieces: 0, amount: 0 }}
+        totals={[
+          { key: "pieces" },
+          { key: "amount", label: "Total cost", money: true },
+        ]}
         dateKey="purchase_date"
         optionSources={{ product_name: "products", paid_from: "wallets" }}
         beforeSave={beforeSave}
