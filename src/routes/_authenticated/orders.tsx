@@ -81,6 +81,12 @@ function Page() {
           : null
       }
       rowActions={(row) => <ReceiptButton row={row} />}
+      totals={[
+        { key: "Sale", money: true },
+        { key: "Profit", money: true },
+        { key: "Pending cash", money: true },
+        { key: "qty", label: "Pieces" },
+      ]}
       filterKey="status"
       dateKey="order_date"
       optionSources={{ product_name: "products", wallet: "wallets" }}

@@ -33,6 +33,10 @@ function Page() {
       ]}
       computed={computed}
       rowActions={(row) => <DuePayButton row={row} />}
+      totals={[
+        { key: "amount", money: true },
+        { key: "Balance", label: "Still to settle", money: true },
+      ]}
       filterKey="due_type"
       dateKey="due_created"
       optionSources={{ wallet: "wallets" }}

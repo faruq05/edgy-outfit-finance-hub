@@ -26,6 +26,7 @@ function Page() {
         { key: "correction", label: "Correction (BDT)", type: "number" },
       ]}
       computed={computed}
+      totals={[{ key: "Balance", label: "Total cash", money: true }]}
       defaults={{ sort: 0, starting_balance: 0, correction: 0 }}
     />
   );
