@@ -15,6 +15,8 @@ export interface Field {
   options?: string[];
   required?: boolean;
   hideInTable?: boolean;
+  /** Saved with the record but never shown, e.g. the product id behind a chosen product name. */
+  hidden?: boolean;
   bulk?: boolean;
   /** Extra values to fill in when this field changes, e.g. a product's selling price. */
   autofill?: (value: unknown, row: Record<string, unknown>) => Record<string, unknown> | undefined;
@@ -48,6 +50,8 @@ export function CrudPage<R extends Row>({
   defaults = {},
   canDelete = true,
   extra,
+  validate,
+  defaultSort,
 }: {
   title: string;
   subtitle?: string | undefined;
@@ -59,6 +63,9 @@ export function CrudPage<R extends Row>({
   filterKey?: string | undefined;
   defaults?: Record<string, unknown> | undefined;
   canDelete?: boolean;
+  /** Return a message to block saving, or null to allow it. */
+  validate?: ((values: Record<string, unknown>, editingId: string | undefined) => string | null) | undefined;
+  defaultSort?: { col: string; dir: 1 | -1 } | undefined;
   extra?: ReactNode;
 }) {
   const save = useSave(table);
@@ -67,13 +74,13 @@ export function CrudPage<R extends Row>({
   const [filter, setFilter] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  const [sort, setSort] = useState<{ col: string; dir: 1 | -1 }>({ col: dateKey ?? fields[0]?.key ?? "", dir: -1 });
+  const [sort, setSort] = useState<{ col: string; dir: 1 | -1 }>(defaultSort ?? { col: dateKey ?? fields[0]?.key ?? "", dir: -1 });
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [editing, setEditing] = useState<Record<string, unknown> | null>(null);
   const [bulkField, setBulkField] = useState("");
   const [bulkValue, setBulkValue] = useState("");
 
-  const tableFields = fields.filter((f) => !f.hideInTable);
+  const tableFields = fields.filter((f) => !f.hideInTable && !f.hidden);
   const filterField = fields.find((f) => f.key === filterKey);
   const bulkFields = fields.filter((f) => f.bulk);
 
@@ -107,8 +114,8 @@ export function CrudPage<R extends Row>({
   const headers = [...tableFields.map((f) => f.label), ...computed.map((c) => c.label)];
   const exportCsv = () => {
     // The CSV keeps every field, including ones hidden from the on-screen table.
-    const csvHeaders = [...fields.map((f) => f.label), ...computed.map((c) => c.label)];
-    const data = visible.map((r) => [...fields.map((f) => cell(r, f.key)), ...computed.map((c) => c.value(r))]);
+    const csvHeaders = [...fields.filter((f) => !f.hidden).map((f) => f.label), ...computed.map((c) => c.label)];
+    const data = visible.map((r) => [...fields.filter((f) => !f.hidden).map((f) => cell(r, f.key)), ...computed.map((c) => c.value(r))]);
     download(`${table}-${new Date().toISOString().slice(0, 10)}.csv`, toCSV(csvHeaders, data));
   };
 
@@ -129,6 +136,11 @@ export function CrudPage<R extends Row>({
         return;
       }
       values[f.key] = v;
+    }
+    const problem = validate?.(values, editing["id"] as string | undefined);
+    if (problem) {
+      toast.error(problem);
+      return;
     }
     try {
       await save.mutateAsync({ id: editing["id"] as string | undefined, values });
@@ -297,7 +309,7 @@ export function CrudPage<R extends Row>({
             <DialogTitle>{editing?.["id"] ? "Edit" : "Add"} {title.toLowerCase()}</DialogTitle>
           </DialogHeader>
           <div className="grid gap-3 sm:grid-cols-2">
-            {fields.map((f) => {
+            {fields.filter((f) => !f.hidden).map((f) => {
               const v = editing?.[f.key];
               const set = (val: unknown) => setEditing((e) => {
                 const next = { ...(e ?? {}), [f.key]: val };

@@ -27,6 +27,9 @@ export function RecordsPage({
   dateKey?: string;
   /** Turns a text field into a dropdown of wallets, expense categories or products. */
   optionSources?: Record<string, OptionSource>;
+  validate?:
+    ((values: Record<string, unknown>, editingId: string | undefined) => string | null) | undefined;
+  defaultSort?: { col: string; dir: 1 | -1 } | undefined;
 }) {
   const query = useTable(table);
   const sources = new Set(Object.values(optionSources));

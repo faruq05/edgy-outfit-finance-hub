@@ -349,6 +349,7 @@ export type Database = {
       }
       inventory_purchases: {
         Row: {
+          product_id: string | null
           amount: number
           created_at: string
           fingerprint: string | null
@@ -361,6 +362,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          product_id?: string | null
           amount?: number
           created_at?: string
           fingerprint?: string | null
@@ -372,6 +374,7 @@ export type Database = {
           purchase_date: string
         }
         Update: {
+          product_id?: string | null
           amount?: number
           created_at?: string
           fingerprint?: string | null
@@ -411,6 +414,7 @@ export type Database = {
       }
       orders: {
         Row: {
+          product_id: string | null
           address: string | null
           boosting_cost: number
           courier_cost: number
@@ -434,6 +438,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          product_id?: string | null
           address?: string | null
           boosting_cost?: number
           courier_cost?: number
@@ -456,6 +461,7 @@ export type Database = {
           wallet?: string | null
         }
         Update: {
+          product_id?: string | null
           address?: string | null
           boosting_cost?: number
           courier_cost?: number
@@ -481,6 +487,7 @@ export type Database = {
       }
       products: {
         Row: {
+          category: string | null
           created_at: string
           earlier_investment: number | null
           id: string
@@ -491,6 +498,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          category?: string | null
           created_at?: string
           earlier_investment?: number | null
           id?: string
@@ -500,6 +508,7 @@ export type Database = {
           usual_price?: number | null
         }
         Update: {
+          category?: string | null
           created_at?: string
           earlier_investment?: number | null
           id?: string

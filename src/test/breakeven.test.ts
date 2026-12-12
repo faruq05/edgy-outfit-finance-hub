@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { productLedger } from "@/lib/breakeven";
+import { productLedger, stockProblem } from "@/lib/breakeven";
 import { product, purchase, sale } from "./fixtures";
 
 const katua = product("Regular Katua", { sku: "KAT-01", usual_price: 500 });
@@ -132,5 +132,75 @@ describe("product break-even rules", () => {
         .status,
     ).toBe("Pending");
     expect(productLedger({ products: [p], inventory, orders: [] })[0]!.salesAmount).toBe(0);
+  });
+});
+
+describe("stock check and product links", () => {
+  const p = product("Tee");
+  const inventory = [purchase("Tee", 3, 900)];
+
+  it("blocks a delivered sale larger than the remaining stock", () => {
+    const orders = [sale("Tee", 2, 500)];
+    expect(
+      stockProblem(
+        { products: [p], inventory, orders },
+        { product_name: "Tee", qty: 2, status: "Delivered" },
+      ),
+    ).toMatch(/Not enough stock for Tee: 1 in stock, 2 requested/);
+    expect(
+      stockProblem(
+        { products: [p], inventory, orders },
+        { product_name: "Tee", qty: 1, status: "Delivered" },
+      ),
+    ).toBeNull();
+  });
+
+  it("does not count the order being edited twice", () => {
+    const o = sale("Tee", 3, 500);
+    expect(
+      stockProblem(
+        { products: [p], inventory, orders: [o] },
+        { id: o.id, product_name: "Tee", qty: 3, status: "Delivered" },
+      ),
+    ).toBeNull();
+  });
+
+  it("ignores orders that are not delivered and products with no recorded purchases", () => {
+    expect(
+      stockProblem(
+        { products: [p], inventory, orders: [] },
+        { product_name: "Tee", qty: 99, status: "Pending" },
+      ),
+    ).toBeNull();
+    expect(
+      stockProblem(
+        { products: [product("Old")], inventory: [], orders: [] },
+        { product_name: "Old", qty: 5, status: "Delivered" },
+      ),
+    ).toBeNull();
+  });
+
+  it("matches by product id even if the product was renamed", () => {
+    const renamed = product("Tee v2");
+    const rows = productLedger({
+      products: [renamed],
+      inventory: [purchase("Tee", 2, 600, { product_id: renamed.id })],
+      orders: [sale("Tee", 1, 400, { product_id: renamed.id })],
+    });
+    expect(rows[0]).toMatchObject({ purchaseQty: 2, soldQty: 1, remainingStock: 1 });
+  });
+
+  it("keeps similar names with different SKUs separate", () => {
+    const a = product("Tee", { sku: "T-1" });
+    const b = product("Tee ", { sku: "T-2" });
+    const rows = productLedger({
+      products: [a, b],
+      inventory: [
+        purchase("Tee", 1, 100, { product_id: a.id }),
+        purchase("Tee ", 1, 900, { product_id: b.id }),
+      ],
+      orders: [],
+    });
+    expect(rows.map((r) => r.purchaseCost)).toEqual([100, 900]);
   });
 });

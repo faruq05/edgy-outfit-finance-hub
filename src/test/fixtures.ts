@@ -9,6 +9,7 @@ export const product = (name: string, extra: Partial<Product> = {}): Product => 
   created_at: ts,
   name,
   sku: null,
+  category: null,
   usual_price: null,
   old_cost: null,
   earlier_investment: null,
@@ -22,6 +23,7 @@ export const purchase = (
   extra: Partial<InventoryPurchase> = {},
 ): InventoryPurchase => ({
   id: id("ip"),
+  product_id: null,
   created_at: ts,
   purchase_date: "2027-01-05",
   product_name,
@@ -40,6 +42,7 @@ export const sale = (
   extra: Partial<Order> = {},
 ): Order => ({
   id: id("o"),
+  product_id: null,
   created_at: ts,
   updated_at: ts,
   order_date: "2027-01-10",
