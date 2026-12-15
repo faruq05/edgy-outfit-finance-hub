@@ -51,8 +51,10 @@ After step 9 the old `orders` table is read only; its trigger is removed. Its ro
 ## Not done yet
 
 1. **Reports.** Profit and loss, balance sheet, cash movement and trial balance now come from the ledger
-   (Reports page, top section). Still to do: sales, inventory, DTF, supplies, assets, receivables and
-   payables, shareholders, commission, and dashboard figures.
+   (Reports page, top section). Operations section (same page, read only): sales by product, product stock,
+   DTF and supplies stock, active fixed assets and customer balances.
+   Still to do: payables, shareholders (ledger tie-in and valuation history), commission management
+   (people, IDs, calculation methods, accrual and withdrawal), and dashboard figures.
 2. **Shareholders.** Share transactions and valuation history are not yet tied to the ledger.
 3. **Commission management** (people, IDs, three calculation methods, accrual and withdrawal). Not built.
 4. **Formula version on each posting.** New postings use the current formula, but the version used is

@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { FinanceOverview } from "@/components/app/FinanceOverview";
 import { LedgerReports } from "@/components/app/LedgerReports";
+import { OperationsReports } from "@/components/app/OperationsReports";
 export const Route = createFileRoute("/_authenticated/reports")({
   head: () => ({
     meta: [
@@ -18,6 +19,7 @@ function Page() {
   return (
     <div className="space-y-8">
       <LedgerReports />
+      <OperationsReports />
       <FinanceOverview reports />
     </div>
   );
