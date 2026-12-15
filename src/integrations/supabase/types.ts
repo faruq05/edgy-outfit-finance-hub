@@ -1068,6 +1068,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      post_asset_depreciation: {
+        Args: { _amount: number; _asset_id: string; _period: string }
+        Returns: string
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

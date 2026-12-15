@@ -325,3 +325,31 @@ export function isBalanced(lines: JournalLine[]): boolean {
   const cr = round2(lines.reduce((s, l) => s + num(l.credit), 0));
   return dr === cr && dr > 0;
 }
+
+// ---------------------------------------------------------------------------
+// D (cont.). One month's depreciation for one asset, never below salvage.
+// ---------------------------------------------------------------------------
+
+/**
+ * Monthly depreciation charge for one asset.
+ * Straight line: (Cost − Salvage) ÷ Life ÷ 12.
+ * Reducing balance: the annual charge (Opening NBV × Rate) ÷ 12. The brief does not define the
+ * period for reducing balance, so this monthly convention is an assumption and is flagged for the owner.
+ * The charge is capped so accumulated depreciation never takes NBV below salvage.
+ */
+export function assetMonthlyCharge(a: {
+  method: "straight_line" | "reducing_balance";
+  cost: number;
+  salvage: number;
+  usefulLifeYears: number | null;
+  rate: number | null;
+  accumulated: number;
+}): number {
+  const nbv = round2(num(a.cost) - num(a.accumulated));
+  const headroom = Math.max(0, round2(nbv - num(a.salvage)));
+  const annual =
+    a.method === "straight_line"
+      ? straightLineAnnual(a.cost, a.salvage, a.usefulLifeYears ?? 0)
+      : reducingBalanceDepreciation(nbv, a.rate ?? 0, a.salvage) * 12;
+  return round2(Math.min(straightLineMonthly(annual), headroom));
+}

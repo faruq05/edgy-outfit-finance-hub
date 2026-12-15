@@ -207,3 +207,17 @@ describe("V2 journals balance and match the SQL chart", () => {
     for (const code of Object.values(j.ACCOUNT)) expect(codes.has(code)).toBe(true);
   });
 });
+
+describe("V2 monthly asset charge", () => {
+  it("straight line monthly, capped at salvage", () => {
+    const base = { method: "straight_line" as const, cost: 120000, salvage: 0, usefulLifeYears: 5, rate: null };
+    expect(f.assetMonthlyCharge({ ...base, accumulated: 0 })).toBe(2000);
+    expect(f.assetMonthlyCharge({ ...base, accumulated: 119000 })).toBe(1000);
+    expect(f.assetMonthlyCharge({ ...base, accumulated: 120000 })).toBe(0);
+  });
+  it("reducing balance never goes below salvage", () => {
+    const a = { method: "reducing_balance" as const, cost: 1000, salvage: 900, usefulLifeYears: null, rate: 0.5, accumulated: 0 };
+    expect(f.assetMonthlyCharge(a)).toBe(100);
+    expect(f.assetMonthlyCharge({ ...a, accumulated: 100 })).toBe(0);
+  });
+});

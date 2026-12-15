@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { RecordsPage } from "@/components/app/RecordsPage";
 import type { Field } from "@/components/app/CrudPage";
+import { AssetDepreciation } from "@/components/app/AssetDepreciation";
 
 const assetFields: Field[] = [
   { key: "asset_code", label: "Asset ID", type: "text", required: true },
@@ -45,6 +46,7 @@ export const Route = createFileRoute("/_authenticated/assets")({
 function Page() {
   return (
     <div className="space-y-6">
+      <AssetDepreciation />
       <RecordsPage
         table="fixed_assets"
         title="Assets"
