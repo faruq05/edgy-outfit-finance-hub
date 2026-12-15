@@ -111,3 +111,13 @@ These follow the brief where it is clear. Where it is not, the choice is listed 
   exists, the transaction tables and the ledger are empty, and wallets and products kept their rows. This container
   has no access to his database, so these checks were confirmed by Omor, not run here. Recovery, if needed: copy
   rows back from the backup schema.
+
+## Browser testing (this pass)
+
+Run in Chromium against the local dev server, with Supabase calls answered by fixture data (no live project
+was reachable). Checked, all passing: Commission (order base 168.00 from SO-1, accrual and payout sent with the
+right arguments, no page errors); Shareholders (investment sent to the ledger function, valuation saved only on
+the button); Orders (SO-1 totals 280 and due 180, new order saved as Pending with its item line, payment recorded,
+payment voided with a reason). Found and fixed: a new order opened with no product line.
+Not covered by this browser pass: owner commission and manual-base accruals, the Add person form, valuation history
+display after a save, and the Reports page. These need a run against the live project after deployment.

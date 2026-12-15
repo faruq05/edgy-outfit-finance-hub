@@ -328,7 +328,8 @@ function OrderEditor({
     cost_wallet: order?.cost_wallet ?? "",
     note: order?.note ?? "",
   });
-  const [items, setItems] = useState<Line[]>([]);
+  // A new order starts with one product line ready to fill in.
+  const [items, setItems] = useState<Line[]>(() => (order ? [] : [{ key: crypto.randomUUID(), product_name: "", qty: "1", unit_price: "0" }]));
   const [packs, setPacks] = useState<PackLine[]>([]);
   const [loaded, setLoaded] = useState(!order);
 
