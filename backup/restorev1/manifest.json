@@ -1,0 +1,9 @@
+{
+  "name": "restorev1",
+  "created": "2026-12-15",
+  "branch": "claude/project-thread-3tci3j",
+  "commit": "150aa61b17e56c0f1db5fa39c7e508f5a0f1432f",
+  "bundle": "edgy-finance-restorev1.bundle",
+  "covers": ["application code and git history", "database schema (deploy/new-supabase-setup.sql)", "scheduled jobs SQL", "restore and backup scripts"],
+  "needs_export": ["database data (scripts/backup-db.sh)", "auth users (password hashes not exported)", "storage bucket documents", "Hostinger environment variables (kept outside the repo)"]
+}
