@@ -28,6 +28,21 @@ Decide one of these before anything else:
 5. Shareholders: record one investment, save a valuation.
 6. Dues and expenses: add one of each and check they show in the reports.
 
+## Verified state (read-only checks, 15 Dec 2026, evening)
+
+- V2 target project: Supabase project `kxidhggmwpnazyhtgsit` ("acounts edgyoutfit", created 12 Dec 2026).
+  It is not the V1 backend: the app's `.env` points at Lovable Cloud project `nftolfcpqnalvaqznquo`, and
+  that is V1. Do not run anything against that one for V2.
+- Supabase MCP tools: they can run SQL and migrations, and list projects, but they have no full database dump.
+  A dump of schema, data, roles and auth users needs `pg_dump` on Omor's computer.
+- The container cannot reach the project's database or its API host (network policy). So the dump, the schema
+  dump and the checksums cannot be made from here, and nothing was written to disk outside the repo.
+- Reset state, read-only SELECTs: backup schema `reset_backup_20261215` exists; ledger_entries, ledger_lines,
+  expenses, sales_orders, orders: 0 rows; wallets: 6; shareholders: 4; products: 0; customers: 0.
+- The reset backup holds ZERO rows in every table. Nothing transactional existed before the reset, and products
+  were never in the copy list. So the backup schema is not a recovery point for data. The real recovery point is
+  the full Supabase backup and pg_dump below.
+
 ## Production backup (before any V2 SQL or deploy)
 
 Status: NOT YET TAKEN. The container cannot reach the database. Omor runs this on his own computer:
@@ -37,7 +52,7 @@ DATABASE_URL='<connection string from Supabase: Project settings > Database>' ./
 ```
 
 It writes a full dump, a schema dump and checksums to a timestamped folder. Keep the folder outside the repo.
-Then record the UTC time printed here: BACKUP TIME = ________ (not yet filled in).
+Then record the UTC time printed here: BACKUP TIME = ________ (NOT TAKEN YET; do not fill this in until the files exist).
 
 Also keep the Supabase dashboard backup (Database, then Backups) as a second copy, and note its time.
 
