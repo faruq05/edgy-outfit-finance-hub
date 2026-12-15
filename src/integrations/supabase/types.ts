@@ -282,6 +282,110 @@ export type Database = {
         }
         Relationships: []
       }
+      fixed_assets: {
+        Row: {
+          accumulated_depreciation: number
+          asset_code: string
+          category: string | null
+          created_at: string
+          depreciation_method: string
+          depreciation_rate: number | null
+          disposal_proceeds: number | null
+          disposed_on: string | null
+          id: string
+          is_opening: boolean
+          name: string
+          note: string | null
+          original_cost: number
+          payment_account: string | null
+          purchase_date: string
+          quantity: number
+          salvage_value: number
+          status: string
+          supplier: string | null
+          updated_at: string
+          useful_life_years: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          accumulated_depreciation?: number
+          asset_code: string
+          category?: string | null
+          created_at?: string
+          depreciation_method?: string
+          depreciation_rate?: number | null
+          disposal_proceeds?: number | null
+          disposed_on?: string | null
+          id?: string
+          is_opening?: boolean
+          name: string
+          note?: string | null
+          original_cost: number
+          payment_account?: string | null
+          purchase_date: string
+          quantity?: number
+          salvage_value?: number
+          status?: string
+          supplier?: string | null
+          updated_at?: string
+          useful_life_years?: number | null
+        }
+        Update: {
+          accumulated_depreciation?: number
+          asset_code?: string
+          category?: string | null
+          created_at?: string
+          depreciation_method?: string
+          depreciation_rate?: number | null
+          disposal_proceeds?: number | null
+          disposed_on?: string | null
+          id?: string
+          is_opening?: boolean
+          name?: string
+          note?: string | null
+          original_cost?: number
+          payment_account?: string | null
+          purchase_date?: string
+          quantity?: number
+          salvage_value?: number
+          status?: string
+          supplier?: string | null
+          updated_at?: string
+          useful_life_years?: number | null
+        }
+        Relationships: []
+      }
+      asset_depreciation: {
+        Row: {
+          accumulated_after: number
+          amount: number
+          asset_id: string
+          created_at: string
+          id: string
+          ledger_entry_id: string | null
+          period_month: string
+        }
+        ComputedFields: never
+        Insert: {
+          accumulated_after: number
+          amount: number
+          asset_id: string
+          created_at?: string
+          id?: string
+          ledger_entry_id?: string | null
+          period_month: string
+        }
+        Update: {
+          accumulated_after?: number
+          amount?: number
+          asset_id?: string
+          created_at?: string
+          id?: string
+          ledger_entry_id?: string | null
+          period_month?: string
+        }
+        Relationships: []
+      }
       expenses: {
         Row: {
           amount: number

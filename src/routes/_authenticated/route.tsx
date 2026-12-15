@@ -28,6 +28,7 @@ import {
   Truck,
   History,
   Archive,
+  Landmark,
 } from "lucide-react";
 import { claimMyInvitations, getSession, signOut as authSignOut, useSession } from "@/lib/auth";
 import { useMyRoles } from "@/lib/data";
@@ -62,6 +63,7 @@ const NAV = [
       { to: "/products", label: "Products", icon: Shirt },
       { to: "/purchases", label: "Purchases", icon: PackagePlus },
       { to: "/suppliers", label: "Suppliers", icon: Truck },
+      { to: "/assets", label: "Assets", icon: Landmark },
     ],
   },
   {
