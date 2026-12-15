@@ -103,4 +103,9 @@ These follow the brief where it is clear. Where it is not, the choice is listed 
 
 - **Dashboard figures** are built. Sales and expenses for the year, cash and bank, customer balances, product
   stock, supplier and commission payables. Figures come from the ledger.
-- **The 01 January 2027 reset** is on hold until Omor gives the go-ahead. Nothing has been cleared.
+- **The 01 January 2027 reset** was approved by Omor on a decision card. The script is `deploy/v2-reset-2027.sql`.
+  It copies every transaction table to schema `reset_backup_20261215`, then empties the transaction tables and
+  the ledger. It keeps products, wallets, shareholders, suppliers, customers, settings, formulas, the chart of
+  accounts, users and the activity log. It refuses to run a second time. Tested on a local Postgres copy (8 checks).
+  It has NOT been run on Omor's database: the container has no access to it. Before running, take a Supabase
+  backup of the project, confirm the project in the SQL editor, then run the script once.
