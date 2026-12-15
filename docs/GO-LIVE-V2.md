@@ -1,0 +1,60 @@
+# V2 go-live report and rollback plan
+
+Status: NOT READY TO GO LIVE. V1 stays live until the live checks below pass and Omor approves.
+
+## Shared database: read this first
+
+The 01 Jan 2027 reset was run on Omor's Supabase project. If the live V1 site uses that same project, V1 has
+shown no transactions since the reset. Its data is safe in the backup schema `reset_backup_20261215`.
+Decide one of these before anything else:
+- Restore now, with `deploy/v2-reset-rollback.sql`. V1 shows its old data again. The reset is undone.
+- Keep the reset, and take V2 live soon, so the empty state is short-lived.
+
+## Checks done (not on live data)
+
+- SQL, on a local Postgres copy (PGlite): orders 33, reports 5, commission and shareholders 12, reset 8,
+  reset rollback 2 (all pass).
+- Application: type check clean, 143 unit tests pass, production build and lint pass for the new files.
+- Browser (Chromium, Supabase calls answered by fixture data): Commission, Shareholders, Orders, Reports,
+  Dashboard, Add person, owner and period accruals, payments and voids. All pass after one fix (new order starts
+  with a product line). These show the screens and what they send. They do not show what the live database returns.
+
+## Live checks still needed (Omor, on the live project, after deploy)
+
+1. Dashboard figures show with no errors.
+2. Reports: profit and loss and balance sheet say "Balanced", and the trial balance is balanced.
+3. Orders: multi-product order, partial payment, delivery, then paid, due and advance are right.
+4. Commission: add a person, accrue against that order, pay part of it out.
+5. Shareholders: record one investment, save a valuation.
+6. Dues and expenses: add one of each and check they show in the reports.
+
+## Production backup (before any V2 SQL or deploy)
+
+Omor takes these; the container cannot reach the database:
+1. Supabase dashboard: Database, then Backups. Note the time of the backup.
+2. Export the project with pg_dump (schema and data), kept outside the app.
+Record the backup time in this file before running more SQL.
+
+## SQL order for V2
+
+Run in the Supabase SQL editor, in order (each file is safe to re-run):
+1 v2-ledger-setup, 2 v2-assets-setup, 3 v2-dtf-setup, 4 v2-formulas-setup, 5 v2-expense-ledger-setup,
+6 v2-dues-ledger-setup, 7 v2-purchases-ledger-setup, 8 v2-orders-ledger-setup, 9 v2-orders-upgrade-setup,
+10 v2-reports-setup, 11 v2-commission-shareholders-setup.
+The reset (`v2-reset-2027`) has already run. Do not run it again: it refuses to, and the backup schema marks it done.
+
+## Rollback
+
+- App code: redeploy the V1 code. V1 is on the default branch (commit 150aa61, the last commit before V2 work).
+  Keep that deployment ready until V2 has passed its live checks.
+- Data: if the reset must be undone, run `deploy/v2-reset-rollback.sql` once. It restores transaction rows from
+  `reset_backup_20261215`. Tested on a local copy: restored ledger entries match the pre-reset count, and the
+  trial balance holds.
+- The V2 SQL tables are new and do not change V1 tables, except the reset and the old orders trigger removal
+  (orders stay readable). A V1 rollback therefore does not need the V2 tables dropped.
+
+## Known gaps (not blocking go-live)
+
+- Old one-line orders are not copied into the new order tables. They stay visible, read only.
+- Formula version is not recorded on each posting.
+- WordPress write endpoints are not built. Read endpoints stay closed until the owner adds the key.
