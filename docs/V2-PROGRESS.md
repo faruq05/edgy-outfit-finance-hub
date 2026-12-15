@@ -107,6 +107,7 @@ These follow the brief where it is clear. Where it is not, the choice is listed 
   It copies every transaction table to schema `reset_backup_20261215`, then empties the transaction tables and
   the ledger. It keeps products, wallets, shareholders, suppliers, customers, settings, formulas, the chart of
   accounts, users and the activity log. It refuses to run a second time. Tested on a local Postgres copy (8 checks).
-  Omor reported on 15 Dec 2026 that the script ran successfully. This container has no access to his database,
-  so that result was not checked here. To verify: the schema `reset_backup_20261215` exists, the transaction tables
-  are empty, and the ledger tables are empty. Recovery, if needed: copy rows back from the backup schema.
+  Result (reported by Omor, 15 Dec 2026): the script ran successfully. The backup schema `reset_backup_20261215`
+  exists, the transaction tables and the ledger are empty, and wallets and products kept their rows. This container
+  has no access to his database, so these checks were confirmed by Omor, not run here. Recovery, if needed: copy
+  rows back from the backup schema.
