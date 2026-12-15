@@ -5,6 +5,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuthRole } from "./formula-role";
+import {
+  commissionableProfit,
+  commissionableSales,
+  effectiveSettings,
+} from "@/lib/v2/formula-registry";
 
 // Newer tables and functions than the generated types file: read and called through this narrow wrapper.
 type Res = { data: unknown; error: { message: string } | null };
@@ -333,7 +338,7 @@ export function ValuationPanel() {
   );
 }
 
-/** Commission: people (with generated IDs), accruals and payouts. All money goes through the ledger functions. */
+/** Commission: people (with generated IDs), accruals per delivered order, and payouts. All money goes through the ledger functions. */
 export function CommissionPanel() {
   const { isAdmin } = useAuthRole();
   const qc = useQueryClient();
@@ -354,18 +359,99 @@ export function CommissionPanel() {
         outstanding: number;
       }>("commission_balances"),
   });
+  const delivered = useQuery({
+    queryKey: ["table", "__commission_orders"],
+    queryFn: async () => ({
+      orders: (
+        await readAll<{
+          id: string;
+          order_no: string;
+          status: string;
+          discount: number;
+          delivery_charge: number;
+          courier_cost: number;
+          design_cost: number;
+          boosting_cost: number;
+          other_cost: number;
+        }>("sales_orders")
+      ).filter((o) => o.status === "Delivered"),
+      items: await readAll<{
+        order_id: string;
+        qty: number;
+        unit_price: number;
+        cost_per_piece: number | null;
+      }>("sales_order_items"),
+      packs: await readAll<{ order_id: string; qty: number; unit_cost: number | null }>(
+        "sales_order_packaging",
+      ),
+    }),
+  });
+  // Saved Formula Chamber settings for the two commission bases (defaults when nothing is saved).
+  const settings = useQuery({
+    queryKey: ["formula", "commission-settings"],
+    queryFn: async () => {
+      const profit = (await db.rpc("current_formula", { _key: "commission.profit_base" }))
+        .data as Record<string, unknown> | null;
+      const sales = (await db.rpc("current_formula", { _key: "commission.sales_base" }))
+        .data as Record<string, unknown> | null;
+      return {
+        profit: effectiveSettings("commission.profit_base", profit),
+        sales: effectiveSettings("commission.sales_base", sales),
+      };
+    },
+  });
   const [name, setName] = useState("");
   const [kind, setKind] = useState("external");
   const [method, setMethod] = useState("profit_percent");
   const [rate, setRate] = useState("");
   const [fixed, setFixed] = useState("");
   const [who, setWho] = useState("");
+  const [orderId, setOrderId] = useState("");
   const [date, setDate] = useState(today());
-  const [base, setBase] = useState("");
+  const [manualBase, setManualBase] = useState("");
   const [pay, setPay] = useState("");
   const [payAccount, setPayAccount] = useState("1000");
   const [busy, setBusy] = useState(false);
   const refresh = () => qc.invalidateQueries({ queryKey: ["table"] });
+
+  const list = people.data ?? [];
+  const person = list.find((p) => p.person_id === who);
+
+  // The commission base for one delivered order, using the same formulas as the Formula Chamber.
+  function orderBase(id: string, m: string): number | null {
+    const d = delivered.data;
+    const s = settings.data;
+    const o = d?.orders.find((x) => x.id === id);
+    if (!d || !s || !o) return null;
+    const its = d.items.filter((i) => i.order_id === id);
+    const pk = d.packs.filter((p) => p.order_id === id);
+    const productSales = its.reduce((t, i) => t + Number(i.qty) * Number(i.unit_price), 0);
+    if (m === "sales_percent") {
+      return commissionableSales(
+        { productSales, discount: Number(o.discount), deliveryCharge: Number(o.delivery_charge) },
+        s.sales,
+      );
+    }
+    if (m === "profit_percent") {
+      return commissionableProfit(
+        {
+          productSales,
+          discount: Number(o.discount),
+          deliveryIncome: Number(o.delivery_charge),
+          productCogs: its.reduce((t, i) => t + Number(i.qty) * Number(i.cost_per_piece ?? 0), 0),
+          courier: Number(o.courier_cost),
+          packaging: pk.reduce((t, p) => t + Number(p.qty) * Number(p.unit_cost ?? 0), 0),
+          boosting: Number(o.boosting_cost),
+          design: Number(o.design_cost),
+          other: Number(o.other_cost),
+        },
+        s.profit,
+      );
+    }
+    return 0;
+  }
+
+  const chosenBase = orderId && person ? orderBase(orderId, person.method) : null;
 
   async function addPerson(e: FormEvent) {
     e.preventDefault();
@@ -391,18 +477,20 @@ export function CommissionPanel() {
   async function accrue(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
+    const base = orderId ? (chosenBase ?? 0) : Number(manualBase || 0);
     const r = await db.rpc("commission_accrue", {
       _person: who,
       _date: date,
-      _base: base ? Number(base) : 0,
-      _order: null,
-      _note: null,
+      _base: base,
+      _order: orderId || null,
+      _note: orderId ? null : "Period accrual",
     });
     setBusy(false);
     if (r.error) toast.error(`Commission: ${r.error.message}`);
     else {
       toast.success("Commission accrued.");
-      setBase("");
+      setOrderId("");
+      setManualBase("");
       refresh();
     }
   }
@@ -425,7 +513,6 @@ export function CommissionPanel() {
     }
   }
 
-  const list = people.data ?? [];
   return (
     <div className="space-y-6">
       <Block title="Commission people">
@@ -517,7 +604,10 @@ export function CommissionPanel() {
             <select
               className={selectClass}
               value={who}
-              onChange={(e) => setWho(e.target.value)}
+              onChange={(e) => {
+                setWho(e.target.value);
+                setOrderId("");
+              }}
               required
             >
               <option value="">Person…</option>
@@ -529,22 +619,42 @@ export function CommissionPanel() {
                   </option>
                 ))}
             </select>
+            <select
+              className={selectClass}
+              value={orderId}
+              onChange={(e) => setOrderId(e.target.value)}
+              disabled={!who || person?.method === "fixed_per_order"}
+            >
+              <option value="">Not tied to an order (enter base below)</option>
+              {(delivered.data?.orders ?? []).map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.order_no}
+                </option>
+              ))}
+            </select>
             <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
-            <Input
-              type="number"
-              min={0}
-              step="0.01"
-              placeholder="Base: commissionable profit or sales (BDT)"
-              value={base}
-              onChange={(e) => setBase(e.target.value)}
-            />
+            {orderId ? (
+              <div className="text-sm">
+                Base: <strong>{money(chosenBase ?? 0)}</strong>
+              </div>
+            ) : (
+              <Input
+                type="number"
+                min={0}
+                step="0.01"
+                placeholder="Base: commissionable profit or sales (BDT)"
+                value={manualBase}
+                onChange={(e) => setManualBase(e.target.value)}
+              />
+            )}
             <Button type="submit" disabled={busy || !who}>
               Accrue
             </Button>
           </form>
           <p className="text-xs text-muted-foreground">
-            The base is the commissionable profit or sales for the period, from the Formula Chamber
-            settings. A fixed amount ignores it. Each person can be accrued once per order.
+            With an order chosen, the base is worked out from that delivered order using the saved
+            Formula Chamber settings. Each person can be accrued once per order; a second accrual
+            for the same order is refused.
           </p>
           <form onSubmit={payOut} className="grid gap-3 md:grid-cols-4 items-center border-t pt-3">
             <Input

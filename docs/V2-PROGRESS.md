@@ -55,7 +55,9 @@ After step 9 the old `orders` table is read only; its trigger is removed. Its ro
    (Reports page, top section). Operations section (same page, read only): sales by product, product stock,
    DTF and supplies stock, active fixed assets and customer balances.
    Payables (ledger payable accounts and open payable dues) and dashboard figures are built too.
-   Still to do: sales-by-period cut for shareholder valuation at a chosen date, and a per-order commission picker.
+   Valuation can be saved for any past date. The commission screen can tie an accrual to a delivered order,
+   and the base is then worked out from that order with the saved Formula Chamber settings.
+   A commission accrual for an order is refused if one already exists for that person.
 2. **Shareholders.** Share transactions and valuation history are not yet tied to the ledger.
 3. **Commission management** (people, IDs, three calculation methods, accrual and withdrawal). Not built.
 4. **Formula version on each posting.** New postings use the current formula, but the version used is
