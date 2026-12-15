@@ -17,7 +17,8 @@ Each file is safe to re-run. Run `deploy/new-supabase-setup.sql` first if the pr
 8. `deploy/v2-orders-ledger-setup.sql`: delivered orders on the old one-line table post to the ledger.
 9. `deploy/v2-orders-upgrade-setup.sql`: **new.** Multi-product orders, partial and multiple payments,
    packaging from Supplies stock, weighted average cost saved at delivery.
-10. `deploy/v2-reports-setup.sql`: **new.** Read-only period functions for the ledger reports. Run this last.
+10. `deploy/v2-reports-setup.sql`: read-only period functions for the ledger reports.
+11. `deploy/v2-commission-shareholders-setup.sql`: **new.** Commission people (generated IDs), accruals and payouts, shareholder money in and out, and valuation snapshots. Run this last.
 
 After step 9 the old `orders` table is read only; its trigger is removed. Its rows show under
 "Orders before the upgrade" on the Orders screen.
@@ -53,8 +54,8 @@ After step 9 the old `orders` table is read only; its trigger is removed. Its ro
 1. **Reports.** Profit and loss, balance sheet, cash movement and trial balance now come from the ledger
    (Reports page, top section). Operations section (same page, read only): sales by product, product stock,
    DTF and supplies stock, active fixed assets and customer balances.
-   Still to do: payables, shareholders (ledger tie-in and valuation history), commission management
-   (people, IDs, calculation methods, accrual and withdrawal), and dashboard figures.
+   Payables (ledger payable accounts and open payable dues) and dashboard figures are built too.
+   Still to do: sales-by-period cut for shareholder valuation at a chosen date, and a per-order commission picker.
 2. **Shareholders.** Share transactions and valuation history are not yet tied to the ledger.
 3. **Commission management** (people, IDs, three calculation methods, accrual and withdrawal). Not built.
 4. **Formula version on each posting.** New postings use the current formula, but the version used is
@@ -76,3 +77,28 @@ After step 9 the old `orders` table is read only; its trigger is removed. Its ro
 - Sales discount: revenue is posted gross and the discount is a debit to Sales Discount (4900).
 - Packaging cost on each order is the weighted average of Supplies at delivery, and a delivery needs
   enough Supplies stock. Confirm that a refused delivery is the right behaviour, rather than a warning.
+
+## Judgment choices for shareholders and commission
+
+These follow the brief where it is clear. Where it is not, the choice is listed here so it can be changed.
+
+- **Commission methods.** Three: percent of commissionable profit, percent of commissionable sales, and a fixed
+  amount per order. The percent methods take the base the app works out from the Formula Chamber settings.
+- **External commission** is an expense: Dr 5200, Cr 2200 on accrual; Dr 2200 against cash on payout.
+- **Owner commission** is an equity settlement, not an expense: Dr 3100 Owner Drawings, Cr 2210 on accrual;
+  Dr 2210 against cash on payout. This follows the brief's "equity/drawing treatment". Confirm if the owner
+  wants it differently.
+- **One accrual per person per order** is enforced by a unique index. The commission screen does not yet
+  attach an order, so accruals made there are per period and are not limited by this index.
+- **Commission entries are append-only.** A mistake is corrected by a reversal, never an edit.
+- **Shareholder investment** credits Share Capital (3000). **Withdrawal** debits Owner Drawings (3100).
+  Shareholder share percentages stay in the existing `shareholders` table.
+- **Valuation** is total assets minus total liabilities from the ledger (book equity), and "value per 1%" is
+  valuation divided by 100, since shares are percentages summing to 100. A snapshot is saved only when an
+  administrator presses the button.
+
+## Not built, and why
+
+- **Dashboard figures** are built. Sales and expenses for the year, cash and bank, customer balances, product
+  stock, supplier and commission payables. Figures come from the ledger.
+- **The 01 January 2027 reset** is on hold until Omor gives the go-ahead. Nothing has been cleared.

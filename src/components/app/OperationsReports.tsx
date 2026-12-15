@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { PayablesBlock } from "./V2Panels";
 
 // These tables and views are newer than the generated types file, so they are read through this narrow wrapper.
 type Res = { data: unknown; error: { message: string } | null };
@@ -199,6 +200,8 @@ export function OperationsReports() {
           Sales use the period. Stock, DTF, supplies, assets and balances are as of today.
         </p>
       </div>
+
+      <PayablesBlock />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Block title="Sales by product (delivered, in period)">
