@@ -22,6 +22,7 @@ import { Route as AuthenticatedDocumentsRouteImport } from './routes/_authentica
 import { Route as AuthenticatedDtfRouteImport } from './routes/_authenticated/dtf'
 import { Route as AuthenticatedDuesRouteImport } from './routes/_authenticated/dues'
 import { Route as AuthenticatedExpensesRouteImport } from './routes/_authenticated/expenses'
+import { Route as AuthenticatedFormulasRouteImport } from './routes/_authenticated/formulas'
 import { Route as AuthenticatedImportRouteImport } from './routes/_authenticated/import'
 import { Route as AuthenticatedOrdersRouteImport } from './routes/_authenticated/orders'
 import { Route as AuthenticatedProductsRouteImport } from './routes/_authenticated/products'
@@ -98,6 +99,11 @@ const AuthenticatedExpensesRoute = AuthenticatedExpensesRouteImport.update({
   path: '/expenses',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedFormulasRoute = AuthenticatedFormulasRouteImport.update({
+  id: '/formulas',
+  path: '/formulas',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedImportRoute = AuthenticatedImportRouteImport.update({
   id: '/import',
   path: '/import',
@@ -169,6 +175,7 @@ export interface FileRoutesByFullPath {
   '/dtf': typeof AuthenticatedDtfRoute
   '/dues': typeof AuthenticatedDuesRoute
   '/expenses': typeof AuthenticatedExpensesRoute
+  '/formulas': typeof AuthenticatedFormulasRoute
   '/import': typeof AuthenticatedImportRoute
   '/orders': typeof AuthenticatedOrdersRoute
   '/products': typeof AuthenticatedProductsRoute
@@ -194,6 +201,7 @@ export interface FileRoutesByTo {
   '/dtf': typeof AuthenticatedDtfRoute
   '/dues': typeof AuthenticatedDuesRoute
   '/expenses': typeof AuthenticatedExpensesRoute
+  '/formulas': typeof AuthenticatedFormulasRoute
   '/import': typeof AuthenticatedImportRoute
   '/orders': typeof AuthenticatedOrdersRoute
   '/products': typeof AuthenticatedProductsRoute
@@ -221,6 +229,7 @@ export interface FileRoutesById {
   '/_authenticated/dtf': typeof AuthenticatedDtfRoute
   '/_authenticated/dues': typeof AuthenticatedDuesRoute
   '/_authenticated/expenses': typeof AuthenticatedExpensesRoute
+  '/_authenticated/formulas': typeof AuthenticatedFormulasRoute
   '/_authenticated/import': typeof AuthenticatedImportRoute
   '/_authenticated/orders': typeof AuthenticatedOrdersRoute
   '/_authenticated/products': typeof AuthenticatedProductsRoute
@@ -248,6 +257,7 @@ export interface FileRouteTypes {
     | '/dtf'
     | '/dues'
     | '/expenses'
+    | '/formulas'
     | '/import'
     | '/orders'
     | '/products'
@@ -273,6 +283,7 @@ export interface FileRouteTypes {
     | '/dtf'
     | '/dues'
     | '/expenses'
+    | '/formulas'
     | '/import'
     | '/orders'
     | '/products'
@@ -299,6 +310,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dtf'
     | '/_authenticated/dues'
     | '/_authenticated/expenses'
+    | '/_authenticated/formulas'
     | '/_authenticated/import'
     | '/_authenticated/orders'
     | '/_authenticated/products'
@@ -413,6 +425,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedExpensesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/formulas': {
+      id: '/_authenticated/formulas'
+      path: '/formulas'
+      fullPath: '/formulas'
+      preLoaderRoute: typeof AuthenticatedFormulasRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/import': {
       id: '/_authenticated/import'
       path: '/import'
@@ -505,6 +524,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDtfRoute: typeof AuthenticatedDtfRoute
   AuthenticatedDuesRoute: typeof AuthenticatedDuesRoute
   AuthenticatedExpensesRoute: typeof AuthenticatedExpensesRoute
+  AuthenticatedFormulasRoute: typeof AuthenticatedFormulasRoute
   AuthenticatedImportRoute: typeof AuthenticatedImportRoute
   AuthenticatedOrdersRoute: typeof AuthenticatedOrdersRoute
   AuthenticatedProductsRoute: typeof AuthenticatedProductsRoute
@@ -527,6 +547,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDtfRoute: AuthenticatedDtfRoute,
   AuthenticatedDuesRoute: AuthenticatedDuesRoute,
   AuthenticatedExpensesRoute: AuthenticatedExpensesRoute,
+  AuthenticatedFormulasRoute: AuthenticatedFormulasRoute,
   AuthenticatedImportRoute: AuthenticatedImportRoute,
   AuthenticatedOrdersRoute: AuthenticatedOrdersRoute,
   AuthenticatedProductsRoute: AuthenticatedProductsRoute,

@@ -565,6 +565,35 @@ export type Database = {
         }
         Relationships: []
       }
+      formula_versions: {
+        Row: {
+          id: string
+          formula_key: string
+          version: number
+          params: Json
+          reason: string
+          changed_by: string | null
+          changed_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          formula_key: string
+          version: number
+          params: Json
+          reason: string
+          changed_by?: string | null
+          changed_at?: string
+        }
+        Update: {
+          formula_key?: string
+          version?: number
+          params?: Json
+          reason?: string
+          changed_at?: string
+        }
+        Relationships: []
+      }
       expenses: {
         Row: {
           amount: number
@@ -1274,6 +1303,18 @@ export type Database = {
       }
     }
     Functions: {
+      save_formula_version: {
+        Args: { _key: string; _params: Json; _reason: string }
+        Returns: number
+      }
+      restore_formula_default: {
+        Args: { _key: string; _reason: string }
+        Returns: number
+      }
+      current_formula: {
+        Args: { _key: string }
+        Returns: Json
+      }
       record_dtf_batch: {
         Args: { _batch_code: string; _date: string; _total_meters: number; _total_amount: number; _credit_account: string; _is_opening: boolean; _supplier: string | null; _note: string | null; _lines: Json }
         Returns: string

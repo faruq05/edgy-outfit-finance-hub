@@ -30,6 +30,7 @@ import {
   Archive,
   Landmark,
   Printer,
+  Calculator,
 } from "lucide-react";
 import { claimMyInvitations, getSession, signOut as authSignOut, useSession } from "@/lib/auth";
 import { useMyRoles } from "@/lib/data";
@@ -91,6 +92,7 @@ const NAV = [
       { to: "/import", label: "Excel Import", icon: Upload },
       { to: "/archive", label: "Archive", icon: Archive },
       { to: "/activity", label: "Activity log", icon: History, adminOnly: true },
+      { to: "/formulas", label: "Formula Chamber", icon: Calculator, adminOnly: true },
       { to: "/settings", label: "Settings", icon: Settings },
     ],
   },
