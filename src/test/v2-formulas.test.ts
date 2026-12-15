@@ -217,7 +217,10 @@ describe("V2 monthly asset charge", () => {
   });
   it("reducing balance never goes below salvage", () => {
     const a = { method: "reducing_balance" as const, cost: 1000, salvage: 900, usefulLifeYears: null, rate: 0.5, accumulated: 0 };
-    expect(f.assetMonthlyCharge(a)).toBe(100);
-    expect(f.assetMonthlyCharge({ ...a, accumulated: 100 })).toBe(0);
+    // Annual rate 50% ÷ 12 per month on NBV 1000.
+    expect(f.assetMonthlyCharge(a)).toBe(41.67);
+    // A very high rate is capped so NBV never drops below salvage (headroom 100).
+    expect(f.assetMonthlyCharge({ ...a, rate: 12 })).toBe(100);
+    expect(f.assetMonthlyCharge({ ...a, rate: 12, accumulated: 100 })).toBe(0);
   });
 });

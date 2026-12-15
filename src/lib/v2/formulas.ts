@@ -344,12 +344,15 @@ export function assetMonthlyCharge(a: {
   usefulLifeYears: number | null;
   rate: number | null;
   accumulated: number;
+  /** Formula Chamber setting: how many equal monthly charges make up a year (default 12). */
+  periodsPerYear?: number;
 }): number {
   const nbv = round2(num(a.cost) - num(a.accumulated));
   const headroom = Math.max(0, round2(nbv - num(a.salvage)));
-  const annual =
+  const periods = num(a.periodsPerYear) > 0 ? num(a.periodsPerYear) : 12;
+  const monthly =
     a.method === "straight_line"
-      ? straightLineAnnual(a.cost, a.salvage, a.usefulLifeYears ?? 0)
-      : reducingBalanceDepreciation(nbv, a.rate ?? 0, a.salvage) * 12;
-  return round2(Math.min(straightLineMonthly(annual), headroom));
+      ? straightLineMonthly(straightLineAnnual(a.cost, a.salvage, a.usefulLifeYears ?? 0))
+      : round2((nbv * num(a.rate)) / periods);
+  return round2(Math.min(monthly, headroom));
 }
