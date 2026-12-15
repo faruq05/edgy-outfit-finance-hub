@@ -16,7 +16,8 @@ Each file is safe to re-run. Run `deploy/new-supabase-setup.sql` first if the pr
 7. `deploy/v2-purchases-ledger-setup.sql`: inventory, supplies and asset purchases post to the ledger.
 8. `deploy/v2-orders-ledger-setup.sql`: delivered orders on the old one-line table post to the ledger.
 9. `deploy/v2-orders-upgrade-setup.sql`: **new.** Multi-product orders, partial and multiple payments,
-   packaging from Supplies stock, weighted average cost saved at delivery. Run this last.
+   packaging from Supplies stock, weighted average cost saved at delivery.
+10. `deploy/v2-reports-setup.sql`: **new.** Read-only period functions for the ledger reports. Run this last.
 
 After step 9 the old `orders` table is read only; its trigger is removed. Its rows show under
 "Orders before the upgrade" on the Orders screen.
@@ -49,8 +50,9 @@ After step 9 the old `orders` table is read only; its trigger is removed. Its ro
 
 ## Not done yet
 
-1. **Reports** (P&L, balance sheet, cash flow, sales, inventory, DTF, supplies, assets, receivables and
-   payables, shareholders, commission) and dashboard figures are not yet built from the ledger.
+1. **Reports.** Profit and loss, balance sheet, cash movement and trial balance now come from the ledger
+   (Reports page, top section). Still to do: sales, inventory, DTF, supplies, assets, receivables and
+   payables, shareholders, commission, and dashboard figures.
 2. **Shareholders.** Share transactions and valuation history are not yet tied to the ledger.
 3. **Commission management** (people, IDs, three calculation methods, accrual and withdrawal). Not built.
 4. **Formula version on each posting.** New postings use the current formula, but the version used is
