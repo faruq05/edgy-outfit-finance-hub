@@ -18,6 +18,7 @@ function Page() {
   return (
     <RecordsPage
       table="dues"
+        warnings={["credit", "deleting"]}
       title="Dues"
       subtitle="Record part payments by raising the settled amount. A due is settled when nothing is left to pay."
       fields={[

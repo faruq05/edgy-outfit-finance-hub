@@ -18,6 +18,7 @@ import { useSave, useRemove, type TableName } from "@/lib/data";
 import { toCSV, download } from "@/lib/export";
 import { presetRange, toneFor, TONE_CLASSES, type DatePreset, type Tone } from "@/lib/tone";
 import { cn } from "@/lib/utils";
+import { WarningPills, type WarningKind } from "./WarningPill";
 
 export type FieldType = "text" | "number" | "date" | "select" | "bool" | "textarea" | "image";
 export interface Field {
@@ -79,6 +80,7 @@ const money = (v: number) => "৳" + Math.round(v).toLocaleString("en-US");
 export function CrudPage<R extends Row>({
   title,
   subtitle,
+  warnings,
   table,
   rows,
   fields,
@@ -96,6 +98,7 @@ export function CrudPage<R extends Row>({
 }: {
   title: string;
   subtitle?: string | undefined;
+  warnings?: WarningKind[] | undefined;
   table: TableName;
   rows: R[];
   fields: Field[];
@@ -409,6 +412,7 @@ export function CrudPage<R extends Row>({
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
           {subtitle && <p className="max-w-3xl text-sm text-muted-foreground">{subtitle}</p>}
+          <div className="mt-2"><WarningPills kinds={warnings} /></div>
         </div>
         <div className="flex gap-2">
           <div className="flex rounded-md border border-border bg-secondary p-0.5" role="group" aria-label="Layout">

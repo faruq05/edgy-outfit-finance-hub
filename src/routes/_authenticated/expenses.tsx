@@ -15,6 +15,7 @@ function Page() {
   return (
     <RecordsPage
       table="expenses"
+        warnings={["deleting", "checkBeforeSaving"]}
       title="Expenses"
       fields={[
         { key: "expense_date", label: "Date", type: "date", required: true },

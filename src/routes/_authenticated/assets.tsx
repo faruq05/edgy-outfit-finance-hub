@@ -49,6 +49,7 @@ function Page() {
       <AssetDepreciation />
       <RecordsPage
         table="fixed_assets"
+        warnings={["assetRegister", "deleting"]}
         title="Assets"
         fields={assetFields}
         defaults={{ quantity: 1, salvage_value: 0, accumulated_depreciation: 0, depreciation_method: "straight_line", status: "active", is_opening: false }}

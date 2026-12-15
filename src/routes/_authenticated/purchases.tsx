@@ -52,6 +52,7 @@ function Page() {
     <div className="space-y-10">
       <RecordsPage
         table="inventory_purchases"
+        warnings={["inventory", "credit", "deleting"]}
         title="Inventory purchases"
         subtitle="Pick an existing product, or type a new name (and SKU) to create it. A SKU or name that already exists is reused, never duplicated."
         fields={[
@@ -98,6 +99,7 @@ function Page() {
       />
       <RecordsPage
         table="accessory_purchases"
+        warnings={["credit", "deleting"]}
         title="Accessories"
         fields={purchaseFields}
         defaults={{ qty: 0, rate: 0 }}
@@ -107,6 +109,7 @@ function Page() {
       />
       <RecordsPage
         table="asset_purchases"
+        warnings={["credit", "deleting"]}
         title="Assets"
         fields={purchaseFields}
         defaults={{ qty: 0, rate: 0 }}

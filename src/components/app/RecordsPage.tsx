@@ -11,6 +11,7 @@ export function RecordsPage({
   table,
   title,
   subtitle,
+  warnings,
   fields,
   defaults = {},
   computed,
@@ -28,6 +29,7 @@ export function RecordsPage({
   table: TableName;
   title: string;
   subtitle?: string;
+  warnings?: import("./WarningPill").WarningKind[];
   fields: Field[];
   defaults?: Record<string, unknown>;
   computed?: Computed<Row>[];
@@ -87,6 +89,7 @@ export function RecordsPage({
     <CrudPage
       title={title}
       subtitle={subtitle}
+      warnings={warnings}
       table={table}
       rows={rows}
       fields={resolved}
