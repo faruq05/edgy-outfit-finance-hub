@@ -30,10 +30,16 @@ Decide one of these before anything else:
 
 ## Production backup (before any V2 SQL or deploy)
 
-Omor takes these; the container cannot reach the database:
-1. Supabase dashboard: Database, then Backups. Note the time of the backup.
-2. Export the project with pg_dump (schema and data), kept outside the app.
-Record the backup time in this file before running more SQL.
+Status: NOT YET TAKEN. The container cannot reach the database. Omor runs this on his own computer:
+
+```
+DATABASE_URL='<connection string from Supabase: Project settings > Database>' ./scripts/backup-db.sh ~/edgy-backups
+```
+
+It writes a full dump, a schema dump and checksums to a timestamped folder. Keep the folder outside the repo.
+Then record the UTC time printed here: BACKUP TIME = ________ (not yet filled in).
+
+Also keep the Supabase dashboard backup (Database, then Backups) as a second copy, and note its time.
 
 ## SQL order for V2
 
