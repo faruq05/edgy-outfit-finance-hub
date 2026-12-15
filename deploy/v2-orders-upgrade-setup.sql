@@ -378,7 +378,8 @@ begin
     perform public.sales_reverse_kind(_order, array['sale','cogs','packaging','direct'], 'step' || _state.step::text);
   end if;
 
-  -- Sale: apply advances already held; the rest is receivable.
+  -- Sale: apply advances already held; the rest is receivable. Nothing to sell (no items yet) posts no sale.
+  if _subtotal > 0 or _o.delivery_charge > 0 then
   perform public.sales_post(_order, 'sale', _step::text, _o.order_date,
     jsonb_strip_nulls(jsonb_build_array(
       case when least(_pre, _subtotal - _o.discount + _o.delivery_charge) > 0 then
@@ -389,6 +390,7 @@ begin
       jsonb_build_object('account_code', '4000', 'debit', 0, 'credit', _subtotal),
       case when _o.delivery_charge > 0 then jsonb_build_object('account_code', '4010', 'debit', 0, 'credit', _o.delivery_charge) end)),
     'Sale ' || _o.order_no);
+  end if;
   if _cogs > 0 then
     perform public.sales_post(_order, 'cogs', _step::text, _o.order_date, jsonb_build_array(
       jsonb_build_object('account_code', '5000', 'debit', _cogs, 'credit', 0),

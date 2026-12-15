@@ -3,48 +3,72 @@
 Source documents: Developer Requirements (PDF), Module Connection Map (PDF), System Upgrade Instructions (MD).
 Accounting period starts 01 January 2027. All money is BDT.
 
-## Done in this pass (backend and calculations only)
+## SQL to run in the Supabase SQL editor, in this order
 
-- `src/lib/v2/formulas.ts`: every formula in the requirements, section 10, implemented once as the
-  calculation source of truth. Covers orders, weighted average cost, break-even (rounded up, no divide
-  by zero), straight-line and reducing-balance depreciation, DTF, cash and transfers, dues, commission,
-  valuation, share price and ownership, and opening reconciliation.
-- `src/lib/v2/journals.ts`: chart of accounts and one balanced-journal builder per business event in the
-  Module Connection Map (delivered order, COGS, customer payment, purchases, expenses, asset purchase and
-  disposal, depreciation, loans, wallet transfer, commission accrual and withdrawal, owner drawing,
-  capital, DTF usage and direct sale).
-- `deploy/v2-ledger-setup.sql`: central double-entry ledger in Postgres. Balanced journals are enforced
-  at commit, posted journals are append-only, posting is idempotent by key, corrections are reversals
-  (admin only), and clients can only read the ledger. Run it in the Supabase SQL editor after
-  `deploy/new-supabase-setup.sql`.
-- Tests: `src/test/v2-formulas.test.ts` uses the requirements' own numerical examples (order profit 620,
-  customer due 1,080, DTF profit 50, 25% ownership, etc.). The SQL was run against Postgres (PGlite) with
-  16 checks, including the balance trigger, append-only rule, idempotency, reversal and the admin-only
-  reversal. Full suite: 131 tests pass; TypeScript reports no errors.
+Each file is safe to re-run. Run `deploy/new-supabase-setup.sql` first if the project is new.
 
-## Not done yet (needs decisions or a larger pass)
+1. `deploy/v2-ledger-setup.sql`: central double-entry ledger, chart of accounts, reversals.
+2. `deploy/v2-assets-setup.sql`: fixed asset register and monthly depreciation.
+3. `deploy/v2-dtf-setup.sql`: DTF sizes, batches, usage and direct sales.
+4. `deploy/v2-formulas-setup.sql`: formula store and version history (Formula Chamber).
+5. `deploy/v2-expense-ledger-setup.sql`: expenses post to the ledger.
+6. `deploy/v2-dues-ledger-setup.sql`: dues post to the ledger.
+7. `deploy/v2-purchases-ledger-setup.sql`: inventory, supplies and asset purchases post to the ledger.
+8. `deploy/v2-orders-ledger-setup.sql`: delivered orders on the old one-line table post to the ledger.
+9. `deploy/v2-orders-upgrade-setup.sql`: **new.** Multi-product orders, partial and multiple payments,
+   packaging from Supplies stock, weighted average cost saved at delivery. Run this last.
 
-1. **Frontend.** The brief says both "do not change the frontend" and "add Assets, DTF, Commission and
-   Shareholder screens". Those screens do not exist yet. Nothing in the UI changed in this pass.
-2. **Wiring.** Orders, purchases, expenses, dues and wallets still write to the existing tables and
-   do not post to the ledger yet. Wiring them changes behaviour, so it should follow an agreed
-   opening-balance cut-over.
-3. **Opening balances and the reset.** The brief says the system is reset to zero at 01 January 2027.
+After step 9 the old `orders` table is read only; its trigger is removed. Its rows show under
+"Orders before the upgrade" on the Orders screen.
+
+## What is built
+
+- `src/lib/v2/formulas.ts`: every formula in section 10 of the requirements, implemented once.
+- `src/lib/v2/journals.ts`: chart of accounts and one balanced-journal builder per business event.
+- Ledger SQL (steps 1 to 9 above), each module tested against Postgres (PGlite): ledger 16 checks,
+  assets 5, DTF 18, formulas 12, expenses 8, dues 9, purchases 8, old orders 10, new orders 33.
+- Orders screen (`src/components/app/SalesOrdersPage.tsx`): several products per order, packaging
+  picked from Supplies, costs and cost wallet, payments with history, admin void and delete, and
+  the status change. Paid, due and advance come from `sales_order_totals`.
+- Formula Chamber, Assets, DTF, expense, dues and purchase screens, with warning pills where a
+  mistake is likely.
+- WordPress read endpoints under `/api/wp/v1/$resource`. They fail closed while `WORDPRESS_API_KEY`
+  is unset. See `docs/WORDPRESS-API.md`.
+
+### How orders post
+
+- Only a Delivered order posts: sale (4000, 4010, discount 4900), COGS (5000 at the weighted average
+  cost saved on each item at delivery), packaging (5110 against 1220 Supplies), and delivery and
+  other costs (5110 against the cost wallet).
+- Payments before delivery sit in Customer Advance (2300). Delivery applies them. Payments after
+  delivery reduce Accounts Receivable (1100); any excess becomes advance.
+- A payment is voided, never edited. It can be voided before delivery, or after delivery if it was
+  taken after delivery. A payment the sale already applied needs the order changed from Delivered first.
+- Delivery is refused if a packaging item would take Supplies below zero.
+- Later purchases never change the cost of a delivered order.
+
+## Not done yet
+
+1. **Reports** (P&L, balance sheet, cash flow, sales, inventory, DTF, supplies, assets, receivables and
+   payables, shareholders, commission) and dashboard figures are not yet built from the ledger.
+2. **Shareholders.** Share transactions and valuation history are not yet tied to the ledger.
+3. **Commission management** (people, IDs, three calculation methods, accrual and withdrawal). Not built.
+4. **Formula version on each posting.** New postings use the current formula, but the version used is
+   not yet stored on each journal line.
+5. **Opening balances and the reset.** The brief says the system is reset to zero at 01 January 2027.
    Clearing existing transactions is destructive and was not done. It needs Omor's go-ahead.
-4. **Products, multi-line orders, DTF batches, assets register, commission people, supplier payables.**
-   The current schema is single-line orders, free-text wallets and categories, and no DTF or commission
-   tables. These need new SQL (run by Omor) before the screens can be built.
+6. **Old order data.** Old one-line orders are not copied into the new tables. They stay read only.
+7. **Cost basis.** COGS uses the weighted average of all purchases of the product to date, not only the
+   stock still on hand. If a product name has no purchases, its cost is 0.
 
 ## Open questions for the business owner
 
-- Owner commission accrual: the brief says owner commission follows "equity/drawing treatment" but
-  does not name the account to accrue to. `ownerCommissionPayable` is a placeholder; no owner accrual
-  journal is built yet.
-- DTF used in production: the map allows the cost to go to WIP or straight to product COGS. This pass
-  uses WIP (1230), so the cost moves to COGS when the shirts sell. Confirm this.
-- Courier COD: this pass treats courier account balances as not available cash, and only a settlement
-  transfer into a bank, cash or wallet account makes COD available. Confirm.
-- Overpayment: this pass records it as Customer Advance (2300). Confirm that this is the intended
-  "explicit advance/customer-credit record".
-- Sales discount: revenue is posted gross and the discount is a debit to Sales Discount, as in the
-  map's example. Net Product Sales for profit is subtotal minus discount.
+- Owner commission accrual: the brief does not name the account. `ownerCommissionPayable` is a
+  placeholder; no owner accrual journal is built yet.
+- DTF used in production: this pass books the cost to WIP (1230), which moves to COGS when the shirts
+  sell. Confirm.
+- Courier COD: courier account balances are not counted as available cash. Confirm.
+- Overpayment: recorded as Customer Advance (2300). Confirm.
+- Sales discount: revenue is posted gross and the discount is a debit to Sales Discount (4900).
+- Packaging cost on each order is the weighted average of Supplies at delivery, and a delivery needs
+  enough Supplies stock. Confirm that a refused delivery is the right behaviour, rather than a warning.
