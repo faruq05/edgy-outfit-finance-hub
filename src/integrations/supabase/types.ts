@@ -386,6 +386,185 @@ export type Database = {
         }
         Relationships: []
       }
+      dtf_types: {
+        Row: {
+          id: string
+          name: string
+          sort: number
+          is_active: boolean
+          created_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          name: string
+          sort?: number
+          is_active?: boolean
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          name?: string
+          sort?: number
+          is_active?: boolean
+          created_at?: string
+        }
+        Relationships: []
+      }
+      dtf_batches: {
+        Row: {
+          id: string
+          batch_code: string
+          purchase_date: string
+          total_meters: number
+          total_amount: number
+          credit_account: string
+          is_opening: boolean
+          supplier: string | null
+          note: string | null
+          ledger_entry_id: string | null
+          created_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          batch_code: string
+          purchase_date: string
+          total_meters?: number
+          total_amount: number
+          credit_account: string
+          is_opening?: boolean
+          supplier?: string | null
+          note?: string | null
+          ledger_entry_id?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          batch_code?: string
+          purchase_date?: string
+          total_meters?: number
+          total_amount?: number
+          credit_account?: string
+          is_opening?: boolean
+          supplier?: string | null
+          note?: string | null
+          ledger_entry_id?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
+      dtf_batch_lines: {
+        Row: {
+          id: string
+          batch_id: string
+          dtf_type_id: string
+          quantity: number
+          unit_cost: number
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          batch_id: string
+          dtf_type_id: string
+          quantity: number
+          unit_cost: number
+        }
+        Update: {
+          id?: string
+          batch_id?: string
+          dtf_type_id?: string
+          quantity?: number
+          unit_cost?: number
+        }
+        Relationships: []
+      }
+      dtf_usage: {
+        Row: {
+          id: string
+          usage_date: string
+          dtf_type_id: string
+          quantity: number
+          cost_per_piece: number
+          cost_amount: number
+          production_ref: string | null
+          ledger_entry_id: string | null
+          created_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          usage_date: string
+          dtf_type_id: string
+          quantity: number
+          cost_per_piece: number
+          cost_amount: number
+          production_ref?: string | null
+          ledger_entry_id?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          usage_date?: string
+          dtf_type_id?: string
+          quantity?: number
+          cost_per_piece?: number
+          cost_amount?: number
+          production_ref?: string | null
+          ledger_entry_id?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
+      dtf_sales: {
+        Row: {
+          id: string
+          sale_date: string
+          customer: string | null
+          dtf_type_id: string
+          quantity: number
+          unit_cost: number
+          selling_price: number
+          revenue: number
+          cogs: number
+          paid: boolean
+          paid_account: string | null
+          ledger_entry_id: string | null
+          created_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          sale_date: string
+          customer?: string | null
+          dtf_type_id: string
+          quantity: number
+          unit_cost: number
+          selling_price: number
+          revenue: number
+          cogs: number
+          paid?: boolean
+          paid_account?: string | null
+          ledger_entry_id?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          sale_date?: string
+          customer?: string | null
+          dtf_type_id?: string
+          quantity?: number
+          unit_cost?: number
+          selling_price?: number
+          revenue?: number
+          cogs?: number
+          paid?: boolean
+          paid_account?: string | null
+          ledger_entry_id?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
       expenses: {
         Row: {
           amount: number
@@ -1065,9 +1244,48 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      ledger_account_balances: {
+        Row: {
+          account_type: string | null
+          code: string | null
+          name: string | null
+          net_debit: number | null
+          total_credit: number | null
+          total_debit: number | null
+        }
+        Relationships: []
+      }
+      ledger_trial_balance: {
+        Row: {
+          is_balanced: boolean | null
+          total_credit: number | null
+          total_debit: number | null
+        }
+        Relationships: []
+      }
+      dtf_stock: {
+        Row: {
+          dtf_type_id: string | null
+          name: string | null
+          quantity: number | null
+          value: number | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
+      record_dtf_batch: {
+        Args: { _batch_code: string; _date: string; _total_meters: number; _total_amount: number; _credit_account: string; _is_opening: boolean; _supplier: string | null; _note: string | null; _lines: Json }
+        Returns: string
+      }
+      post_dtf_usage: {
+        Args: { _type: string; _quantity: number; _cost_per_piece: number | null; _date: string; _production_ref: string | null }
+        Returns: string
+      }
+      post_dtf_sale: {
+        Args: { _type: string; _quantity: number; _unit_cost: number | null; _selling_price: number; _date: string; _customer: string | null; _paid: boolean; _paid_account: string | null }
+        Returns: string
+      }
       post_asset_depreciation: {
         Args: { _amount: number; _asset_id: string; _period: string }
         Returns: string

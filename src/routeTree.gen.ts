@@ -19,6 +19,7 @@ import { Route as AuthenticatedCalendarRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedCustomersRouteImport } from './routes/_authenticated/customers'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedDocumentsRouteImport } from './routes/_authenticated/documents'
+import { Route as AuthenticatedDtfRouteImport } from './routes/_authenticated/dtf'
 import { Route as AuthenticatedDuesRouteImport } from './routes/_authenticated/dues'
 import { Route as AuthenticatedExpensesRouteImport } from './routes/_authenticated/expenses'
 import { Route as AuthenticatedImportRouteImport } from './routes/_authenticated/import'
@@ -31,6 +32,7 @@ import { Route as AuthenticatedShareholdersRouteImport } from './routes/_authent
 import { Route as AuthenticatedSuppliersRouteImport } from './routes/_authenticated/suppliers'
 import { Route as ApiPublicMonthlySnapshotRouteImport } from './routes/api/public/monthly-snapshot'
 import { Route as ApiPublicSendRemindersRouteImport } from './routes/api/public/send-reminders'
+import { Route as ApiWpV1ResourceRouteImport } from './routes/api/wp/v1/$resource'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -79,6 +81,11 @@ const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
 const AuthenticatedDocumentsRoute = AuthenticatedDocumentsRouteImport.update({
   id: '/documents',
   path: '/documents',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedDtfRoute = AuthenticatedDtfRouteImport.update({
+  id: '/dtf',
+  path: '/dtf',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedDuesRoute = AuthenticatedDuesRouteImport.update({
@@ -143,6 +150,11 @@ const ApiPublicSendRemindersRoute = ApiPublicSendRemindersRouteImport.update({
   path: '/api/public/send-reminders',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiWpV1ResourceRoute = ApiWpV1ResourceRouteImport.update({
+  id: '/api/wp/v1/$resource',
+  path: '/api/wp/v1/$resource',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -154,6 +166,7 @@ export interface FileRoutesByFullPath {
   '/customers': typeof AuthenticatedCustomersRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/documents': typeof AuthenticatedDocumentsRoute
+  '/dtf': typeof AuthenticatedDtfRoute
   '/dues': typeof AuthenticatedDuesRoute
   '/expenses': typeof AuthenticatedExpensesRoute
   '/import': typeof AuthenticatedImportRoute
@@ -166,6 +179,7 @@ export interface FileRoutesByFullPath {
   '/suppliers': typeof AuthenticatedSuppliersRoute
   '/api/public/monthly-snapshot': typeof ApiPublicMonthlySnapshotRoute
   '/api/public/send-reminders': typeof ApiPublicSendRemindersRoute
+  '/api/wp/v1/$resource': typeof ApiWpV1ResourceRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -177,6 +191,7 @@ export interface FileRoutesByTo {
   '/customers': typeof AuthenticatedCustomersRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/documents': typeof AuthenticatedDocumentsRoute
+  '/dtf': typeof AuthenticatedDtfRoute
   '/dues': typeof AuthenticatedDuesRoute
   '/expenses': typeof AuthenticatedExpensesRoute
   '/import': typeof AuthenticatedImportRoute
@@ -189,6 +204,7 @@ export interface FileRoutesByTo {
   '/suppliers': typeof AuthenticatedSuppliersRoute
   '/api/public/monthly-snapshot': typeof ApiPublicMonthlySnapshotRoute
   '/api/public/send-reminders': typeof ApiPublicSendRemindersRoute
+  '/api/wp/v1/$resource': typeof ApiWpV1ResourceRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -202,6 +218,7 @@ export interface FileRoutesById {
   '/_authenticated/customers': typeof AuthenticatedCustomersRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/documents': typeof AuthenticatedDocumentsRoute
+  '/_authenticated/dtf': typeof AuthenticatedDtfRoute
   '/_authenticated/dues': typeof AuthenticatedDuesRoute
   '/_authenticated/expenses': typeof AuthenticatedExpensesRoute
   '/_authenticated/import': typeof AuthenticatedImportRoute
@@ -214,6 +231,7 @@ export interface FileRoutesById {
   '/_authenticated/suppliers': typeof AuthenticatedSuppliersRoute
   '/api/public/monthly-snapshot': typeof ApiPublicMonthlySnapshotRoute
   '/api/public/send-reminders': typeof ApiPublicSendRemindersRoute
+  '/api/wp/v1/$resource': typeof ApiWpV1ResourceRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -227,6 +245,7 @@ export interface FileRouteTypes {
     | '/customers'
     | '/dashboard'
     | '/documents'
+    | '/dtf'
     | '/dues'
     | '/expenses'
     | '/import'
@@ -239,6 +258,7 @@ export interface FileRouteTypes {
     | '/suppliers'
     | '/api/public/monthly-snapshot'
     | '/api/public/send-reminders'
+    | '/api/wp/v1/$resource'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -250,6 +270,7 @@ export interface FileRouteTypes {
     | '/customers'
     | '/dashboard'
     | '/documents'
+    | '/dtf'
     | '/dues'
     | '/expenses'
     | '/import'
@@ -262,6 +283,7 @@ export interface FileRouteTypes {
     | '/suppliers'
     | '/api/public/monthly-snapshot'
     | '/api/public/send-reminders'
+    | '/api/wp/v1/$resource'
   id:
     | '__root__'
     | '/'
@@ -274,6 +296,7 @@ export interface FileRouteTypes {
     | '/_authenticated/customers'
     | '/_authenticated/dashboard'
     | '/_authenticated/documents'
+    | '/_authenticated/dtf'
     | '/_authenticated/dues'
     | '/_authenticated/expenses'
     | '/_authenticated/import'
@@ -286,6 +309,7 @@ export interface FileRouteTypes {
     | '/_authenticated/suppliers'
     | '/api/public/monthly-snapshot'
     | '/api/public/send-reminders'
+    | '/api/wp/v1/$resource'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -293,6 +317,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   ApiPublicMonthlySnapshotRoute: typeof ApiPublicMonthlySnapshotRoute
   ApiPublicSendRemindersRoute: typeof ApiPublicSendRemindersRoute
+  ApiWpV1ResourceRoute: typeof ApiWpV1ResourceRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -365,6 +390,13 @@ declare module '@tanstack/react-router' {
       path: '/documents'
       fullPath: '/documents'
       preLoaderRoute: typeof AuthenticatedDocumentsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/dtf': {
+      id: '/_authenticated/dtf'
+      path: '/dtf'
+      fullPath: '/dtf'
+      preLoaderRoute: typeof AuthenticatedDtfRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/dues': {
@@ -451,6 +483,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicSendRemindersRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/wp/v1/$resource': {
+      id: '/api/wp/v1/$resource'
+      path: '/api/wp/v1/$resource'
+      fullPath: '/api/wp/v1/$resource'
+      preLoaderRoute: typeof ApiWpV1ResourceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -463,6 +502,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedCustomersRoute: typeof AuthenticatedCustomersRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedDocumentsRoute: typeof AuthenticatedDocumentsRoute
+  AuthenticatedDtfRoute: typeof AuthenticatedDtfRoute
   AuthenticatedDuesRoute: typeof AuthenticatedDuesRoute
   AuthenticatedExpensesRoute: typeof AuthenticatedExpensesRoute
   AuthenticatedImportRoute: typeof AuthenticatedImportRoute
@@ -484,6 +524,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCustomersRoute: AuthenticatedCustomersRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedDocumentsRoute: AuthenticatedDocumentsRoute,
+  AuthenticatedDtfRoute: AuthenticatedDtfRoute,
   AuthenticatedDuesRoute: AuthenticatedDuesRoute,
   AuthenticatedExpensesRoute: AuthenticatedExpensesRoute,
   AuthenticatedImportRoute: AuthenticatedImportRoute,
@@ -504,6 +545,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   ApiPublicMonthlySnapshotRoute: ApiPublicMonthlySnapshotRoute,
   ApiPublicSendRemindersRoute: ApiPublicSendRemindersRoute,
+  ApiWpV1ResourceRoute: ApiWpV1ResourceRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
