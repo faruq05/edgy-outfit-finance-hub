@@ -3,6 +3,10 @@
 The app exposes read-only JSON endpoints that a WordPress site can call server to server.
 They return ledger and module figures; they never write.
 
+## Status
+
+The key is intentionally not set yet. With `WORDPRESS_API_KEY` empty, every endpoint returns 500 and serves nothing. The owner will add the key later, when the WordPress site is ready.
+
 ## Setup
 
 1. In the app's server environment (Hostinger env vars, or the Supabase/Node env the app runs with),
