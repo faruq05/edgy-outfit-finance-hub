@@ -13,6 +13,29 @@ export const Route = createFileRoute("/_authenticated/expenses")({
 });
 function Page() {
   return (
+    <div className="space-y-10">
+      <ExpensePage />
+      <section className="space-y-4 border-t border-border pt-8">
+        <div>
+          <h2 className="text-lg font-semibold">Expense categories</h2>
+          <p className="text-sm text-muted-foreground">The list you pick from when adding an expense.</p>
+        </div>
+        <RecordsPage
+          table="expense_categories"
+          title="Expense categories"
+          fields={[
+            { key: "name", label: "Category", type: "text", required: true },
+            { key: "sort", label: "Sort order", type: "number", required: true },
+          ]}
+          defaults={{ sort: 0 }}
+        />
+      </section>
+    </div>
+  );
+}
+
+function ExpensePage() {
+  return (
     <RecordsPage
       table="expenses"
         warnings={["deleting", "checkBeforeSaving"]}

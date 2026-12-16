@@ -186,8 +186,6 @@ export const GUIDE_PAGES: GuideEntry[] = [
     what: "The setup of the app.",
     steps: [
       "Business: the tracker start month, reminder notice and the automatic report schedule.",
-      "Wallets are managed in Cash & Accounts (cash, bKash, bank…).",
-      "Expense categories: the list you pick from when adding an expense.",
       "Team: invite people by email and choose admin or staff.",
       "Guide: this page. Only admins see it.",
     ],

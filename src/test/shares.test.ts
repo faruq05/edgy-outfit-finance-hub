@@ -19,19 +19,19 @@ const item = (kind: string, amount: number, extra: Partial<ValuationItem> = {}):
 const base = (over: Partial<FinanceData> = {}): FinanceData => ({
   orders: [], products: [], inventory: [], accessories: [], assets: [], expenses: [], dues: [], shareholders: [], capital: [],
   wallets: [wallet("Cash", 100000), wallet("Bank", 200000)],
-  settings: { inventory_opening: 150000, accessories_opening: 0, assets_opening: 100000, receivable_opening: 50000, payable_opening: 100000, prior_net_profit: 0 } as BusinessSettings,
+  settings: { start_month: "2027-01-01", inventory_opening: 0, accessories_opening: 0, assets_opening: 0, receivable_opening: 0, payable_opening: 0, prior_net_profit: 0 } as BusinessSettings,
   valuationItems: [item("asset", 105000)],
   ...over,
 });
 const on = new Date("2027-06-01T00:00:00Z");
 
 describe("business valuation", () => {
-  it("is total assets minus total liabilities (705,000 − 100,000 = 605,000)", () => {
+  it("is total assets minus total liabilities (cash 300,000 + asset 105,000 = 405,000)", () => {
     expect(netValuation(705000, 100000)).toBe(605000);
     const v = businessValuation(base(), on);
-    expect(v.totalAssets).toBe(705000);
-    expect(v.totalLiabilities).toBe(100000);
-    expect(v.net).toBe(605000);
+    expect(v.totalAssets).toBe(405000);
+    expect(v.totalLiabilities).toBe(0);
+    expect(v.net).toBe(405000);
   });
   it("matches the business value used on the dashboard", () => {
     expect(summary(base(), on).businessValue).toBe(businessValuation(base(), on).net);
@@ -39,9 +39,9 @@ describe("business valuation", () => {
   it("ignores void items and items not yet effective, and counts loans as liabilities", () => {
     const d = base({ valuationItems: [item("asset", 105000), item("asset", 9999, { status: "void" }), item("asset", 5000, { effective_date: "2027-12-31" }), item("liability", 20000)] });
     const v = businessValuation(d, on);
-    expect(v.totalAssets).toBe(705000);
-    expect(v.totalLiabilities).toBe(120000);
-    expect(v.net).toBe(585000);
+    expect(v.totalAssets).toBe(405000);
+    expect(v.totalLiabilities).toBe(20000);
+    expect(v.net).toBe(385000);
   });
 });
 

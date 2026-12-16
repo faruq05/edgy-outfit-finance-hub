@@ -12,7 +12,7 @@ import { HistoryPage, RecordsPage } from "./RecordsPage";
 import { GuidePage } from "./GuidePage";
 import { TeamMembers } from "./TeamMembers";
 
-const tabs = ["Business", "Expense categories", "Team", "Guide"] as const;
+const tabs = ["Business", "Team", "Guide"] as const;
 type Tab = (typeof tabs)[number];
 
 export function SettingsPage() {
@@ -27,17 +27,13 @@ export function SettingsPage() {
   return <section className="space-y-6">
     <div>
       <h1 className="text-2xl font-semibold">Settings</h1>
-      <p className="mt-1 text-sm text-muted-foreground">Business settings, expense categories, team access, and report automation. Wallets are managed in Cash &amp; Accounts.</p>
+      <p className="mt-1 text-sm text-muted-foreground">Business settings, team access, and report automation.</p>
     </div>
     <div className="flex flex-wrap gap-2 border-b border-border pb-3" role="tablist" aria-label="Settings sections">
       {visibleTabs.map((item) => <Button key={item} type="button" role="tab" aria-selected={tab === item} variant={tab === item ? "default" : "ghost"} onClick={() => setTab(item)}>{item}</Button>)}
     </div>
     {!admin && !roles.isPending && <p className="text-sm text-muted-foreground">Business settings can only be changed by an administrator.</p>}
     {tab === "Business" && admin && <BusinessSettings />}
-    {tab === "Expense categories" && <RecordsPage table="expense_categories" title="Expense categories" fields={[
-      { key: "name", label: "Category", type: "text", required: true },
-      { key: "sort", label: "Sort order", type: "number", required: true },
-    ]} defaults={{ sort: 0 }} />}
     {tab === "Team" && <TeamSettings />}
     {tab === "Guide" && admin && <GuidePage />}
   </section>;
