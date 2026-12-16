@@ -4,6 +4,7 @@ import type { Field } from "@/components/app/CrudPage";
 import { useFinance, useTable } from "@/lib/data";
 import { purchaseEditProblem } from "@/lib/breakeven";
 import { supabase } from "@/integrations/supabase/client";
+/** Accessories and supplies have their own page. */
 const purchaseFields: Field[] = [
   { key: "purchase_date", label: "Date", type: "date", required: true },
   { key: "item", label: "Item", type: "text", required: true },
@@ -36,7 +37,9 @@ function Page() {
     if (!name) return rest;
     const sku = String(new_sku ?? "").trim() || null;
     const found = products.data?.find(
-      (p) => (sku !== null && p.sku?.toLowerCase() === sku.toLowerCase()) || p.name.toLowerCase() === name.toLowerCase(),
+      (p) =>
+        (sku !== null && p.sku?.toLowerCase() === sku.toLowerCase()) ||
+        p.name.toLowerCase() === name.toLowerCase(),
     );
     if (found) return { ...rest, product_name: found.name, product_id: found.id };
     const { data, error } = await supabase
@@ -65,7 +68,12 @@ function Page() {
               product_id: products.data?.find((p) => p.name === name)?.id ?? null,
             }),
           },
-          { key: "new_product_name", label: "New product name (if not in the list)", type: "text", transient: true },
+          {
+            key: "new_product_name",
+            label: "New product name (if not in the list)",
+            type: "text",
+            transient: true,
+          },
           { key: "new_sku", label: "SKU for the new product", type: "text", transient: true },
           { key: "product_id", label: "Product ID", type: "text", hidden: true },
           { key: "pieces", label: "Pieces", type: "number", required: true },
@@ -74,10 +82,7 @@ function Page() {
           { key: "note", label: "Note", type: "text" },
         ]}
         defaults={{ pieces: 0, amount: 0 }}
-        totals={[
-          { key: "pieces" },
-          { key: "amount", label: "Total cost", money: true },
-        ]}
+        totals={[{ key: "pieces" }, { key: "amount", label: "Total cost", money: true }]}
         dateKey="purchase_date"
         archive={{ dateKey: "purchase_date", label: "purchases" }}
         optionSources={{ product_name: "products", paid_from: "wallets" }}
@@ -96,26 +101,6 @@ function Page() {
               ? "Pieces must be greater than zero."
               : null)
         }
-      />
-      <RecordsPage
-        table="accessory_purchases"
-        warnings={["credit", "deleting"]}
-        title="Accessories"
-        fields={purchaseFields}
-        defaults={{ qty: 0, rate: 0 }}
-        dateKey="purchase_date"
-        archive={{ dateKey: "purchase_date", label: "purchases" }}
-        optionSources={{ paid_from: "wallets" }}
-      />
-      <RecordsPage
-        table="asset_purchases"
-        warnings={["credit", "deleting"]}
-        title="Assets"
-        fields={purchaseFields}
-        defaults={{ qty: 0, rate: 0 }}
-        dateKey="purchase_date"
-        archive={{ dateKey: "purchase_date", label: "purchases" }}
-        optionSources={{ paid_from: "wallets" }}
       />
     </div>
   );

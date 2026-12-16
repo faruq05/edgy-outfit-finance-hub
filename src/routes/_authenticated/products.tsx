@@ -27,7 +27,6 @@ function Page() {
         { key: "name", label: "Product name", type: "text", required: true },
         { key: "sku", label: "SKU", type: "text" },
         { key: "category", label: "Category", type: "text" },
-        { key: "usual_price", label: "Selling price (BDT)", type: "number" },
         {
           key: "old_cost",
           label: "Old stock cost per piece (BDT)",
@@ -44,7 +43,7 @@ function Page() {
       computed={computed}
       extra={<BreakEvenReportButton />}
       defaultSort={{ col: "category", dir: 1 }}
-      defaults={{ usual_price: 0, old_cost: 0, earlier_investment: 0 }}
+      defaults={{ old_cost: 0, earlier_investment: 0 }}
     />
   );
 }

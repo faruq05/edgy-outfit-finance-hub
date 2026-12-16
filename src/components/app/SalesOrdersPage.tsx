@@ -521,6 +521,7 @@ function OrderEditor({
             <Input
               type="date"
               value={head.order_date}
+              aria-label="Order date"
               onChange={(e) => set("order_date", e.target.value)}
               required
             />
@@ -1087,6 +1088,7 @@ function OrderDetail({
                 <Input
                   type="date"
                   value={refundOn}
+                  placeholder="Refund date"
                   onChange={(e) => setRefundOn(e.target.value)}
                   required
                 />
@@ -1179,6 +1181,7 @@ function OrderDetail({
             <Input
               type="date"
               value={paidOn}
+              placeholder="Payment date"
               onChange={(e) => setPaidOn(e.target.value)}
               required
             />

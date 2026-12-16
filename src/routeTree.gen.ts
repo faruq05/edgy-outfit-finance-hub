@@ -32,6 +32,7 @@ import { Route as AuthenticatedReportsRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedShareholdersRouteImport } from './routes/_authenticated/shareholders'
 import { Route as AuthenticatedSuppliersRouteImport } from './routes/_authenticated/suppliers'
+import { Route as AuthenticatedSuppliesRouteImport } from './routes/_authenticated/supplies'
 import { Route as ApiPublicMonthlySnapshotRouteImport } from './routes/api/public/monthly-snapshot'
 import { Route as ApiPublicSendRemindersRouteImport } from './routes/api/public/send-reminders'
 import { Route as ApiWpV1ResourceRouteImport } from './routes/api/wp/v1/$resource'
@@ -151,6 +152,11 @@ const AuthenticatedSuppliersRoute = AuthenticatedSuppliersRouteImport.update({
   path: '/suppliers',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedSuppliesRoute = AuthenticatedSuppliesRouteImport.update({
+  id: '/supplies',
+  path: '/supplies',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const ApiPublicMonthlySnapshotRoute =
   ApiPublicMonthlySnapshotRouteImport.update({
     id: '/api/public/monthly-snapshot',
@@ -191,6 +197,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AuthenticatedSettingsRoute
   '/shareholders': typeof AuthenticatedShareholdersRoute
   '/suppliers': typeof AuthenticatedSuppliersRoute
+  '/supplies': typeof AuthenticatedSuppliesRoute
   '/api/public/monthly-snapshot': typeof ApiPublicMonthlySnapshotRoute
   '/api/public/send-reminders': typeof ApiPublicSendRemindersRoute
   '/api/wp/v1/$resource': typeof ApiWpV1ResourceRoute
@@ -218,6 +225,7 @@ export interface FileRoutesByTo {
   '/settings': typeof AuthenticatedSettingsRoute
   '/shareholders': typeof AuthenticatedShareholdersRoute
   '/suppliers': typeof AuthenticatedSuppliersRoute
+  '/supplies': typeof AuthenticatedSuppliesRoute
   '/api/public/monthly-snapshot': typeof ApiPublicMonthlySnapshotRoute
   '/api/public/send-reminders': typeof ApiPublicSendRemindersRoute
   '/api/wp/v1/$resource': typeof ApiWpV1ResourceRoute
@@ -247,6 +255,7 @@ export interface FileRoutesById {
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/shareholders': typeof AuthenticatedShareholdersRoute
   '/_authenticated/suppliers': typeof AuthenticatedSuppliersRoute
+  '/_authenticated/supplies': typeof AuthenticatedSuppliesRoute
   '/api/public/monthly-snapshot': typeof ApiPublicMonthlySnapshotRoute
   '/api/public/send-reminders': typeof ApiPublicSendRemindersRoute
   '/api/wp/v1/$resource': typeof ApiWpV1ResourceRoute
@@ -276,6 +285,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/shareholders'
     | '/suppliers'
+    | '/supplies'
     | '/api/public/monthly-snapshot'
     | '/api/public/send-reminders'
     | '/api/wp/v1/$resource'
@@ -303,6 +313,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/shareholders'
     | '/suppliers'
+    | '/supplies'
     | '/api/public/monthly-snapshot'
     | '/api/public/send-reminders'
     | '/api/wp/v1/$resource'
@@ -331,6 +342,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings'
     | '/_authenticated/shareholders'
     | '/_authenticated/suppliers'
+    | '/_authenticated/supplies'
     | '/api/public/monthly-snapshot'
     | '/api/public/send-reminders'
     | '/api/wp/v1/$resource'
@@ -507,6 +519,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSuppliersRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/supplies': {
+      id: '/_authenticated/supplies'
+      path: '/supplies'
+      fullPath: '/supplies'
+      preLoaderRoute: typeof AuthenticatedSuppliesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/api/public/monthly-snapshot': {
       id: '/api/public/monthly-snapshot'
       path: '/api/public/monthly-snapshot'
@@ -553,6 +572,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedShareholdersRoute: typeof AuthenticatedShareholdersRoute
   AuthenticatedSuppliersRoute: typeof AuthenticatedSuppliersRoute
+  AuthenticatedSuppliesRoute: typeof AuthenticatedSuppliesRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -577,6 +597,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedShareholdersRoute: AuthenticatedShareholdersRoute,
   AuthenticatedSuppliersRoute: AuthenticatedSuppliersRoute,
+  AuthenticatedSuppliesRoute: AuthenticatedSuppliesRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =

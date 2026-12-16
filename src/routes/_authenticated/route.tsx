@@ -12,6 +12,7 @@ import {
   LayoutDashboard,
   ShoppingBag,
   Shirt,
+  Package,
   PackagePlus,
   Receipt,
   Wallet,
@@ -65,6 +66,7 @@ const NAV = [
     items: [
       { to: "/products", label: "Products", icon: Shirt },
       { to: "/purchases", label: "Purchases", icon: PackagePlus },
+      { to: "/supplies", label: "Accessories & supplies", icon: Package },
       { to: "/suppliers", label: "Suppliers", icon: Truck },
       { to: "/assets", label: "Assets", icon: Landmark },
       { to: "/dtf", label: "DTF", icon: Printer },
