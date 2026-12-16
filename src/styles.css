@@ -168,3 +168,16 @@
   .fx-grid, .fx-orb, .fx-float, .fx-caret, .fx-sweep::after { animation: none; }
   .fx-rise { opacity: 1; animation: none; }
 }
+
+/* Hide scrollbars without stopping scroll: sidebar and mobile drawer scroll with wheel and touch.
+   Stable gutter stops the page from shifting sideways when a scrollbar appears or disappears. */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+html {
+  scrollbar-gutter: stable;
+}
