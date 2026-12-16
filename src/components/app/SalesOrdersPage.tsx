@@ -446,6 +446,7 @@ function OrderEditor({
   const [packs, setPacks] = useState<PackLine[]>([]);
   const [dtfs, setDtfs] = useState<DtfLine[]>([]);
   const [search, setSearch] = useState("");
+  const [commSearch, setCommSearch] = useState("");
   const [loaded, setLoaded] = useState(!order);
 
   // Existing lines are loaded once when editing.
@@ -494,6 +495,12 @@ function OrderEditor({
     : undefined;
   const person = (people.data ?? []).find((p) => p.id === head.commission_person_id);
 
+  const cq = commSearch.trim().toLowerCase();
+  const commMatches = cq
+    ? (people.data ?? [])
+        .filter((p) => p.active && (p.person_code.toLowerCase().includes(cq) || p.name.toLowerCase().includes(cq)))
+        .slice(0, 6)
+    : [];
   const addProduct = (name: string, price: number | null | undefined) => {
     const found = items.find((i) => i.product_name === name);
     if (found)
@@ -991,41 +998,60 @@ function OrderEditor({
           </div>
 
           <div className="grid gap-3 md:grid-cols-4">
-            <L label="Commission person">
-              <select
-                className={selectClass}
-                value={head.commission_person_id}
-                onChange={(e) => set("commission_person_id", e.target.value)}
-              >
-                <option value="">No commission</option>
-                {(people.data ?? [])
-                  .filter((p) => p.active || p.id === head.commission_person_id)
-                  .map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.person_code} · {p.name}
-                    </option>
-                  ))}
-              </select>
-            </L>
-            <L label="Commission ID">
-              <Input readOnly className="bg-muted" value={person?.person_code ?? ""} />
-            </L>
-            <L label="Commission person name">
-              <Input readOnly className="bg-muted" value={person?.name ?? ""} />
-            </L>
-            <L label="Commission rule" hint="Worked out from gross profit when the order is Delivered.">
-              <Input
-                readOnly
-                className="bg-muted"
-                value={
+            <div className="relative md:col-span-2">
+              <L
+                label="Commission person (search by ID or name)"
+                hint={
                   person
-                    ? person.method === "fixed_per_order"
-                      ? `${money(Number(person.fixed_amount))} per order`
-                      : `${Math.round(Number(person.rate) * 10000) / 100}% of ${person.method === "sales_percent" ? "net sales" : "gross profit"}`
-                    : ""
+                    ? `${person.person_code} · ${person.name} — ${
+                        person.method === "fixed_per_order"
+                          ? `${money(Number(person.fixed_amount))} per order`
+                          : `${Math.round(Number(person.rate) * 10000) / 100}% of ${person.method === "sales_percent" ? "net sales" : "gross profit"}`
+                      }. Rules come from the Commission tab.`
+                    : "Optional. People and their rules are set in the Commission tab."
                 }
-              />
-            </L>
+              >
+                <div className="flex gap-2">
+                  <Input
+                    value={commSearch}
+                    placeholder={person ? `${person.person_code} · ${person.name}` : ""}
+                    onChange={(e) => setCommSearch(e.target.value)}
+                  />
+                  {person ? (
+                    <Button type="button" variant="outline" onClick={() => set("commission_person_id", "")}>
+                      Clear
+                    </Button>
+                  ) : null}
+                </div>
+              </L>
+              {commMatches.length ? (
+                <ul className="absolute z-10 mt-1 w-full rounded-md border bg-popover p-1 shadow-md text-sm">
+                  {commMatches.map((p) => (
+                    <li key={p.id}>
+                      <button
+                        type="button"
+                        className="flex w-full justify-between rounded px-2 py-1.5 text-left hover:bg-muted"
+                        onClick={() => {
+                          set("commission_person_id", p.id);
+                          setCommSearch("");
+                        }}
+                      >
+                        <span>
+                          {p.person_code} · {p.name}
+                        </span>
+                        <span className="text-muted-foreground">
+                          {p.method === "fixed_per_order"
+                            ? `${money(Number(p.fixed_amount))} per order`
+                            : `${Math.round(Number(p.rate) * 10000) / 100}%`}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : commSearch.trim() ? (
+                <p className="mt-1 text-xs text-muted-foreground">No active commission person matches.</p>
+              ) : null}
+            </div>
             <L label="Heat press cost (BDT)" hint="Reduces order profit only; no cash moves until you pay it.">
               <Input
                 type="number"

@@ -901,3 +901,6 @@ revoke execute on function public.settle_payable(text, numeric, date, text, text
 grant execute on function public.settle_payable(text, numeric, date, text, text, text) to authenticated, service_role;
 revoke execute on function public.commission_accrue(uuid, date, numeric, uuid, text) from public, anon;
 grant execute on function public.commission_accrue(uuid, date, numeric, uuid, text) to authenticated, service_role;
+
+-- Adding a commission person generates its ID from this sequence, so the signed-in user needs it.
+grant usage, select on sequence public.commission_person_seq to authenticated, service_role;
