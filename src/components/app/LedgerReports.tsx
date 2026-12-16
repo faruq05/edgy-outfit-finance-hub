@@ -90,7 +90,22 @@ export function LedgerReports() {
     },
   });
 
-  const error = period.error ?? asOf.error ?? cash.error;
+  const flow = useQuery({
+    queryKey: ["ledger-report", "cash-flow", from, to],
+    queryFn: async () => {
+      const r = await rpc<{ section: string; source_type: string; net: number }[]>(
+        "ledger_cash_flow",
+        {
+          _from: from,
+          _to: to,
+        },
+      );
+      if (r.error) throw new Error(r.error.message);
+      return r.data ?? [];
+    },
+  });
+
+  const error = period.error ?? asOf.error ?? cash.error ?? flow.error;
   const p = period.data ?? [];
   const pick = (rows: Bal[], types: string[], invert: boolean) =>
     rows
@@ -212,6 +227,34 @@ export function LedgerReports() {
           <Total
             label="Net change in cash"
             value={(cash.data ?? []).reduce((s, c) => s + Number(c.net_in), 0)}
+            strong
+          />
+        </Block>
+
+        <Block title="Cash flow statement">
+          {(["operating", "investing", "financing"] as const).map((sec) => {
+            const rows = (flow.data ?? []).filter((r) => r.section === sec);
+            const total = rows.reduce((s, r) => s + Number(r.net), 0);
+            return (
+              <div key={sec} className="pb-2">
+                <p className="text-sm font-medium capitalize">{sec} activities</p>
+                <table className="w-full text-sm">
+                  <tbody>
+                    {rows.map((r) => (
+                      <tr key={r.source_type} className="border-t">
+                        <td className="py-1">{r.source_type}</td>
+                        <td className="text-right">{money(r.net)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <Total label={`Net cash from ${sec}`} value={total} />
+              </div>
+            );
+          })}
+          <Total
+            label="Net change in cash (must equal the cash movement above)"
+            value={(flow.data ?? []).reduce((s, r) => s + Number(r.net), 0)}
             strong
           />
         </Block>
