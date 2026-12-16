@@ -79,3 +79,25 @@ The reset (`v2-reset-2027`) has already run. Do not run it again: it refuses to,
 - Old one-line orders are not copied into the new order tables. They stay visible, read only.
 - Formula version is not recorded on each posting.
 - WordPress write endpoints are not built. Read endpoints stay closed until the owner adds the key.
+
+## Merge and restore plan (prepared, NOT executed)
+
+Facts checked on 16 Dec 2026:
+- Repository: faruq05/edgy-outfit-finance-hub (the only repo for this work).
+- V1 restore point: `main` at commit 150aa61 (the V1 source and its deployment configuration).
+- V2 branch: `claude/project-thread-j5g5qn` at 6ebd7dc. It is 26 commits ahead of `main`, and `main` has none
+  that the V2 branch lacks. So V2 is a fast-forward of `main`.
+- A dry-run merge of V2 into main has no conflicts. Local tests (143) and the production build pass on V2.
+- Nothing has been pushed to `main`, and nothing has been deployed.
+
+Steps, in order, once Omor gives explicit go-ahead:
+1. Back up V1's production database with `scripts/backup-db.sh`. Verify the dump with `pg_restore --list`.
+   Record the UTC time as BACKUP TIME in this file. Keep the backup outside the repo.
+2. Keep the V1 restore point: tag `v1-restore` on 150aa61 and push the tag. Do not delete it.
+3. Products: Omor confirms whether products should exist. Restore them first if they should.
+4. Merge: fast-forward `main` to 6ebd7dc. Do not force-push. Keep `claude/project-thread-j5g5qn`.
+5. Deploy `main` to the production host. Set the V2 Supabase variables there. The service-role key stays
+   server-side only.
+6. Verify the live site: sign in, dashboard, reports balance, one order with a payment, commission, shareholders.
+7. If V2 fails: redeploy commit 150aa61 (the `v1-restore` tag) on the host. The V1 database is restored from
+   the backup in step 1. The V2 reset is reversed with `deploy/v2-reset-rollback.sql` only if needed.
