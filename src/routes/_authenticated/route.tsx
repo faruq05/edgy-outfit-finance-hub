@@ -164,7 +164,7 @@ function Layout() {
     <div className="flex min-h-screen bg-background">
       <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar p-4 lg:flex">
         <Brand />
-        <div className="mt-6 flex-1 overflow-y-auto">{nav}</div>
+        <div className="no-scrollbar mt-6 flex-1 overflow-y-auto">{nav}</div>
       </aside>
       {open && (
         <div
@@ -172,7 +172,7 @@ function Layout() {
           onClick={() => setOpen(false)}
         >
           <aside
-            className="h-full w-64 animate-in slide-in-from-left duration-300 overflow-y-auto border-r border-sidebar-border bg-sidebar p-4"
+            className="no-scrollbar h-full w-64 animate-in slide-in-from-left duration-300 overflow-y-auto border-r border-sidebar-border bg-sidebar p-4"
             onClick={(e) => e.stopPropagation()}
           >
             <Brand />
@@ -211,7 +211,7 @@ function Layout() {
             </Button>
           </div>
         </header>
-        <main className="mx-auto w-full max-w-7xl flex-1 p-4 md:p-8">
+        <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 overflow-x-clip p-4 md:p-8">
           {roles.isLoading ? (
             <p className="text-muted-foreground">Loading…</p>
           ) : myRoles.length === 0 ? (
