@@ -1,6 +1,25 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Settings } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import {
+  Boxes,
+  Contact,
+  HandCoins,
+  Landmark,
+  Package,
+  PackagePlus,
+  Percent,
+  Printer,
+  Receipt,
+  Settings,
+  Shirt,
+  ShoppingBag,
+  TrendingUp,
+  Users,
+  Wallet,
+  ArrowRight,
+  type LucideIcon,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -274,142 +293,113 @@ function useModuleData() {
 
 type D = NonNullable<ReturnType<typeof useModuleData>["data"]>;
 
-function Stat({
-  label,
-  value,
-  tone,
-}: {
+/** One tile per module: label, icon, one number, and a link to its tab. */
+const TILES: {
+  id: ModuleId;
   label: string;
-  value: string;
-  tone?: "money" | "qty" | "status" | undefined;
-}) {
-  const color =
-    tone === "money"
-      ? "text-primary"
-      : tone === "status"
-        ? "text-muted-foreground"
-        : "text-foreground";
-  return (
-    <div className="flex items-baseline justify-between gap-3 py-1 text-sm">
-      <span className="text-muted-foreground">{label}</span>
-      <span className={"font-medium tabular-nums " + color}>{value}</span>
-    </div>
-  );
-}
-
-const cardBody = (
-  d: D,
-): Record<
-  ModuleId,
-  { stats: { label: string; value: string; tone?: "money" | "qty" | "status" | undefined }[] }
-> => ({
-  products: {
-    stats: [
-      { label: "Total products", value: count(d.products.total), tone: "qty" },
-      { label: "Total SKUs", value: count(d.products.skus), tone: "qty" },
-      { label: "Active products", value: count(d.products.active), tone: "qty" },
-    ],
+  icon: LucideIcon;
+  to: string;
+  value: (d: D) => string;
+}[] = [
+  {
+    id: "products",
+    label: "Products",
+    icon: Shirt,
+    to: "/products",
+    value: (d) => count(d.products.total) + " products",
   },
-  inventory: {
-    stats: [
-      { label: "Stock quantity (pcs)", value: count(d.inventory.pieces), tone: "qty" },
-      { label: "Inventory value", value: money(d.inventory.value), tone: "money" },
-      { label: "Low-stock products", value: count(d.inventory.low), tone: "status" },
-    ],
+  {
+    id: "inventory",
+    label: "Inventory",
+    icon: Boxes,
+    to: "/products",
+    value: (d) => money(d.inventory.value),
   },
-  orders: {
-    stats: [
-      { label: "Total orders", value: count(d.orders.total), tone: "qty" },
-      { label: "Delivered", value: count(d.orders.delivered), tone: "qty" },
-      { label: "Pending", value: count(d.orders.pending), tone: "status" },
-      { label: "Cancelled", value: count(d.orders.cancelled), tone: "status" },
-      { label: "Returned", value: count(d.orders.returned), tone: "status" },
-    ],
+  {
+    id: "orders",
+    label: "Orders",
+    icon: ShoppingBag,
+    to: "/orders",
+    value: (d) => count(d.orders.total) + " orders",
   },
-  sales: {
-    stats: [
-      { label: "Today", value: money(d.sales.today), tone: "money" },
-      { label: "This month", value: money(d.sales.month), tone: "money" },
-      { label: "This year", value: money(d.sales.year), tone: "money" },
-    ],
+  {
+    id: "sales",
+    label: "Sales this year",
+    icon: TrendingUp,
+    to: "/reports",
+    value: (d) => money(d.sales.year),
   },
-  customers: {
-    stats: [
-      { label: "Total customers", value: count(d.customers.total), tone: "qty" },
-      { label: "Active (last 90 days)", value: count(d.customers.active), tone: "qty" },
-      { label: "Outstanding dues", value: money(d.customers.dues), tone: "money" },
-    ],
+  {
+    id: "customers",
+    label: "Customers",
+    icon: Contact,
+    to: "/customers",
+    value: (d) => count(d.customers.total) + " customers",
   },
-  purchases: {
-    stats: [
-      { label: "Purchase records", value: count(d.purchases.rows), tone: "qty" },
-      { label: "Quantity (pcs)", value: count(d.purchases.qty), tone: "qty" },
-      { label: "Purchase value", value: money(d.purchases.value), tone: "money" },
-    ],
+  {
+    id: "purchases",
+    label: "Purchases",
+    icon: PackagePlus,
+    to: "/purchases",
+    value: (d) => money(d.purchases.value),
   },
-  supplies: {
-    stats: [
-      { label: "Available quantity", value: count(d.supplies.qty), tone: "qty" },
-      { label: "Supplies value", value: money(d.supplies.value), tone: "money" },
-    ],
+  {
+    id: "supplies",
+    label: "Supplies",
+    icon: Package,
+    to: "/purchases",
+    value: (d) => money(d.supplies.value),
   },
-  assets: {
-    stats: [
-      { label: "Assets", value: count(d.assets.total), tone: "qty" },
-      { label: "In use", value: count(d.assets.active), tone: "qty" },
-      { label: "Net book value", value: money(d.assets.nbv), tone: "money" },
-    ],
+  {
+    id: "assets",
+    label: "Fixed assets (NBV)",
+    icon: Landmark,
+    to: "/assets",
+    value: (d) => money(d.assets.nbv),
   },
-  dtf: {
-    stats: [
-      { label: "Available quantity", value: count(d.dtf.qty), tone: "qty" },
-      { label: "Inventory value", value: money(d.dtf.value), tone: "money" },
-      { label: "Direct sales (count)", value: count(d.dtf.salesCount), tone: "qty" },
-      { label: "Direct sales revenue", value: money(d.dtf.salesRevenue), tone: "money" },
-    ],
+  {
+    id: "dtf",
+    label: "DTF inventory",
+    icon: Printer,
+    to: "/dtf",
+    value: (d) => money(d.dtf.value),
   },
-  expenses: {
-    stats: [
-      { label: "Today", value: money(d.expenses.today), tone: "money" },
-      { label: "This month", value: money(d.expenses.month), tone: "money" },
-      { label: "This year", value: money(d.expenses.year), tone: "money" },
-    ],
+  {
+    id: "expenses",
+    label: "Expenses this year",
+    icon: Receipt,
+    to: "/expenses",
+    value: (d) => money(d.expenses.year),
   },
-  cash: {
-    stats: [
-      { label: "Available cash (excl. courier)", value: money(d.cash.available), tone: "money" },
-      { label: "Bank", value: money(d.cash.bank), tone: "money" },
-      {
-        label: "bKash / Nagad / Rocket",
-        value: money(d.cash.bkash + d.cash.nagad + d.cash.rocket),
-        tone: "money",
-      },
-      { label: "Courier COD held", value: money(d.cash.courier), tone: "status" },
-    ],
+  {
+    id: "cash",
+    label: "Available cash",
+    icon: Wallet,
+    to: "/accounts",
+    value: (d) => money(d.cash.available),
   },
-  dues: {
-    stats: [
-      { label: "Customer receivables", value: money(d.dues.receivable), tone: "money" },
-      { label: "Supplier payables", value: money(d.dues.supplier), tone: "money" },
-      { label: "Outstanding loans", value: money(d.dues.loans), tone: "money" },
-    ],
+  {
+    id: "dues",
+    label: "Customer receivables",
+    icon: HandCoins,
+    to: "/dues",
+    value: (d) => money(d.dues.receivable),
   },
-  commission: {
-    stats: [
-      { label: "Total earned", value: money(d.commission.earned), tone: "money" },
-      { label: "Withdrawn", value: money(d.commission.withdrawn), tone: "money" },
-      { label: "Outstanding", value: money(d.commission.outstanding), tone: "money" },
-      { label: "Active people", value: count(d.commission.people), tone: "qty" },
-    ],
+  {
+    id: "commission",
+    label: "Commission outstanding",
+    icon: Percent,
+    to: "/commission",
+    value: (d) => money(d.commission.outstanding),
   },
-  shareholders: {
-    stats: [
-      { label: "Active shareholders", value: count(d.shareholders.total), tone: "qty" },
-      { label: "Issued shares (%)", value: d.shareholders.issued.toFixed(2) + "%", tone: "qty" },
-      { label: "Business valuation", value: money(d.shareholders.valuation), tone: "money" },
-    ],
+  {
+    id: "shareholders",
+    label: "Business valuation",
+    icon: Users,
+    to: "/shareholders",
+    value: (d) => money(d.shareholders.valuation),
   },
-});
+];
 
 function ModuleSettings({
   isOn,
@@ -421,15 +411,20 @@ function ModuleSettings({
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm" aria-label="Dashboard settings">
-          <Settings className="h-4 w-4 mr-1" /> Customise
+        <Button
+          variant="outline"
+          size="icon"
+          aria-label="Customise dashboard cards"
+          title="Customise dashboard cards"
+        >
+          <Settings className="h-4 w-4" />
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Dashboard cards</DialogTitle>
           <DialogDescription>
-            Choose which module cards appear. Hiding a card does not change its module.
+            Choose which cards appear. Hiding a card does not change its module.
           </DialogDescription>
         </DialogHeader>
         <ul className="space-y-2">
@@ -449,39 +444,47 @@ function ModuleSettings({
   );
 }
 
-/** Top section: greeting, then module overview cards the user can switch on or off. */
+/** Top section: one greeting, a settings cog, then the module tiles. */
 export function DashboardModules() {
   const q = useModuleData();
   const { isOn, setOn } = useDashboardVisibility();
   const hour = new Date().getHours();
   const greet = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
-  const bodies = useMemo(() => (q.data ? cardBody(q.data) : null), [q.data]);
 
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-semibold">{greet}</h2>
-          <p className="text-sm text-muted-foreground">
+          <h1 className="text-2xl font-semibold">{greet}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
             Your business position, upcoming deadlines, and quick actions.
           </p>
         </div>
         <ModuleSettings isOn={isOn} setOn={setOn} />
       </div>
       {q.isError ? <p className="text-sm text-destructive">{(q.error as Error).message}</p> : null}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {MODULES.filter((m) => isOn(m.id)).map((m) => (
-          <article key={m.id} className="rounded-lg border bg-card p-4 text-card-foreground">
-            <h3 className="mb-2 text-sm font-semibold">{m.title}</h3>
-            {bodies ? (
-              bodies[m.id].stats.map((s) => (
-                <Stat key={s.label} label={s.label} value={s.value} tone={s.tone} />
-              ))
-            ) : (
-              <p className="text-sm text-muted-foreground">Loading…</p>
-            )}
-          </article>
-        ))}
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+        {TILES.filter((t) => isOn(t.id)).map((t) => {
+          const Icon = t.icon;
+          return (
+            <Link
+              key={t.id}
+              to={t.to}
+              className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4 text-card-foreground transition-colors hover:bg-accent"
+            >
+              <div className="flex items-center justify-between text-muted-foreground">
+                <span className="text-xs font-medium uppercase tracking-wide">{t.label}</span>
+                <Icon className="h-4 w-4" aria-hidden />
+              </div>
+              <div className="text-lg font-semibold tabular-nums">
+                {q.data ? t.value(q.data) : "…"}
+              </div>
+              <div className="mt-auto flex items-center gap-1 text-xs text-primary">
+                Open <ArrowRight className="h-3 w-3" aria-hidden />
+              </div>
+            </Link>
+          );
+        })}
       </div>
     </section>
   );
