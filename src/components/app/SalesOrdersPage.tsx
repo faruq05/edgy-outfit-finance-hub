@@ -329,7 +329,9 @@ function OrderEditor({
     note: order?.note ?? "",
   });
   // A new order starts with one product line ready to fill in.
-  const [items, setItems] = useState<Line[]>(() => (order ? [] : [{ key: crypto.randomUUID(), product_name: "", qty: "1", unit_price: "0" }]));
+  const [items, setItems] = useState<Line[]>(() =>
+    order ? [] : [{ key: crypto.randomUUID(), product_name: "", qty: "1", unit_price: "0" }],
+  );
   const [packs, setPacks] = useState<PackLine[]>([]);
   const [loaded, setLoaded] = useState(!order);
 
@@ -810,6 +812,29 @@ function OrderDetail({
       ),
   });
 
+  const [refundAmount, setRefundAmount] = useState("");
+  const [refundOn, setRefundOn] = useState(today());
+  const [refundAccount, setRefundAccount] = useState("1000");
+  const [refundNote, setRefundNote] = useState("");
+  const refunds = useQuery({
+    queryKey: ["table", "__sales_refunds", order.id],
+    queryFn: async () =>
+      (
+        await selectAll<{
+          id: string;
+          order_id: string;
+          refunded_on: string;
+          amount: number;
+          account_code: string;
+          note: string | null;
+        }>("sales_order_refunds")
+      )
+        .filter((r) => r.order_id === order.id)
+        .sort((a, b) => a.refunded_on.localeCompare(b.refunded_on)),
+    enabled: isAdmin,
+  });
+  const canRefund = isAdmin && (order.status === "Returned" || order.status === "Cancelled");
+
   async function run(label: string, p: PromiseLike<Res>, after?: () => void) {
     setBusy(true);
     const res = await p;
@@ -848,6 +873,25 @@ function OrderDetail({
       "Void payment",
       db.rpc("sales_void_payment", { _payment: p.id, _reason: reason.trim() }),
       () => payments.refetch(),
+    );
+  }
+
+  async function recordRefund(e: FormEvent) {
+    e.preventDefault();
+    await run(
+      "Refund",
+      db.rpc("sales_record_refund", {
+        _order: order.id,
+        _amount: num(refundAmount),
+        _refunded_on: refundOn,
+        _account: refundAccount,
+        _note: refundNote.trim(),
+      }),
+      () => {
+        setRefundAmount("");
+        setRefundNote("");
+        refunds.refetch();
+      },
     );
   }
 
@@ -957,6 +1001,79 @@ function OrderDetail({
             </tbody>
           </table>
         </section>
+
+        {order.status === "Returned" ||
+        order.status === "Cancelled" ||
+        (refunds.data ?? []).length ? (
+          <section className="space-y-2">
+            <h3 className="text-sm font-semibold">Refunds to customer</h3>
+            <p className="text-xs text-muted-foreground">
+              Refunds come from the customer advance held for this order. The order must be Returned
+              or Cancelled. Returning an order restores its stock.
+            </p>
+            {(refunds.data ?? []).length ? (
+              <table className="w-full text-sm">
+                <tbody>
+                  {(refunds.data ?? []).map((r) => (
+                    <tr key={r.id} className="border-t">
+                      <td className="py-1">{r.refunded_on}</td>
+                      <td>
+                        {PAY_ACCOUNTS.find((a) => a.code === r.account_code)?.label ??
+                          r.account_code}
+                      </td>
+                      <td>{r.note ?? "—"}</td>
+                      <td className="text-right">{money(r.amount)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <p className="text-sm text-muted-foreground">No refunds yet.</p>
+            )}
+            {canRefund ? (
+              <form
+                onSubmit={recordRefund}
+                className="grid gap-2 md:grid-cols-5 items-center border-t pt-3"
+              >
+                <Input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  placeholder="Amount (BDT)"
+                  value={refundAmount}
+                  onChange={(e) => setRefundAmount(e.target.value)}
+                  required
+                />
+                <Input
+                  type="date"
+                  value={refundOn}
+                  onChange={(e) => setRefundOn(e.target.value)}
+                  required
+                />
+                <select
+                  className={selectClass}
+                  value={refundAccount}
+                  onChange={(e) => setRefundAccount(e.target.value)}
+                >
+                  {PAY_ACCOUNTS.map((a) => (
+                    <option key={a.code} value={a.code}>
+                      {a.label}
+                    </option>
+                  ))}
+                </select>
+                <Input
+                  placeholder="Reason (required)"
+                  value={refundNote}
+                  onChange={(e) => setRefundNote(e.target.value)}
+                  required
+                />
+                <Button type="submit" disabled={busy}>
+                  Record refund
+                </Button>
+              </form>
+            ) : null}
+          </section>
+        ) : null}
 
         <section className="space-y-2">
           <h3 className="text-sm font-semibold">Payments</h3>
