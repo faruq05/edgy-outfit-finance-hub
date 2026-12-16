@@ -134,6 +134,7 @@ function useModuleData() {
         commission,
         shareholders,
         expenses,
+        legacyOrders,
       ] = await Promise.all([
         table<{ id: string; name: string; sku: string | null }>("products", "id, name, sku"),
         table<{ product_name: string; pieces: number; amount: number }>(
@@ -176,7 +177,29 @@ function useModuleData() {
           "id, share_pct, active",
         ),
         table<{ amount: number; expense_date: string }>("expenses", "amount, expense_date"),
+        // Orders entered before the upgrade (the Excel import writes here). They count on the cards too.
+        table<{
+          order_no: string;
+          status: string;
+          order_date: string;
+          customer_name: string | null;
+          product_name: string;
+          qty: number;
+        }>("orders", "order_no, status, order_date, customer_name, product_name, qty"),
       ]);
+
+      // Every order on the cards: new sales orders plus orders before the upgrade.
+      const allOrders = [
+        ...orders.map((o) => ({ status: o.status, order_date: o.order_date, customer: o.customer_id })),
+        ...legacyOrders.map((o) => ({
+          status: o.status,
+          order_date: o.order_date,
+          customer: o.customer_name?.trim().toLowerCase() || null,
+        })),
+      ];
+      const legacyCustomers = new Set(
+        legacyOrders.map((o) => o.customer_name?.trim().toLowerCase()).filter(Boolean),
+      ).size;
 
       // Product stock = bought pieces minus pieces on delivered orders, by product name.
       const deliveredIds = new Set(orders.filter((o) => o.status === "Delivered").map((o) => o.id));
@@ -186,19 +209,22 @@ function useModuleData() {
       for (const i of items)
         if (deliveredIds.has(i.order_id))
           stock.set(i.product_name, (stock.get(i.product_name) ?? 0) - n(i.qty));
+      for (const o of legacyOrders)
+        if (o.status === "Delivered")
+          stock.set(o.product_name, (stock.get(o.product_name) ?? 0) - n(o.qty));
       const stockValues = [...stock.values()];
       const piecesInStock = stockValues.reduce((s, v) => s + Math.max(v, 0), 0);
       const lowStock = stockValues.filter((v) => v > 0 && v <= LOW_STOCK).length;
       const activeProducts = products.filter((p) => n(stock.get(p.name)) > 0).length;
 
-      const orderCount = (s: string) => orders.filter((o) => o.status === s).length;
+      const orderCount = (s: string) => allOrders.filter((o) => o.status === s).length;
       const recent = new Date();
       recent.setDate(recent.getDate() - 90);
       const recentIso = recent.toISOString().slice(0, 10);
       const activeCustomers = new Set(
-        orders.filter((o) => o.order_date >= recentIso && o.customer_id).map((o) => o.customer_id),
+        allOrders.filter((o) => o.order_date >= recentIso && o.customer).map((o) => o.customer),
       ).size;
-      const todayCount = orders.filter((o) => o.order_date === today).length;
+      const todayCount = allOrders.filter((o) => o.order_date === today).length;
 
       const purchaseValue =
         invPurch.reduce((s, p) => s + n(p.amount), 0) +
@@ -222,7 +248,7 @@ function useModuleData() {
         },
         inventory: { pieces: piecesInStock, value: pick(b, ["1200"]), low: lowStock },
         orders: {
-          total: orders.length,
+          total: allOrders.length,
           delivered: orderCount("Delivered"),
           pending:
             orderCount("Pending") +
@@ -238,7 +264,7 @@ function useModuleData() {
           month: salesOf(monthBal.data ?? []),
           year: salesOf(yearBal.data ?? []),
         },
-        customers: { total: customers.length, active: activeCustomers, dues: pick(b, ["1100"]) },
+        customers: { total: customers.length + legacyCustomers, active: activeCustomers, dues: pick(b, ["1100"]) },
         purchases: { rows: purchaseRows, qty: purchaseQty, value: purchaseValue },
         supplies: {
           qty: supplies.reduce((s, x) => s + n(x.quantity), 0),
