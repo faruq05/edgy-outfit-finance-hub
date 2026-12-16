@@ -3,7 +3,8 @@
 --
 -- Mapping (no change to the Dues page is needed):
 --   Receivable, money moved at start (we lent cash):  Dr 1100 Accounts Receivable; Cr the wallet
---   Receivable, no money moved (opening balance):     Dr 1100 Accounts Receivable; Cr 3200 Retained Earnings (opening equity)
+--   Receivable, no money moved, dated before 01 Jan 2027 (opening balance): Dr 1100; Cr 3200 Retained Earnings (opening equity)
+--   Receivable, no money moved, dated 01 Jan 2027 or later (e.g. a refund owed to us): Dr 1100; Cr 4900 Sales Discount (contra-revenue)
 --   Payable, money moved at start (we borrowed cash): Dr the wallet; Cr 2100 Loan Payable
 --   Payable, no money moved (opening balance):        Dr 3200 Retained Earnings (opening equity); Cr 2000 Supplier Payable
 --   Settlement of a receivable: Dr the wallet; Cr 1100.  Settlement of a payable: Dr 2100 or 2000; Cr the wallet.
@@ -116,7 +117,7 @@ begin
     perform public.due_post(new.id, 'principal',
       'due-principal:' || new.id::text || ':' || _state.step::text, new.due_created,
       case when new.due_type = 'Receivable' then '1100' when new.money_moved then _cash else '3200' end,
-      case when new.due_type = 'Receivable' then (case when new.money_moved then _cash else '3200' end)
+      case when new.due_type = 'Receivable' then (case when new.money_moved then _cash when new.due_created < date '2027-01-01' then '3200' else '4900' end)
            when new.money_moved then '2100' else '2000' end,
       _amount, 'Due: ' || coalesce(new.person, ''));
   end if;

@@ -132,7 +132,7 @@ export function useDueColumns(): Computed<Row>[] {
   const { data } = useFinance();
   return useMemo(() => {
     if (!data) return [];
-    const byId = new Map(dueRows(data.dues, data.settings).map((d) => [d.id, d]));
+    const byId = new Map(dueRows(data.dues).map((d) => [d.id, d]));
     return [
       money("Balance", (r) => byId.get(r.id)?.balance),
       plain("Status", (r) => byId.get(r.id)?.status),

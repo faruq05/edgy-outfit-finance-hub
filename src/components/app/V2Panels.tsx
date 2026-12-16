@@ -96,6 +96,7 @@ export function PayablesBlock() {
     { label: "Loans payable (2100)", value: -ledgerSum(rows, ["2100"]) },
     { label: "External commission payable (2200)", value: -ledgerSum(rows, ["2200"]) },
     { label: "Owner commission payable (2210)", value: -ledgerSum(rows, ["2210"]) },
+    { label: "Expenses payable (2050)", value: -ledgerSum(rows, ["2050"]) },
   ];
   const duesTotal = (dues.data ?? []).reduce((s, d) => s + Number(d.amount) - Number(d.settled), 0);
   return (

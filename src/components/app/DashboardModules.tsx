@@ -85,7 +85,9 @@ const money = (v: number) => {
 const count = (v: number) => v.toLocaleString("en-US");
 const isoToday = () => new Date().toISOString().slice(0, 10);
 const monthStart = () => isoToday().slice(0, 8) + "01";
-const yearStart = () => isoToday().slice(0, 4) + "-01-01";
+/** Reporting year: the year the cards show. Defaults to 2027, the year the dummy data is dated. */
+const DEFAULT_YEAR = 2027;
+const YEARS = [2026, 2027, 2028, 2029, 2030];
 
 type Bal = { code: string; net_debit: number };
 type Res<T> = { data: T | null; error: { message: string } | null };
@@ -105,16 +107,17 @@ async function table<T>(name: string, cols: string): Promise<T[]> {
 }
 
 /** Every number on the dashboard cards, from the tables and the ledger. */
-function useModuleData() {
+function useModuleData(year: number) {
   return useQuery({
-    queryKey: ["dashboard", "modules"],
+    queryKey: ["dashboard", "modules", year],
     queryFn: async () => {
       const today = isoToday();
+      // All-time covers every posted entry, dated before or after today.
       const [allBal, todayBal, monthBal, yearBal] = await Promise.all([
-        rpc<Bal[]>("ledger_balances_between", { _from: "2000-01-01", _to: today }),
+        rpc<Bal[]>("ledger_balances_between", { _from: "1900-01-01", _to: "2999-12-31" }),
         rpc<Bal[]>("ledger_balances_between", { _from: today, _to: today }),
         rpc<Bal[]>("ledger_balances_between", { _from: monthStart(), _to: today }),
-        rpc<Bal[]>("ledger_balances_between", { _from: yearStart(), _to: today }),
+        rpc<Bal[]>("ledger_balances_between", { _from: `${year}-01-01`, _to: `${year}-12-31` }),
       ]);
       for (const r of [allBal, todayBal, monthBal, yearBal])
         if (r.error) throw new Error(r.error.message);
@@ -134,6 +137,7 @@ function useModuleData() {
         commission,
         shareholders,
         expenses,
+        legacyOrders,
       ] = await Promise.all([
         table<{ id: string; name: string; sku: string | null }>("products", "id, name, sku"),
         table<{ product_name: string; pieces: number; amount: number }>(
@@ -176,7 +180,37 @@ function useModuleData() {
           "id, share_pct, active",
         ),
         table<{ amount: number; expense_date: string }>("expenses", "amount, expense_date"),
+        // Orders entered before the upgrade (the Excel import writes here). They count on the cards too.
+        table<{
+          order_no: string;
+          status: string;
+          order_date: string;
+          customer_name: string | null;
+          product_name: string;
+          qty: number;
+        }>("orders", "order_no, status, order_date, customer_name, product_name, qty"),
       ]);
+
+      // Orders before the upgrade that are not yet in sales_orders (same order_no = same order).
+      const salesOrderNos = new Set(orders.map((o) => o.order_no));
+      const legacyOnly = legacyOrders.filter((o) => !salesOrderNos.has(o.order_no));
+
+      // Every order on the cards: new sales orders plus orders before the upgrade.
+      const allOrders = [
+        ...orders.map((o) => ({
+          status: o.status,
+          order_date: o.order_date,
+          customer: o.customer_id,
+        })),
+        ...legacyOnly.map((o) => ({
+          status: o.status,
+          order_date: o.order_date,
+          customer: o.customer_name?.trim().toLowerCase() || null,
+        })),
+      ];
+      const legacyCustomers = new Set(
+        legacyOnly.map((o) => o.customer_name?.trim().toLowerCase()).filter(Boolean),
+      ).size;
 
       // Product stock = bought pieces minus pieces on delivered orders, by product name.
       const deliveredIds = new Set(orders.filter((o) => o.status === "Delivered").map((o) => o.id));
@@ -186,19 +220,22 @@ function useModuleData() {
       for (const i of items)
         if (deliveredIds.has(i.order_id))
           stock.set(i.product_name, (stock.get(i.product_name) ?? 0) - n(i.qty));
+      for (const o of legacyOnly)
+        if (o.status === "Delivered")
+          stock.set(o.product_name, (stock.get(o.product_name) ?? 0) - n(o.qty));
       const stockValues = [...stock.values()];
       const piecesInStock = stockValues.reduce((s, v) => s + Math.max(v, 0), 0);
       const lowStock = stockValues.filter((v) => v > 0 && v <= LOW_STOCK).length;
       const activeProducts = products.filter((p) => n(stock.get(p.name)) > 0).length;
 
-      const orderCount = (s: string) => orders.filter((o) => o.status === s).length;
+      const orderCount = (s: string) => allOrders.filter((o) => o.status === s).length;
       const recent = new Date();
       recent.setDate(recent.getDate() - 90);
       const recentIso = recent.toISOString().slice(0, 10);
       const activeCustomers = new Set(
-        orders.filter((o) => o.order_date >= recentIso && o.customer_id).map((o) => o.customer_id),
+        allOrders.filter((o) => o.order_date >= recentIso && o.customer).map((o) => o.customer),
       ).size;
-      const todayCount = orders.filter((o) => o.order_date === today).length;
+      const todayCount = allOrders.filter((o) => o.order_date === today).length;
 
       const purchaseValue =
         invPurch.reduce((s, p) => s + n(p.amount), 0) +
@@ -222,7 +259,7 @@ function useModuleData() {
         },
         inventory: { pieces: piecesInStock, value: pick(b, ["1200"]), low: lowStock },
         orders: {
-          total: orders.length,
+          total: allOrders.length,
           delivered: orderCount("Delivered"),
           pending:
             orderCount("Pending") +
@@ -238,7 +275,11 @@ function useModuleData() {
           month: salesOf(monthBal.data ?? []),
           year: salesOf(yearBal.data ?? []),
         },
-        customers: { total: customers.length, active: activeCustomers, dues: pick(b, ["1100"]) },
+        customers: {
+          total: customers.length + legacyCustomers,
+          active: activeCustomers,
+          dues: pick(b, ["1100"]),
+        },
         purchases: { rows: purchaseRows, qty: purchaseQty, value: purchaseValue },
         supplies: {
           qty: supplies.reduce((s, x) => s + n(x.quantity), 0),
@@ -307,10 +348,11 @@ const TILES: {
   {
     id: "products",
     label: "Products",
-    hint: "Products list",
+    hint: "Active = stock above zero",
     icon: Shirt,
     to: "/products",
-    value: (d) => count(d.products.total) + " products",
+    value: (d) =>
+      `${count(d.products.active)} active · ${count(d.products.total - d.products.active)} inactive`,
   },
   {
     id: "inventory",
@@ -463,7 +505,8 @@ function ModuleSettings({
 
 /** Top section: one greeting, a settings cog, then the module tiles. */
 export function DashboardModules() {
-  const q = useModuleData();
+  const [year, setYear] = useState(DEFAULT_YEAR);
+  const q = useModuleData(year);
   const navigate = useNavigate();
   const { isOn, setOn } = useDashboardVisibility();
   const hour = new Date().getHours();
@@ -478,7 +521,24 @@ export function DashboardModules() {
             Your business position, upcoming deadlines, and quick actions.
           </p>
         </div>
-        <ModuleSettings isOn={isOn} setOn={setOn} />
+        <div className="flex items-center gap-2">
+          <label className="text-sm text-muted-foreground" htmlFor="reporting-year">
+            Reporting year
+          </label>
+          <select
+            id="reporting-year"
+            className="rounded-md border bg-background px-2 py-1 text-sm"
+            value={year}
+            onChange={(e) => setYear(Number(e.target.value))}
+          >
+            {YEARS.map((y) => (
+              <option key={y} value={y}>
+                {y}
+              </option>
+            ))}
+          </select>
+          <ModuleSettings isOn={isOn} setOn={setOn} />
+        </div>
       </div>
       {q.isError ? <p className="text-sm text-destructive">{(q.error as Error).message}</p> : null}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">

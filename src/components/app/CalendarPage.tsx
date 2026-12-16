@@ -95,10 +95,7 @@ export function CalendarPage() {
     });
   }
 
-  for (const due of dueRows(
-    finance.data?.dues ?? [],
-    finance.data?.settings ?? null,
-  )) {
+  for (const due of dueRows(finance.data?.dues ?? [])) {
     if (!due.due_date) continue;
 
     events.push({

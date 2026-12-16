@@ -98,16 +98,12 @@ export interface DueRow {
   virtual?: boolean;
 }
 
-export function dueRows(dues: Due[], settings: BusinessSettings | null): DueRow[] {
+export function dueRows(dues: Due[]): DueRow[] {
   const rows: DueRow[] = [];
   const add = (r: Omit<DueRow, "balance" | "status">) => {
     const balance = r.amount - r.settled;
     rows.push({ ...r, balance, status: r.amount > 0 && balance <= 0 ? "Settled" : "Open" });
   };
-  if (settings && n(settings.receivable_opening) !== 0)
-    add({ id: "opening-recv", person: "OLD DUES (from Opening)", due_type: "Receivable", amount: n(settings.receivable_opening), money_moved: false, wallet: null, settled: 0, due_date: null, virtual: true });
-  if (settings && n(settings.payable_opening) !== 0)
-    add({ id: "opening-pay", person: "OLD PAYABLE (from Opening)", due_type: "Payable", amount: n(settings.payable_opening), money_moved: false, wallet: null, settled: 0, due_date: null, virtual: true });
   for (const d of dues)
     add({ id: d.id, person: d.person, due_type: d.due_type, amount: n(d.amount), money_moved: d.money_moved, wallet: d.wallet, settled: n(d.settled), due_date: d.due_date });
   return rows;
@@ -131,7 +127,7 @@ export interface WalletCalc {
 
 export function walletCalcs(d: FinanceData): WalletCalc[] {
   const oc = orderCalcs(d);
-  const dues = dueRows(d.dues, d.settings);
+  const dues = dueRows(d.dues);
   return [...d.wallets]
     .sort((a, b) => a.sort - b.sort)
     .map((w) => {
@@ -238,19 +234,18 @@ export function monthlyTable(d: FinanceData, start: Date, months = 12) {
 
 export function summary(d: FinanceData, today = new Date()) {
   const oc = orderCalcs(d);
-  const s = d.settings;
   const wallets = walletCalcs(d);
   const totalCash = wallets.reduce((a, w) => a + w.balance, 0);
-  const dues = dueRows(d.dues, s);
+  const dues = dueRows(d.dues);
   const receivableDues = dues.filter((r) => r.due_type === "Receivable").reduce((a, r) => a + r.balance, 0);
   const pendingOrders = oc.reduce((a, r) => a + r.calc.pending, 0);
   const receivable = receivableDues + pendingOrders;
   const payable = dues.filter((r) => r.due_type === "Payable").reduce((a, r) => a + r.balance, 0);
   const soldCost = oc.filter((r) => r.order.status === "Delivered").reduce((a, r) => a + r.calc.productCost, 0);
-  const inventoryValue = n(s?.inventory_opening) + d.inventory.reduce((a, r) => a + n(r.amount), 0) - soldCost;
+  const inventoryValue = d.inventory.reduce((a, r) => a + n(r.amount), 0) - soldCost;
   const accessoriesValue =
-    n(s?.accessories_opening) + d.accessories.reduce((a, r) => a + n(r.qty) * n(r.rate), 0) - d.orders.reduce((a, o) => a + n(o.packaging_cost), 0);
-  const assetsValue = n(s?.assets_opening) + d.assets.reduce((a, r) => a + n(r.qty) * n(r.rate), 0);
+    d.accessories.reduce((a, r) => a + n(r.qty) * n(r.rate), 0) - d.orders.reduce((a, o) => a + n(o.packaging_cost), 0);
+  const assetsValue = d.assets.reduce((a, r) => a + n(r.qty) * n(r.rate), 0);
   // Manual valuation items count once they are active and effective; void items never count.
   const todayStr = today.toISOString().slice(0, 10);
   const manualItems = (d.valuationItems ?? []).filter((i) => i.status === "active" && i.effective_date <= todayStr);
@@ -285,7 +280,7 @@ export function summary(d: FinanceData, today = new Date()) {
     orderProfitAll,
     expensesAll,
     netSinceStart,
-    allTimeNet: netSinceStart + n(s?.prior_net_profit),
+    allTimeNet: netSinceStart,
     thisMonth,
     counts: {
       pending: d.orders.filter((o) => o.status === "Pending").length,

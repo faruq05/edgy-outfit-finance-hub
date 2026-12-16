@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Bar,
   BarChart,
@@ -20,7 +20,6 @@ import {
   Download,
   FileText,
   HandCoins,
-  Landmark,
   PackagePlus,
   Plus,
   Receipt,
@@ -98,6 +97,29 @@ function OverviewContent({
   const navigate = useNavigate();
   const { data: session } = useSession();
   const totals = summary(data);
+  // Cash and payables come from the central ledger, so they match the dashboard.
+  const ledger = useQuery({
+    queryKey: ["overview", "ledger-totals"],
+    queryFn: async () => {
+      type LedgerBal = { code: string; net_debit: number };
+      type LedgerRes = { data: LedgerBal[] | null; error: { message: string } | null };
+      type Rpc = (n: string, a: object) => PromiseLike<LedgerRes>;
+      const rpc = (supabase as unknown as { rpc: Rpc }).rpc;
+      const r = await rpc("ledger_balances_between", { _from: "1900-01-01", _to: "2999-12-31" });
+      if (r.error) throw new Error(r.error.message);
+      const rows = r.data ?? [];
+      const sum = (codes: string[]) => {
+        const picked = rows.filter((x) => codes.includes(x.code));
+        return picked.reduce((s, x) => s + Number(x.net_debit ?? 0), 0);
+      };
+      return {
+        cash: sum(["1000", "1010", "1020", "1030", "1040"]),
+        payable: -sum(["2000", "2010", "2050", "2100"]),
+      };
+    },
+  });
+  const ledgerCash = ledger.data?.cash ?? totals.totalCash;
+  const ledgerPayable = ledger.data?.payable ?? totals.payable;
   const months = useMemo(
     () => monthlyTable(data, new Date(`${data.settings?.start_month ?? "2027-01-01"}T00:00:00Z`)),
     [data],
@@ -328,17 +350,10 @@ function OverviewContent({
           </>
         ) : (
           <>
-            <Stat
-              label="Business value"
-              value={fmt(totals.businessValue)}
-              tone="accent"
-              icon={Landmark}
-              hint="Open reports"
-              onClick={() => void navigate({ to: "/reports" })}
-            />
+            {/* Business valuation is shown once, by the Business valuation tile on the dashboard (ledger). */}
             <Stat
               label="Total cash"
-              value={fmt(totals.totalCash)}
+              value={fmt(ledgerCash)}
               icon={Wallet}
               hint="See each account"
               onClick={() => void navigate({ to: "/accounts" })}
@@ -352,7 +367,7 @@ function OverviewContent({
             />
             <Stat
               label="Accounts payable"
-              value={fmt(totals.payable)}
+              value={fmt(ledgerPayable)}
               icon={Banknote}
               hint="Money you owe"
               onClick={() => void navigate({ to: "/dues" })}

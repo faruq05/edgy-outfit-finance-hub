@@ -95,7 +95,6 @@ describe("due status", () => {
   it("tracks part payments and settlement", () => {
     const rows = dueRows(
       [due({ amount: 500, settled: 200 }), due({ amount: 500, settled: 500 })],
-      null,
     );
     expect(rows.map((r) => [r.balance, r.status])).toEqual([
       [300, "Open"],
