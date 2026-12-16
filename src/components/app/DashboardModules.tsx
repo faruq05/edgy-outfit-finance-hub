@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
+import { Stat } from "./CrudPage";
 import {
   Boxes,
   Contact,
@@ -17,7 +18,6 @@ import {
   TrendingUp,
   Users,
   Wallet,
-  ArrowRight,
   type LucideIcon,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -78,8 +78,10 @@ function useDashboardVisibility() {
 }
 
 const n = (v: unknown) => Number(v ?? 0);
-const money = (v: number) =>
-  "৳ " + v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (v: number) => {
+  const x = Math.abs(v) < 0.005 ? 0 : v;
+  return "৳ " + x.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+};
 const count = (v: number) => v.toLocaleString("en-US");
 const isoToday = () => new Date().toISOString().slice(0, 10);
 const monthStart = () => isoToday().slice(0, 8) + "01";
@@ -297,6 +299,7 @@ type D = NonNullable<ReturnType<typeof useModuleData>["data"]>;
 const TILES: {
   id: ModuleId;
   label: string;
+  hint: string;
   icon: LucideIcon;
   to: string;
   value: (d: D) => string;
@@ -304,6 +307,7 @@ const TILES: {
   {
     id: "products",
     label: "Products",
+    hint: "Products list",
     icon: Shirt,
     to: "/products",
     value: (d) => count(d.products.total) + " products",
@@ -311,6 +315,7 @@ const TILES: {
   {
     id: "inventory",
     label: "Inventory",
+    hint: "Stock value",
     icon: Boxes,
     to: "/products",
     value: (d) => money(d.inventory.value),
@@ -318,6 +323,7 @@ const TILES: {
   {
     id: "orders",
     label: "Orders",
+    hint: "All orders",
     icon: ShoppingBag,
     to: "/orders",
     value: (d) => count(d.orders.total) + " orders",
@@ -325,6 +331,7 @@ const TILES: {
   {
     id: "sales",
     label: "Sales this year",
+    hint: "Sales, this year",
     icon: TrendingUp,
     to: "/reports",
     value: (d) => money(d.sales.year),
@@ -332,6 +339,7 @@ const TILES: {
   {
     id: "customers",
     label: "Customers",
+    hint: "Customer list",
     icon: Contact,
     to: "/customers",
     value: (d) => count(d.customers.total) + " customers",
@@ -339,6 +347,7 @@ const TILES: {
   {
     id: "purchases",
     label: "Purchases",
+    hint: "Purchase value",
     icon: PackagePlus,
     to: "/purchases",
     value: (d) => money(d.purchases.value),
@@ -346,6 +355,7 @@ const TILES: {
   {
     id: "supplies",
     label: "Supplies",
+    hint: "Supplies stock",
     icon: Package,
     to: "/purchases",
     value: (d) => money(d.supplies.value),
@@ -353,6 +363,7 @@ const TILES: {
   {
     id: "assets",
     label: "Fixed assets (NBV)",
+    hint: "Net book value",
     icon: Landmark,
     to: "/assets",
     value: (d) => money(d.assets.nbv),
@@ -360,6 +371,7 @@ const TILES: {
   {
     id: "dtf",
     label: "DTF inventory",
+    hint: "DTF stock value",
     icon: Printer,
     to: "/dtf",
     value: (d) => money(d.dtf.value),
@@ -367,6 +379,7 @@ const TILES: {
   {
     id: "expenses",
     label: "Expenses this year",
+    hint: "Expenses, this year",
     icon: Receipt,
     to: "/expenses",
     value: (d) => money(d.expenses.year),
@@ -374,6 +387,7 @@ const TILES: {
   {
     id: "cash",
     label: "Available cash",
+    hint: "Excludes courier COD",
     icon: Wallet,
     to: "/accounts",
     value: (d) => money(d.cash.available),
@@ -381,6 +395,7 @@ const TILES: {
   {
     id: "dues",
     label: "Customer receivables",
+    hint: "Money people owe you",
     icon: HandCoins,
     to: "/dues",
     value: (d) => money(d.dues.receivable),
@@ -388,6 +403,7 @@ const TILES: {
   {
     id: "commission",
     label: "Commission outstanding",
+    hint: "Earned but not withdrawn",
     icon: Percent,
     to: "/commission",
     value: (d) => money(d.commission.outstanding),
@@ -395,6 +411,7 @@ const TILES: {
   {
     id: "shareholders",
     label: "Business valuation",
+    hint: "Assets minus liabilities",
     icon: Users,
     to: "/shareholders",
     value: (d) => money(d.shareholders.valuation),
@@ -447,6 +464,7 @@ function ModuleSettings({
 /** Top section: one greeting, a settings cog, then the module tiles. */
 export function DashboardModules() {
   const q = useModuleData();
+  const navigate = useNavigate();
   const { isOn, setOn } = useDashboardVisibility();
   const hour = new Date().getHours();
   const greet = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
@@ -463,28 +481,17 @@ export function DashboardModules() {
         <ModuleSettings isOn={isOn} setOn={setOn} />
       </div>
       {q.isError ? <p className="text-sm text-destructive">{(q.error as Error).message}</p> : null}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-        {TILES.filter((t) => isOn(t.id)).map((t) => {
-          const Icon = t.icon;
-          return (
-            <Link
-              key={t.id}
-              to={t.to}
-              className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4 text-card-foreground transition-colors hover:bg-accent"
-            >
-              <div className="flex items-center justify-between text-muted-foreground">
-                <span className="text-xs font-medium uppercase tracking-wide">{t.label}</span>
-                <Icon className="h-4 w-4" aria-hidden />
-              </div>
-              <div className="text-lg font-semibold tabular-nums">
-                {q.data ? t.value(q.data) : "…"}
-              </div>
-              <div className="mt-auto flex items-center gap-1 text-xs text-primary">
-                Open <ArrowRight className="h-3 w-3" aria-hidden />
-              </div>
-            </Link>
-          );
-        })}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {TILES.filter((t) => isOn(t.id)).map((t) => (
+          <Stat
+            key={t.id}
+            label={t.label}
+            value={q.data ? t.value(q.data) : "…"}
+            icon={t.icon}
+            hint={t.hint}
+            onClick={() => void navigate({ to: t.to })}
+          />
+        ))}
       </div>
     </section>
   );
