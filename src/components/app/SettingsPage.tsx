@@ -12,7 +12,7 @@ import { HistoryPage, RecordsPage } from "./RecordsPage";
 import { GuidePage } from "./GuidePage";
 import { TeamMembers } from "./TeamMembers";
 
-const tabs = ["Business", "Wallets", "Expense categories", "Team", "Guide"] as const;
+const tabs = ["Business", "Expense categories", "Team", "Guide"] as const;
 type Tab = (typeof tabs)[number];
 
 export function SettingsPage() {
@@ -20,26 +20,20 @@ export function SettingsPage() {
   const roles = useMyRoles();
   const { data: session } = useSession();
   const admin = Boolean(roles.data?.some((row) => row.user_id === session?.user.id && row.role === "admin"));
-  // Opening figures, wallets and the guide are for administrators only (the database enforces it too).
-  const adminOnly: Tab[] = ["Business", "Wallets", "Guide"];
+  // Business settings and the guide are for administrators only (the database enforces it too).
+  const adminOnly: Tab[] = ["Business", "Guide"];
   const visibleTabs = tabs.filter((item) => admin || !adminOnly.includes(item));
   const tab = visibleTabs.includes(selected) ? selected : (visibleTabs[0] ?? "Team");
   return <section className="space-y-6">
     <div>
       <h1 className="text-2xl font-semibold">Settings</h1>
-      <p className="mt-1 text-sm text-muted-foreground">Opening figures, accounts, categories, team access, and report automation.</p>
+      <p className="mt-1 text-sm text-muted-foreground">Business settings, expense categories, team access, and report automation. Wallets are managed in Cash &amp; Accounts.</p>
     </div>
     <div className="flex flex-wrap gap-2 border-b border-border pb-3" role="tablist" aria-label="Settings sections">
       {visibleTabs.map((item) => <Button key={item} type="button" role="tab" aria-selected={tab === item} variant={tab === item ? "default" : "ghost"} onClick={() => setTab(item)}>{item}</Button>)}
     </div>
-    {!admin && !roles.isPending && <p className="text-sm text-muted-foreground">Opening figures and wallets can only be changed by an administrator.</p>}
+    {!admin && !roles.isPending && <p className="text-sm text-muted-foreground">Business settings can only be changed by an administrator.</p>}
     {tab === "Business" && admin && <BusinessSettings />}
-    {tab === "Wallets" && admin && <RecordsPage table="wallets" title="Wallets" fields={[
-      { key: "name", label: "Wallet", type: "text", required: true },
-      { key: "sort", label: "Sort order", type: "number", required: true },
-      { key: "starting_balance", label: "Starting balance (BDT)", type: "number", required: true },
-      { key: "correction", label: "Correction (BDT)", type: "number", required: true },
-    ]} defaults={{ sort: 0, starting_balance: 0, correction: 0 }} />}
     {tab === "Expense categories" && <RecordsPage table="expense_categories" title="Expense categories" fields={[
       { key: "name", label: "Category", type: "text", required: true },
       { key: "sort", label: "Sort order", type: "number", required: true },
@@ -59,14 +53,9 @@ function BusinessSettings() {
 function BusinessForm({ settings }: { settings: Tables<"business_settings"> | null }) {
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
+  // Opening balances are entered once in their own modules (Products, Assets, Dues), so they are not edited here.
   const [form, setForm] = useState({
     start_month: settings?.start_month ?? "2027-01-01",
-    inventory_opening: settings?.inventory_opening ?? 0,
-    accessories_opening: settings?.accessories_opening ?? 0,
-    assets_opening: settings?.assets_opening ?? 0,
-    receivable_opening: settings?.receivable_opening ?? 0,
-    payable_opening: settings?.payable_opening ?? 0,
-    prior_net_profit: settings?.prior_net_profit ?? 0,
     reminder_days_ahead: settings?.reminder_days_ahead ?? 7,
     report_frequency: settings?.report_frequency ?? "monthly",
     report_day: settings?.report_day ?? 1,
@@ -96,19 +85,11 @@ function BusinessForm({ settings }: { settings: Tables<"business_settings"> | nu
     await qc.invalidateQueries({ queryKey: ["table"] });
     toast.success("Business and report settings saved.");
   }
-  const money = (key: "inventory_opening" | "accessories_opening" | "assets_opening" | "receivable_opening" | "payable_opening" | "prior_net_profit", label: string) =>
-    <label className="grid gap-1 text-sm"><span className="text-muted-foreground">{label}</span><Input type="number" step="any" value={form[key]} onChange={(e) => set(key, Number(e.target.value))} /></label>;
   return <form onSubmit={(e) => void submit(e)} className="space-y-8">
     <section className="space-y-4">
-      <div><h2 className="text-lg font-semibold">Business and opening figures</h2><p className="text-sm text-muted-foreground">These values feed the workbook-based financial calculations.</p></div>
+      <div><h2 className="text-lg font-semibold">Business settings</h2><p className="text-sm text-muted-foreground">Tracker start month and reminders.</p></div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <label className="grid gap-1 text-sm"><span className="text-muted-foreground">Tracker start month</span><Input required type="date" value={form.start_month} onChange={(e) => set("start_month", e.target.value)} /></label>
-        {money("inventory_opening", "Opening inventory (BDT)")}
-        {money("accessories_opening", "Opening accessories (BDT)")}
-        {money("assets_opening", "Opening assets (BDT)")}
-        {money("receivable_opening", "Opening receivables (BDT)")}
-        {money("payable_opening", "Opening payables (BDT)")}
-        {money("prior_net_profit", "Prior net profit (BDT)")}
         <label className="grid gap-1 text-sm"><span className="text-muted-foreground">Reminder notice (days ahead)</span><Input type="number" min={0} max={365} value={form.reminder_days_ahead} onChange={(e) => set("reminder_days_ahead", Number(e.target.value))} /></label>
       </div>
     </section>
