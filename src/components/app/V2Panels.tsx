@@ -540,6 +540,12 @@ export function CommissionPanel() {
             </Button>
           </form>
         ) : null}
+        {isAdmin ? (
+          <p className="text-xs text-muted-foreground">
+            The commission ID (CM-0001, CM-0002 ...) is created automatically when you add a person. Orders use the
+            saved method and rate of the person you pick; nothing is entered twice.
+          </p>
+        ) : null}
       </Block>
 
       <Block title="Commission by order (same figures as the Orders page)">
