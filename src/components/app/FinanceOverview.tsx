@@ -20,7 +20,6 @@ import {
   Download,
   FileText,
   HandCoins,
-  Landmark,
   PackagePlus,
   Plus,
   Receipt,
@@ -328,14 +327,7 @@ function OverviewContent({
           </>
         ) : (
           <>
-            <Stat
-              label="Business value"
-              value={fmt(totals.businessValue)}
-              tone="accent"
-              icon={Landmark}
-              hint="Open reports"
-              onClick={() => void navigate({ to: "/reports" })}
-            />
+            {/* Business valuation is shown once, by the Business valuation tile on the dashboard (ledger). */}
             <Stat
               label="Total cash"
               value={fmt(totals.totalCash)}
