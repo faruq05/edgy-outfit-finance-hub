@@ -5,11 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuthRole } from "./formula-role";
-import {
-  commissionableProfit,
-  commissionableSales,
-  effectiveSettings,
-} from "@/lib/v2/formula-registry";
+import { useWalletAccounts } from "@/lib/wallets";
 
 // Newer tables and functions than the generated types file: read and called through this narrow wrapper.
 type Res = { data: unknown; error: { message: string } | null };
@@ -342,119 +338,77 @@ export function ValuationPanel() {
 }
 
 /** Commission: people (with generated IDs), accruals per delivered order, and payouts. All money goes through the ledger functions. */
+type CommissionPerson = {
+  person_id: string;
+  person_code: string;
+  name: string;
+  kind: string;
+  method: string;
+  rate: number;
+  fixed_amount: number;
+  active: boolean;
+  accrued: number;
+  withdrawn: number;
+  outstanding: number;
+};
+type CommissionEntry = {
+  id: string;
+  person_id: string;
+  entry_type: string;
+  entry_date: string;
+  order_id: string | null;
+  base_amount: number;
+  amount: number;
+  account_code: string | null;
+  note: string | null;
+  reverses_id: string | null;
+  rate: number | null;
+};
+
+/** Commission people, what is owed to each, and payouts. Commission itself accrues when an order is Delivered. */
 export function CommissionPanel() {
   const { isAdmin } = useAuthRole();
   const qc = useQueryClient();
   const people = useQuery({
     queryKey: ["table", "commission_balances"],
-    queryFn: () =>
-      readAll<{
-        person_id: string;
-        person_code: string;
-        name: string;
-        kind: string;
-        method: string;
-        rate: number;
-        fixed_amount: number;
-        active: boolean;
-        accrued: number;
-        withdrawn: number;
-        outstanding: number;
-      }>("commission_balances"),
+    queryFn: () => readAll<CommissionPerson>("commission_balances"),
   });
-  const delivered = useQuery({
-    queryKey: ["table", "__commission_orders"],
-    queryFn: async () => ({
-      orders: (
-        await readAll<{
-          id: string;
-          order_no: string;
-          status: string;
-          discount: number;
-          delivery_charge: number;
-          courier_cost: number;
-          design_cost: number;
-          boosting_cost: number;
-          other_cost: number;
-        }>("sales_orders")
-      ).filter((o) => o.status === "Delivered"),
-      items: await readAll<{
-        order_id: string;
-        qty: number;
-        unit_price: number;
-        cost_per_piece: number | null;
-      }>("sales_order_items"),
-      packs: await readAll<{ order_id: string; qty: number; unit_cost: number | null }>(
-        "sales_order_packaging",
-      ),
-    }),
+  const entries = useQuery({
+    queryKey: ["table", "commission_entries"],
+    queryFn: () => readAll<CommissionEntry>("commission_entries"),
   });
-  // Saved Formula Chamber settings for the two commission bases (defaults when nothing is saved).
-  const settings = useQuery({
-    queryKey: ["formula", "commission-settings"],
-    queryFn: async () => {
-      const profit = (await db.rpc("current_formula", { _key: "commission.profit_base" }))
-        .data as Record<string, unknown> | null;
-      const sales = (await db.rpc("current_formula", { _key: "commission.sales_base" }))
-        .data as Record<string, unknown> | null;
-      return {
-        profit: effectiveSettings("commission.profit_base", profit),
-        sales: effectiveSettings("commission.sales_base", sales),
-      };
-    },
+  const orders = useQuery({
+    queryKey: ["table", "__commission_order_names"],
+    queryFn: () => readAll<{ id: string; order_no: string }>("sales_orders"),
   });
+  const wallets = useWalletAccounts();
   const [name, setName] = useState("");
   const [kind, setKind] = useState("external");
   const [method, setMethod] = useState("profit_percent");
   const [rate, setRate] = useState("");
   const [fixed, setFixed] = useState("");
   const [who, setWho] = useState("");
-  const [orderId, setOrderId] = useState("");
   const [date, setDate] = useState(today());
-  const [manualBase, setManualBase] = useState("");
   const [pay, setPay] = useState("");
-  const [payAccount, setPayAccount] = useState("1000");
+  const [payAccount, setPayAccount] = useState("");
+  const [reference, setReference] = useState("");
   const [busy, setBusy] = useState(false);
-  const refresh = () => qc.invalidateQueries({ queryKey: ["table"] });
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: ["table"] });
+    void qc.invalidateQueries({ queryKey: ["dashboard"] });
+  };
 
   const list = people.data ?? [];
   const person = list.find((p) => p.person_id === who);
-
-  // The commission base for one delivered order, using the same formulas as the Formula Chamber.
-  function orderBase(id: string, m: string): number | null {
-    const d = delivered.data;
-    const s = settings.data;
-    const o = d?.orders.find((x) => x.id === id);
-    if (!d || !s || !o) return null;
-    const its = d.items.filter((i) => i.order_id === id);
-    const pk = d.packs.filter((p) => p.order_id === id);
-    const productSales = its.reduce((t, i) => t + Number(i.qty) * Number(i.unit_price), 0);
-    if (m === "sales_percent") {
-      return commissionableSales(
-        { productSales, discount: Number(o.discount), deliveryCharge: Number(o.delivery_charge) },
-        s.sales,
-      );
-    }
-    if (m === "profit_percent") {
-      return commissionableProfit(
-        {
-          productSales,
-          discount: Number(o.discount),
-          deliveryIncome: Number(o.delivery_charge),
-          productCogs: its.reduce((t, i) => t + Number(i.qty) * Number(i.cost_per_piece ?? 0), 0),
-          courier: Number(o.courier_cost),
-          packaging: pk.reduce((t, p) => t + Number(p.qty) * Number(p.unit_cost ?? 0), 0),
-          boosting: Number(o.boosting_cost),
-          design: Number(o.design_cost),
-          other: Number(o.other_cost),
-        },
-        s.profit,
-      );
-    }
-    return 0;
-  }
-
-  const chosenBase = orderId && person ? orderBase(orderId, person.method) : null;
+  const accrued = list.reduce((s, p) => s + Number(p.accrued), 0);
+  const paid = list.reduce((s, p) => s + Number(p.withdrawn), 0);
+  const outstanding = list.reduce((s, p) => s + Number(p.outstanding), 0);
+  const orderNo = new Map((orders.data ?? []).map((o) => [o.id, o.order_no]));
+  const nameOf = new Map(list.map((p) => [p.person_id, `${p.person_code} · ${p.name}`]));
+  const all = entries.data ?? [];
+  const reversed = new Set(all.filter((e) => e.reverses_id).map((e) => e.reverses_id as string));
+  const liveAccruals = all.filter((e) => e.entry_type === "accrual" && !reversed.has(e.id));
+  const payouts = all.filter((e) => e.entry_type === "withdrawal");
 
   async function addPerson(e: FormEvent) {
     e.preventDefault();
@@ -477,47 +431,44 @@ export function CommissionPanel() {
       refresh();
     }
   }
-  async function accrue(e: FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    const base = orderId ? (chosenBase ?? 0) : Number(manualBase || 0);
-    const r = await db.rpc("commission_accrue", {
-      _person: who,
-      _date: date,
-      _base: base,
-      _order: orderId || null,
-      _note: orderId ? null : "Period accrual",
-    });
-    setBusy(false);
-    if (r.error) toast.error(`Commission: ${r.error.message}`);
-    else {
-      toast.success("Commission accrued.");
-      setOrderId("");
-      setManualBase("");
-      refresh();
-    }
-  }
   async function payOut(e: FormEvent) {
     e.preventDefault();
+    const amount = Number(pay);
+    if (!person) return void toast.error("Choose the commission person.");
+    if (!(amount > 0)) return void toast.error("Enter an amount of more than zero.");
+    if (amount > Number(person.outstanding) + 0.004)
+      return void toast.error(`Only ${money(Number(person.outstanding))} is outstanding for ${person.name}.`);
+    if (!payAccount) return void toast.error("Choose the wallet the payment comes from.");
     setBusy(true);
     const r = await db.rpc("commission_withdraw", {
       _person: who,
       _date: date,
-      _amount: Number(pay),
+      _amount: amount,
       _account: payAccount,
-      _note: null,
+      _note: reference.trim() || null,
     });
     setBusy(false);
     if (r.error) toast.error(`Payout: ${r.error.message}`);
     else {
-      toast.success("Payout recorded.");
+      toast.success("Commission payment recorded. It lowers the payable and the wallet, not expenses.");
       setPay("");
+      setReference("");
       refresh();
     }
   }
 
   return (
     <div className="space-y-6">
+      <div className="grid gap-3 md:grid-cols-3">
+        <Fig label="Total commission accrued" value={accrued} />
+        <Fig label="Total commission paid" value={paid} />
+        <Fig label="Total commission outstanding" value={outstanding} />
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Outstanding = accrued − paid. Commission is worked out from the order's gross profit (selling amount after
+        discount, minus product cost) when the order is Delivered. It is taken back if the order leaves Delivered.
+      </p>
+
       <Block title="Commission people">
         {list.length ? (
           <table className="w-full text-sm">
@@ -526,7 +477,7 @@ export function CommissionPanel() {
                 <th className="py-1">ID</th>
                 <th>Name</th>
                 <th>Type</th>
-                <th>Method</th>
+                <th>Rule</th>
                 <th className="text-right">Accrued</th>
                 <th className="text-right">Paid</th>
                 <th className="text-right">Outstanding</th>
@@ -537,12 +488,12 @@ export function CommissionPanel() {
                 <tr key={p.person_id} className="border-t">
                   <td className="py-1">{p.person_code}</td>
                   <td>{p.name}</td>
-                  <td>{p.kind === "owner" ? "Owner (equity)" : "External (expense)"}</td>
+                  <td>{p.kind === "owner" ? "Owner" : "External"}</td>
                   <td>
                     {p.method === "profit_percent"
-                      ? `${(Number(p.rate) * 100).toFixed(2)}% of profit`
+                      ? `${(Number(p.rate) * 100).toFixed(2)}% of gross profit`
                       : p.method === "sales_percent"
-                        ? `${(Number(p.rate) * 100).toFixed(2)}% of sales`
+                        ? `${(Number(p.rate) * 100).toFixed(2)}% of net sales`
                         : `${money(p.fixed_amount)} per order`}
                   </td>
                   <td className="text-right">{money(p.accrued)}</td>
@@ -556,44 +507,34 @@ export function CommissionPanel() {
           <p className="text-sm text-muted-foreground">No commission people yet.</p>
         )}
         {isAdmin ? (
-          <form
-            onSubmit={addPerson}
-            className="grid gap-3 md:grid-cols-6 items-center border-t pt-3"
-          >
-            <Input
-              placeholder="Name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              required
-            />
-            <select className={selectClass} value={kind} onChange={(e) => setKind(e.target.value)}>
-              <option value="external">External (expense)</option>
-              <option value="owner">Owner (equity)</option>
-            </select>
-            <select
-              className={selectClass}
-              value={method}
-              onChange={(e) => setMethod(e.target.value)}
-            >
-              <option value="profit_percent">% of profit</option>
-              <option value="sales_percent">% of sales</option>
-              <option value="fixed_per_order">Fixed per order</option>
-            </select>
-            <Input
-              type="number"
-              min={0}
-              step="0.01"
-              placeholder="Rate % (for % methods)"
-              value={rate}
-              onChange={(e) => setRate(e.target.value)}
-            />
-            <Input
-              type="number"
-              min={0}
-              placeholder="Fixed amount (BDT)"
-              value={fixed}
-              onChange={(e) => setFixed(e.target.value)}
-            />
+          <form onSubmit={addPerson} className="grid gap-3 md:grid-cols-6 items-end border-t pt-3">
+            <label className="grid gap-1 text-sm">
+              <span className="text-muted-foreground">Name</span>
+              <Input value={name} onChange={(e) => setName(e.target.value)} required />
+            </label>
+            <label className="grid gap-1 text-sm">
+              <span className="text-muted-foreground">Type</span>
+              <select className={selectClass} value={kind} onChange={(e) => setKind(e.target.value)}>
+                <option value="external">External person</option>
+                <option value="owner">Owner</option>
+              </select>
+            </label>
+            <label className="grid gap-1 text-sm">
+              <span className="text-muted-foreground">Commission method</span>
+              <select className={selectClass} value={method} onChange={(e) => setMethod(e.target.value)}>
+                <option value="profit_percent">% of gross profit</option>
+                <option value="sales_percent">% of net sales</option>
+                <option value="fixed_per_order">Fixed per order</option>
+              </select>
+            </label>
+            <label className="grid gap-1 text-sm">
+              <span className="text-muted-foreground">Rate % (for % methods)</span>
+              <Input type="number" min={0} step="0.01" value={rate} onChange={(e) => setRate(e.target.value)} />
+            </label>
+            <label className="grid gap-1 text-sm">
+              <span className="text-muted-foreground">Fixed amount (BDT)</span>
+              <Input type="number" min={0} value={fixed} onChange={(e) => setFixed(e.target.value)} />
+            </label>
             <Button type="submit" disabled={busy}>
               Add person
             </Button>
@@ -601,89 +542,108 @@ export function CommissionPanel() {
         ) : null}
       </Block>
 
+      <Block title="Commission by order (same figures as the Orders page)">
+        {liveAccruals.length ? (
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-muted-foreground">
+                <th className="py-1">Order</th>
+                <th>Date</th>
+                <th>Person</th>
+                <th className="text-right">Gross profit base</th>
+                <th className="text-right">Rate</th>
+                <th className="text-right">Commission</th>
+              </tr>
+            </thead>
+            <tbody>
+              {liveAccruals.map((e) => (
+                <tr key={e.id} className="border-t">
+                  <td className="py-1">{(e.order_id && orderNo.get(e.order_id)) || e.note || "—"}</td>
+                  <td>{e.entry_date}</td>
+                  <td>{nameOf.get(e.person_id) ?? "—"}</td>
+                  <td className="text-right">{money(Number(e.base_amount))}</td>
+                  <td className="text-right">
+                    {e.rate !== null && Number(e.rate) > 0 ? `${Math.round(Number(e.rate) * 10000) / 100}%` : "fixed"}
+                  </td>
+                  <td className="text-right">{money(Number(e.amount))}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <p className="text-sm text-muted-foreground">No commission accrued yet. It appears when an order with a commission person is Delivered.</p>
+        )}
+      </Block>
+
       {isAdmin ? (
-        <Block title="Accrue commission">
-          <form onSubmit={accrue} className="grid gap-3 md:grid-cols-4 items-center">
-            <select
-              className={selectClass}
-              value={who}
-              onChange={(e) => {
-                setWho(e.target.value);
-                setOrderId("");
-              }}
-              required
-            >
-              <option value="">Person…</option>
-              {list
-                .filter((p) => p.active !== false)
-                .map((p) => (
+        <Block title="Pay commission">
+          <form onSubmit={payOut} className="grid gap-3 md:grid-cols-5 items-end">
+            <label className="grid gap-1 text-sm">
+              <span className="text-muted-foreground">Commission person</span>
+              <select className={selectClass} value={who} onChange={(e) => setWho(e.target.value)} required>
+                <option value="">Choose…</option>
+                {list.map((p) => (
                   <option key={p.person_id} value={p.person_id}>
-                    {p.person_code} · {p.name}
+                    {p.person_code} · {p.name} (owed {money(p.outstanding)})
                   </option>
                 ))}
-            </select>
-            <select
-              className={selectClass}
-              value={orderId}
-              onChange={(e) => setOrderId(e.target.value)}
-              disabled={!who || person?.method === "fixed_per_order"}
-            >
-              <option value="">Not tied to an order (enter base below)</option>
-              {(delivered.data?.orders ?? []).map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.order_no}
-                </option>
-              ))}
-            </select>
-            <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
-            {orderId ? (
-              <div className="text-sm">
-                Base: <strong>{money(chosenBase ?? 0)}</strong>
-              </div>
-            ) : (
-              <Input
-                type="number"
-                min={0}
-                step="0.01"
-                placeholder="Base: commissionable profit or sales (BDT)"
-                value={manualBase}
-                onChange={(e) => setManualBase(e.target.value)}
-              />
-            )}
+              </select>
+            </label>
+            <label className="grid gap-1 text-sm">
+              <span className="text-muted-foreground">Payment date</span>
+              <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+            </label>
+            <label className="grid gap-1 text-sm">
+              <span className="text-muted-foreground">Amount (BDT)</span>
+              <Input type="number" min={0} step="0.01" value={pay} onChange={(e) => setPay(e.target.value)} required />
+            </label>
+            <label className="grid gap-1 text-sm">
+              <span className="text-muted-foreground">Pay from wallet</span>
+              <select className={selectClass} value={payAccount} onChange={(e) => setPayAccount(e.target.value)} required>
+                <option value="">Choose…</option>
+                {(wallets.data ?? []).map((w) => (
+                  <option key={w.code} value={w.code}>
+                    {w.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="grid gap-1 text-sm">
+              <span className="text-muted-foreground">Reference</span>
+              <Input value={reference} onChange={(e) => setReference(e.target.value)} />
+            </label>
             <Button type="submit" disabled={busy || !who}>
-              Accrue
+              Pay commission
             </Button>
           </form>
           <p className="text-xs text-muted-foreground">
-            With an order chosen, the base is worked out from that delivered order using the saved
-            Formula Chamber settings. Each person can be accrued once per order; a second accrual
-            for the same order is refused.
+            Paying reduces the commission payable and the wallet. It is not a second expense, and you cannot pay more
+            than is outstanding.
           </p>
-          <form onSubmit={payOut} className="grid gap-3 md:grid-cols-4 items-center border-t pt-3">
-            <Input
-              type="number"
-              min={0}
-              step="0.01"
-              placeholder="Amount to pay (BDT)"
-              value={pay}
-              onChange={(e) => setPay(e.target.value)}
-              required
-            />
-            <select
-              className={selectClass}
-              value={payAccount}
-              onChange={(e) => setPayAccount(e.target.value)}
-            >
-              <option value="1000">Cash in Hand</option>
-              <option value="1010">Bank</option>
-              <option value="1020">bKash</option>
-              <option value="1030">Nagad</option>
-              <option value="1040">Rocket</option>
-            </select>
-            <Button type="submit" disabled={busy || !who} variant="outline">
-              Pay out
-            </Button>
-          </form>
+          {payouts.length ? (
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-muted-foreground">
+                  <th className="py-1">Date</th>
+                  <th>Person</th>
+                  <th>Wallet</th>
+                  <th>Reference</th>
+                  <th className="text-right">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                {payouts.map((e) => (
+                  <tr key={e.id} className="border-t">
+                    <td className="py-1">{e.entry_date}</td>
+                    <td>{nameOf.get(e.person_id) ?? "—"}</td>
+                    <td>{(wallets.data ?? []).find((w) => w.code === e.account_code)?.name ?? e.account_code}</td>
+                    <td>{e.note ?? ""}</td>
+                    <td className="text-right">{money(Number(e.amount))}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : null}
         </Block>
       ) : null}
     </div>

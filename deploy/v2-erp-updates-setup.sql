@@ -291,7 +291,10 @@ begin
   if _quantity is null or _quantity = 0 then raise exception 'enter a quantity'; end if;
   select quantity, value into _left, _value_left from public.dtf_remaining(_type);
   if _quantity > 0 then
-    if coalesce(_is_opening, false) and exists (select 1 from public.dtf_adjustments where dtf_type_id = _type and is_opening) then
+    if coalesce(_is_opening, false) and (
+         exists (select 1 from public.dtf_adjustments where dtf_type_id = _type and is_opening)
+         or exists (select 1 from public.dtf_batch_lines l join public.dtf_batches b on b.id = l.batch_id
+                     where l.dtf_type_id = _type and b.is_opening)) then
       raise exception 'opening stock was already entered for this size/type; use a stock adjustment instead';
     end if;
     _cost := round(coalesce(_unit_cost, 0), 2);
@@ -777,6 +780,85 @@ begin
   update public.payable_payments set entry_id = _entry where id = _id;
   return _id;
 end $$;
+
+-- ---------------------------------------------------------------------------
+-- 7b. Fixed assets: an asset purchase creates its register row; a manual register entry posts no cash
+-- ---------------------------------------------------------------------------
+create sequence if not exists public.fixed_asset_seq;
+alter table public.fixed_assets add column if not exists purchase_id uuid;
+alter table public.fixed_assets add column if not exists ledger_entry_id uuid references public.ledger_entries(id);
+create unique index if not exists fixed_assets_one_per_purchase on public.fixed_assets (purchase_id) where purchase_id is not null;
+
+-- Asset purchase -> register row (straight line, 5 years, no salvage: change them on the Assets page).
+create or replace function public.asset_purchase_register() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'DELETE' then
+    delete from public.fixed_assets where purchase_id = old.id;
+    return old;
+  end if;
+  if tg_op = 'INSERT' then
+    insert into public.fixed_assets (asset_code, name, purchase_date, original_cost, quantity, payment_account,
+                                     depreciation_method, useful_life_years, purchase_id, note)
+    values ('FA-' || lpad(nextval('public.fixed_asset_seq')::text, 4, '0'), new.item, new.purchase_date,
+            round(new.qty * new.rate, 2), case when new.qty > 0 then new.qty else 1 end, new.paid_from,
+            'straight_line', 5, new.id, 'Created from an asset purchase')
+    on conflict do nothing;
+  else
+    update public.fixed_assets
+       set name = new.item, purchase_date = new.purchase_date, original_cost = round(new.qty * new.rate, 2),
+           quantity = case when new.qty > 0 then new.qty else 1 end, payment_account = new.paid_from
+     where purchase_id = new.id and accumulated_depreciation = 0;
+  end if;
+  return new;
+end $$;
+revoke execute on function public.asset_purchase_register() from public, anon, authenticated;
+drop trigger if exists asset_purchases_register on public.asset_purchases;
+create trigger asset_purchases_register after insert or update or delete on public.asset_purchases
+  for each row execute function public.asset_purchase_register();
+
+-- Manual register entry (no purchase behind it): Dr 1300 Fixed Assets, Cr 3200 opening equity. No cash, no payable.
+create or replace function public.fixed_asset_manual_ledger() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare _entry uuid;
+begin
+  if tg_op = 'DELETE' then
+    if old.purchase_id is null and old.ledger_entry_id is not null then
+      perform public.post_journal_internal('fixed-asset-reverse:' || old.id::text || ':del', current_date, 'reversal', old.id::text,
+        'Reversal of deleted asset entry',
+        (select jsonb_agg(jsonb_build_object('account_code', account_code, 'debit', credit, 'credit', debit) order by line_no)
+           from public.ledger_lines where entry_id = old.ledger_entry_id), old.ledger_entry_id);
+    end if;
+    return old;
+  end if;
+  if new.purchase_id is not null then return new; end if;
+  if tg_op = 'UPDATE' then
+    if new.original_cost is not distinct from old.original_cost and new.ledger_entry_id is not distinct from old.ledger_entry_id then
+      return new;
+    end if;
+    if old.ledger_entry_id is not null and new.ledger_entry_id is not distinct from old.ledger_entry_id then
+      perform public.post_journal_internal('fixed-asset-reverse:' || old.id::text || ':' || md5(old.original_cost::text || coalesce(old.ledger_entry_id::text, '')),
+        current_date, 'reversal', old.id::text, 'Correction of asset entry',
+        (select jsonb_agg(jsonb_build_object('account_code', account_code, 'debit', credit, 'credit', debit) order by line_no)
+           from public.ledger_lines where entry_id = old.ledger_entry_id), old.ledger_entry_id);
+    else
+      return new;
+    end if;
+  end if;
+  if new.original_cost > 0 then
+    _entry := public.post_journal_internal('fixed-asset:' || new.id::text || ':' || md5(new.original_cost::text || clock_timestamp()::text),
+      new.purchase_date, 'asset_opening', new.id::text, 'Asset register entry ' || new.asset_code,
+      jsonb_build_array(
+        jsonb_build_object('account_code', '1300', 'debit', new.original_cost, 'credit', 0),
+        jsonb_build_object('account_code', '3200', 'debit', 0, 'credit', new.original_cost)), null);
+    update public.fixed_assets set ledger_entry_id = _entry where id = new.id;
+  end if;
+  return new;
+end $$;
+revoke execute on function public.fixed_asset_manual_ledger() from public, anon, authenticated;
+drop trigger if exists fixed_assets_manual_ledger on public.fixed_assets;
+create trigger fixed_assets_manual_ledger after insert or update of original_cost or delete on public.fixed_assets
+  for each row execute function public.fixed_asset_manual_ledger();
 
 -- ---------------------------------------------------------------------------
 -- 8. Access

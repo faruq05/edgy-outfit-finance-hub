@@ -2,12 +2,13 @@ import { createFileRoute } from "@tanstack/react-router";
 import { RecordsPage } from "@/components/app/RecordsPage";
 import { DuePayButton } from "@/components/app/RowActions";
 import { useDueColumns } from "@/components/app/FinanceColumns";
+import { ReceivablesPayablesSummary } from "@/components/app/ReceivablesPayables";
 export const Route = createFileRoute("/_authenticated/dues")({
   head: () => ({ meta: [
-    { title: "Dues — Edgy Outfit" },
-    { name: "description", content: "Dues for Edgy Outfit financial management." },
-    { property: "og:title", content: "Dues — Edgy Outfit" },
-    { property: "og:description", content: "Dues for Edgy Outfit financial management." },
+    { title: "Receivables & Payables — Edgy Outfit" },
+    { name: "description", content: "Receivables and payables for Edgy Outfit." },
+    { property: "og:title", content: "Receivables & Payables — Edgy Outfit" },
+    { property: "og:description", content: "Receivables and payables for Edgy Outfit." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary_large_image" },
   ] }),
@@ -16,11 +17,13 @@ export const Route = createFileRoute("/_authenticated/dues")({
 function Page() {
   const computed = useDueColumns();
   return (
+    <div className="space-y-6">
+    <ReceivablesPayablesSummary />
     <RecordsPage
       table="dues"
         warnings={["credit", "deleting"]}
-      title="Dues"
-      subtitle="Record part payments by raising the settled amount. A due is settled when nothing is left to pay."
+      title="Manual receivables & payables (loans, advances, old balances)"
+      subtitle="For money lent or borrowed outside orders and purchases. Orders, credit purchases and unpaid expenses appear above by themselves, so do not add them here again. Record part payments by raising the settled amount."
       fields={[
         { key: "due_created", label: "Date", type: "date", required: true },
         { key: "person", label: "Person", type: "text", required: true },
@@ -43,5 +46,6 @@ function Page() {
       optionSources={{ wallet: "wallets" }}
       defaults={{ due_type: "Receivable", amount: 0, money_moved: false, settled: 0 }}
     />
+    </div>
   );
 }

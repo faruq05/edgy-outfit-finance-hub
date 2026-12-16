@@ -25,6 +25,7 @@ export function RecordsPage({
   totals,
   extra,
   archive,
+  rowFilter,
 }: {
   table: TableName;
   title: string;
@@ -47,6 +48,8 @@ export function RecordsPage({
   extra?: ReactNode;
   /** Hides archived records and offers to archive old ones. `dateKey` is the record's date field. */
   archive?: { dateKey: string; label: string } | undefined;
+  /** Shows only the records that pass, e.g. real purchases without opening stock rows. */
+  rowFilter?: ((row: Record<string, unknown>) => boolean) | undefined;
 }) {
   const query = useTable(table);
   const sources = new Set(Object.values(optionSources));
@@ -84,7 +87,8 @@ export function RecordsPage({
   const all = query.data.filter(
     (r): r is typeof r & { id: string } => typeof r.id === "string",
   ) as unknown as Row[];
-  const rows = archive ? all.filter((r) => !r["archived_at"]) : all;
+  const unarchived = archive ? all.filter((r) => !r["archived_at"]) : all;
+  const rows = rowFilter ? unarchived.filter(rowFilter) : unarchived;
   return (
     <CrudPage
       title={title}

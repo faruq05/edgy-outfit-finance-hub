@@ -38,6 +38,10 @@ export interface Field {
   bulk?: boolean;
   /** Extra values to fill in when this field changes, e.g. a product's selling price. */
   autofill?: (value: unknown, row: Record<string, unknown>) => Record<string, unknown> | undefined;
+  /** Shown but not typed into, e.g. a total worked out from other fields. */
+  readOnly?: boolean;
+  /** Fills a form-only value from a saved record when it is opened for editing. */
+  derive?: (row: Record<string, unknown>) => unknown;
 }
 export interface Computed<R> {
   label: string;
@@ -239,6 +243,11 @@ export function CrudPage<R extends Row>({
     download(`${table}-${new Date().toISOString().slice(0, 10)}.csv`, toCSV(csvHeaders, data));
   };
 
+  const withDerived = (row: Record<string, unknown>) => {
+    for (const f of fields) if (f.derive) row[f.key] = f.derive(row);
+    return row;
+  };
+
   const submit = async () => {
     if (!editing) return;
     const values: Record<string, unknown> = {};
@@ -263,7 +272,10 @@ export function CrudPage<R extends Row>({
       return;
     }
     try {
-      await save.mutateAsync({ id: editing["id"] as string | undefined, values: beforeSave ? await beforeSave(values) : values });
+      const out = beforeSave ? await beforeSave(values) : values;
+      // Form-only values are never saved.
+      for (const f of fields) if (f.transient) delete out[f.key];
+      await save.mutateAsync({ id: editing["id"] as string | undefined, values: out });
       toast.success("Saved");
       setEditing(null);
     } catch (e) {
@@ -618,7 +630,7 @@ export function CrudPage<R extends Row>({
                   ))}
                   <td className="whitespace-nowrap p-3 text-right" onClick={(e) => e.stopPropagation()}>
                     {rowActions?.(r)}
-                    <Button size="icon" variant="ghost" aria-label="Edit" onClick={() => setEditing({ ...r })}>
+                    <Button size="icon" variant="ghost" aria-label="Edit" onClick={() => setEditing(withDerived({ ...r }))}>
                       <Pencil className="size-4" />
                     </Button>
                     {canDelete && (
@@ -671,7 +683,7 @@ export function CrudPage<R extends Row>({
               </dl>
               <div className="sticky bottom-0 flex flex-wrap items-center gap-2 border-t border-border bg-background p-4">
                 {rowActions?.(open)}
-                <Button className="ml-auto" onClick={() => setEditing({ ...open })}><Pencil className="size-4" /> Edit</Button>
+                <Button className="ml-auto" onClick={() => setEditing(withDerived({ ...open }))}><Pencil className="size-4" /> Edit</Button>
                 {canDelete && (
                   <Button variant="destructive" onClick={() => setConfirmIds([open.id])}><Trash2 className="size-4" /> Delete</Button>
                 )}
@@ -747,7 +759,7 @@ export function CrudPage<R extends Row>({
                   ) : f.type === "textarea" ? (
                     <textarea className="min-h-20 rounded-md border border-input bg-secondary p-2" value={String(v ?? "")} onChange={(e) => set(e.target.value)} />
                   ) : (
-                    <Input type={f.type === "number" ? "number" : f.type === "date" ? "date" : "text"} step="any" value={v === null || v === undefined ? "" : String(v)} onChange={(e) => set(e.target.value)} />
+                    <Input type={f.type === "number" ? "number" : f.type === "date" ? "date" : "text"} step="any" readOnly={f.readOnly} className={f.readOnly ? "bg-muted" : undefined} value={v === null || v === undefined ? "" : String(v)} onChange={(e) => set(e.target.value)} />
                   )}
                 </Wrap>
               );

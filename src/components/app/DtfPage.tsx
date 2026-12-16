@@ -80,6 +80,7 @@ export function DtfPage() {
 
       <RecordsPage table="dtf_types" title="DTF sizes and types" fields={typeFields} defaults={{ sort: 0, is_active: true }} />
 
+      <AdjustForm types={activeTypes} onSaved={refresh} />
       <BatchForm types={activeTypes} onSaved={refresh} />
       <UsageForm types={activeTypes} onSaved={refresh} />
       <SaleForm types={activeTypes} onSaved={refresh} />
@@ -94,7 +95,6 @@ function BatchForm({ types, onSaved }: { types: { id: string; name: string }[]; 
   const [amount, setAmount] = useState("");
   const [account, setAccount] = useState("1000");
   const [supplier, setSupplier] = useState("");
-  const [opening, setOpening] = useState(false);
   const [qty, setQty] = useState<Record<string, string>>({});
   const [cost, setCost] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -114,8 +114,8 @@ function BatchForm({ types, onSaved }: { types: { id: string; name: string }[]; 
       _date: date,
       _total_meters: Number(meters || 0),
       _total_amount: Number(amount || 0),
-      _credit_account: opening ? "3200" : account,
-      _is_opening: opening,
+      _credit_account: account,
+      _is_opening: false,
       _supplier: supplier || null,
       _note: null,
       _lines: lines,
@@ -124,14 +124,14 @@ function BatchForm({ types, onSaved }: { types: { id: string; name: string }[]; 
   }
 
   return (
-    <Block title="Record a DTF purchase batch">
+    <Block title="Record a DTF purchase (uses cash or creates a payable)">
       <form onSubmit={submit} className="space-y-3">
         <div className="grid gap-3 md:grid-cols-4">
           <Input placeholder="Batch ID" value={code} onChange={(e) => setCode(e.target.value)} required />
           <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
           <Input type="number" placeholder="Total meters" value={meters} onChange={(e) => setMeters(e.target.value)} />
           <Input type="number" placeholder="Total purchase amount (BDT)" value={amount} onChange={(e) => setAmount(e.target.value)} required />
-          <select className={selectClass} value={account} onChange={(e) => setAccount(e.target.value)} disabled={opening}>
+          <select className={selectClass} value={account} onChange={(e) => setAccount(e.target.value)} >
             <option value="1000">Paid from: Cash in Hand</option>
             <option value="1010">Paid from: Bank</option>
             <option value="1020">Paid from: bKash</option>
@@ -140,7 +140,6 @@ function BatchForm({ types, onSaved }: { types: { id: string; name: string }[]; 
             <option value="2000">On credit: Supplier payable</option>
           </select>
           <Input placeholder="Supplier" value={supplier} onChange={(e) => setSupplier(e.target.value)} />
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={opening} onChange={(e) => setOpening(e.target.checked)} /> Opening stock (01 Jan 2027)</label>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -249,6 +248,70 @@ function SaleForm({ types, onSaved }: { types: { id: string; name: string }[]; o
           <option value="1040">Rocket</option>
         </select>
         <Button type="submit" disabled={busy}>Post sale</Button>
+      </form>
+    </Block>
+  );
+}
+
+function AdjustForm({ types, onSaved }: { types: { id: string; name: string }[]; onSaved: () => void }) {
+  const [mode, setMode] = useState<"opening" | "add" | "remove">("opening");
+  const [type, setType] = useState("");
+  const [qty, setQty] = useState("");
+  const [cost, setCost] = useState("");
+  const [date, setDate] = useState(today());
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    const q = Number(qty);
+    if (!(q > 0)) return void toast.error("Enter a quantity of more than zero.");
+    setBusy(true);
+    await run("DTF stock", supabase.rpc("dtf_adjust", {
+      _type: type,
+      _date: date,
+      _quantity: mode === "remove" ? -q : q,
+      _unit_cost: mode === "remove" ? null : Number(cost || 0),
+      _is_opening: mode === "opening",
+      _note: note || null,
+    }), () => { setQty(""); setCost(""); setNote(""); onSaved(); });
+    setBusy(false);
+  }
+
+  return (
+    <Block title="Opening stock and stock adjustments (no cash used)">
+      <form onSubmit={submit} className="space-y-3">
+        <div className="flex flex-wrap gap-2">
+          {([["opening", "Opening stock"], ["add", "Add stock"], ["remove", "Remove stock"]] as const).map(([m, label]) => (
+            <Button key={m} type="button" size="sm" variant={mode === m ? "default" : "secondary"} onClick={() => setMode(m)}>{label}</Button>
+          ))}
+        </div>
+        <div className="grid gap-3 md:grid-cols-5">
+          <label className="grid gap-1 text-sm"><span className="text-muted-foreground">Size / type</span>
+            <select className={selectClass} value={type} onChange={(e) => setType(e.target.value)} required>
+              <option value="">Choose…</option>
+              {types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            </select>
+          </label>
+          <label className="grid gap-1 text-sm"><span className="text-muted-foreground">Pieces</span>
+            <Input type="number" min={1} value={qty} onChange={(e) => setQty(e.target.value)} required />
+          </label>
+          {mode !== "remove" ? (
+            <label className="grid gap-1 text-sm"><span className="text-muted-foreground">Cost per piece (BDT)</span>
+              <Input type="number" min={0} step="any" value={cost} onChange={(e) => setCost(e.target.value)} required />
+            </label>
+          ) : (
+            <p className="self-end text-sm text-muted-foreground">Removed at the average cost.</p>
+          )}
+          <label className="grid gap-1 text-sm"><span className="text-muted-foreground">Date</span>
+            <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+          </label>
+          <label className="grid gap-1 text-sm"><span className="text-muted-foreground">Reason (optional)</span>
+            <Input value={note} onChange={(e) => setNote(e.target.value)} />
+          </label>
+        </div>
+        <p className="text-xs text-muted-foreground">Opening stock can be entered once per size / type. Stock added or removed here never creates a purchase, never uses cash and never creates a payable.</p>
+        <Button type="submit" disabled={busy}>Save</Button>
       </form>
     </Block>
   );

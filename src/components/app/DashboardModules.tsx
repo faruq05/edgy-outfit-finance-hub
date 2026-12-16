@@ -48,9 +48,17 @@ const MODULES = [
   { id: "dtf", title: "DTF inventory & sales" },
   { id: "expenses", title: "Expenses" },
   { id: "cash", title: "Cash & accounts" },
-  { id: "dues", title: "Dues" },
-  { id: "commission", title: "Commission" },
-  { id: "shareholders", title: "Shareholders & valuation" },
+  { id: "dues", title: "Receivables & Payables" },
+  { id: "commission", title: "Commission outstanding" },
+  { id: "commission_accrued", title: "Commission accrued" },
+  { id: "commission_paid", title: "Commission paid" },
+  { id: "payables", title: "Total payables" },
+  { id: "total_assets", title: "Total assets" },
+  { id: "total_liabilities", title: "Total liabilities" },
+  { id: "shareholders", title: "Business valuation" },
+  { id: "heat_press", title: "Heat press" },
+  { id: "gross_profit", title: "Gross profit" },
+  { id: "net_profit", title: "Net profit" },
 ] as const;
 type ModuleId = (typeof MODULES)[number]["id"];
 
@@ -138,6 +146,7 @@ function useModuleData(year: number) {
         shareholders,
         expenses,
         legacyOrders,
+        heatOrders,
       ] = await Promise.all([
         table<{ id: string; name: string; sku: string | null }>("products", "id, name, sku"),
         table<{ product_name: string; pieces: number; amount: number }>(
@@ -189,6 +198,11 @@ function useModuleData(year: number) {
           product_name: string;
           qty: number;
         }>("orders", "order_no, status, order_date, customer_name, product_name, qty"),
+        // Newer columns: if the database update has not been run yet, the cards still load.
+        table<{ status: string; heat_press_cost: number | null; heat_press_qty: number | null }>(
+          "sales_orders",
+          "status, heat_press_cost, heat_press_qty",
+        ).catch(() => []),
       ]);
 
       // Orders before the upgrade that are not yet in sales_orders (same order_no = same order).
@@ -246,10 +260,19 @@ function useModuleData(year: number) {
         invPurch.reduce((s, p) => s + n(p.pieces), 0) + accPurch.reduce((s, p) => s + n(p.qty), 0);
 
       const b = allBal.data ?? [];
-      const assets = sumCodes(b, (c) => c.startsWith("1"));
-      const liabilities = -sumCodes(b, (c) => c.startsWith("2"));
       const cashCodes = ["1000", "1010", "1020", "1030", "1040"];
-      const activeComm = commission.filter((c) => c.active);
+      const delivered = heatOrders.filter((o) => o.status === "Delivered");
+      const cashBal = pick(b, ["1000", "1010", "1020", "1030", "1040"]);
+      const inventoryBal = pick(b, ["1200"]) + pick(b, ["1220"]) + pick(b, ["1210"]);
+      const nbv = pick(b, ["1300", "1310"]);
+      const receivableBal = pick(b, ["1100"]);
+      // Total payables: everything owed to suppliers, lenders, commission people and customers (advances).
+      const payablesBal = -sumCodes(b, (c) => c.startsWith("2"));
+      const totalAssets = inventoryBal + nbv + receivableBal + cashBal;
+      const yb = yearBal.data ?? [];
+      const revenue = -sumCodes(yb, (c) => c.startsWith("4"));
+      const costs = sumCodes(yb, (c) => c.startsWith("5"));
+      const grossProfit = -pick(yb, ["4000", "4020"]) - pick(yb, ["4900"]) - pick(yb, ["5000", "5010"]);
 
       return {
         products: {
@@ -319,15 +342,21 @@ function useModuleData(year: number) {
           loans: -pick(b, ["2100"]),
         },
         commission: {
-          earned: activeComm.reduce((s, c) => s + n(c.accrued), 0),
-          withdrawn: activeComm.reduce((s, c) => s + n(c.withdrawn), 0),
-          outstanding: activeComm.reduce((s, c) => s + n(c.outstanding), 0),
-          people: activeComm.length,
+          earned: commission.reduce((s, c) => s + n(c.accrued), 0),
+          withdrawn: commission.reduce((s, c) => s + n(c.withdrawn), 0),
+          outstanding: commission.reduce((s, c) => s + n(c.outstanding), 0),
+          people: commission.filter((c) => c.active).length,
         },
+        totals: { assets: totalAssets, liabilities: payablesBal, payables: payablesBal },
+        heat: {
+          cost: delivered.reduce((s, o) => s + n(o.heat_press_cost), 0),
+          qty: delivered.reduce((s, o) => s + n(o.heat_press_qty), 0),
+        },
+        profit: { gross: grossProfit, net: revenue - costs },
         shareholders: {
           total: shareholders.filter((s) => s.active).length,
           issued: shareholders.filter((s) => s.active).reduce((s, x) => s + n(x.share_pct), 0),
-          valuation: assets - liabilities,
+          valuation: totalAssets - payablesBal,
         },
       };
     },
@@ -356,8 +385,8 @@ const TILES: {
   },
   {
     id: "inventory",
-    label: "Inventory",
-    hint: "Stock value",
+    label: "Product inventory value",
+    hint: "Stock × average cost",
     icon: Boxes,
     to: "/products",
     value: (d) => money(d.inventory.value),
@@ -396,10 +425,10 @@ const TILES: {
   },
   {
     id: "supplies",
-    label: "Supplies",
-    hint: "Supplies stock",
+    label: "Accessories inventory value",
+    hint: "Packaging and supplies stock",
     icon: Package,
-    to: "/purchases",
+    to: "/supplies",
     value: (d) => money(d.supplies.value),
   },
   {
@@ -436,24 +465,88 @@ const TILES: {
   },
   {
     id: "dues",
-    label: "Customer receivables",
+    label: "Total receivables",
     hint: "Money people owe you",
     icon: HandCoins,
     to: "/dues",
     value: (d) => money(d.dues.receivable),
   },
   {
+    id: "commission_accrued",
+    label: "Commission accrued",
+    hint: "Earned on Delivered orders",
+    icon: Percent,
+    to: "/commission",
+    value: (d) => money(d.commission.earned),
+  },
+  {
+    id: "commission_paid",
+    label: "Commission paid",
+    hint: "Paid out of wallets",
+    icon: Percent,
+    to: "/commission",
+    value: (d) => money(d.commission.withdrawn),
+  },
+  {
     id: "commission",
     label: "Commission outstanding",
-    hint: "Earned but not withdrawn",
+    hint: "Accrued minus paid",
     icon: Percent,
     to: "/commission",
     value: (d) => money(d.commission.outstanding),
   },
   {
+    id: "payables",
+    label: "Total payables",
+    hint: "Money you owe",
+    icon: HandCoins,
+    to: "/dues",
+    value: (d) => money(d.totals.payables),
+  },
+  {
+    id: "total_assets",
+    label: "Total assets",
+    hint: "Stock + assets + receivables + cash",
+    icon: Landmark,
+    to: "/reports",
+    value: (d) => money(d.totals.assets),
+  },
+  {
+    id: "total_liabilities",
+    label: "Total liabilities",
+    hint: "Equals total payables",
+    icon: Receipt,
+    to: "/dues",
+    value: (d) => money(d.totals.liabilities),
+  },
+  {
+    id: "heat_press",
+    label: "Heat press (Delivered orders)",
+    hint: "Total cost · total quantity",
+    icon: Printer,
+    to: "/orders",
+    value: (d) => `${money(d.heat.cost)} · ${count(d.heat.qty)} pcs`,
+  },
+  {
+    id: "gross_profit",
+    label: "Gross profit",
+    hint: "Sales minus product cost, reporting year",
+    icon: TrendingUp,
+    to: "/reports",
+    value: (d) => money(d.profit.gross),
+  },
+  {
+    id: "net_profit",
+    label: "Net profit",
+    hint: "After commission and all costs, reporting year",
+    icon: TrendingUp,
+    to: "/reports",
+    value: (d) => money(d.profit.net),
+  },
+  {
     id: "shareholders",
     label: "Business valuation",
-    hint: "Assets minus liabilities",
+    hint: "Total assets − total liabilities",
     icon: Users,
     to: "/shareholders",
     value: (d) => money(d.shareholders.valuation),

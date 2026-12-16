@@ -49,6 +49,11 @@ type Order = {
   design_cost: number;
   boosting_cost: number;
   other_cost: number;
+  heat_press_cost: number;
+  heat_press_qty: number;
+  commission_person_id: string | null;
+  commission_person_code: string | null;
+  commission_person_name: string | null;
   cost_wallet: string | null;
   note: string | null;
 };
@@ -79,6 +84,23 @@ type Totals = {
   advance: number;
 };
 type Stock = { item: string; quantity: number };
+type Profit = {
+  order_id: string;
+  is_estimate: boolean;
+  net_product_sales: number;
+  delivery_income: number;
+  cogs: number;
+  gross_profit: number;
+  commission_person_code: string | null;
+  commission_person_name: string | null;
+  commission_rate: number | null;
+  commission_amount: number;
+  heat_press_cost: number;
+  heat_press_qty: number;
+  material_costs: number;
+  other_direct_costs: number;
+  net_profit: number;
+};
 
 const STATUSES = [
   "Pending",
@@ -132,6 +154,8 @@ function useOrders() {
     queryFn: async () => ({
       orders: await selectAll<Order>("sales_orders", "order_date"),
       totals: await selectAll<Totals>("sales_order_totals"),
+      // Newer than the order tables: if the database update has not been run yet, the page still works.
+      profit: await selectAll<Profit>("sales_order_profit").catch(() => [] as Profit[]),
     }),
   });
 }
@@ -164,6 +188,11 @@ export function SalesOrdersPage() {
   const totalsById = useMemo(() => {
     const m = new Map<string, Totals>();
     for (const t of data.data?.totals ?? []) m.set(t.order_id, t);
+    return m;
+  }, [data.data]);
+  const profitById = useMemo(() => {
+    const m = new Map<string, Profit>();
+    for (const p of data.data?.profit ?? []) m.set(p.order_id, p);
     return m;
   }, [data.data]);
   const rows = (data.data?.orders ?? []).filter((o) => filter === "All" || o.status === filter);
@@ -208,6 +237,8 @@ export function SalesOrdersPage() {
                 <th className="text-right">Paid</th>
                 <th className="text-right">Due</th>
                 <th className="text-right">Advance</th>
+                <th>Commission person</th>
+                <th className="text-right">Net profit</th>
               </tr>
             </thead>
             <tbody>
@@ -227,6 +258,17 @@ export function SalesOrdersPage() {
                     <td className="text-right">{money(t?.total_paid ?? 0)}</td>
                     <td className="text-right">{money(t?.due ?? 0)}</td>
                     <td className="text-right">{money(t?.advance ?? 0)}</td>
+                    <td>
+                      {o.commission_person_code
+                        ? `${o.commission_person_code} · ${o.commission_person_name ?? ""}`
+                        : "—"}
+                    </td>
+                    <td className="text-right">
+                      {money(profitById.get(o.id)?.net_profit ?? 0)}
+                      {profitById.get(o.id)?.is_estimate ? (
+                        <span className="text-xs text-muted-foreground"> est.</span>
+                      ) : null}
+                    </td>
                   </tr>
                 );
               })}
@@ -257,6 +299,7 @@ export function SalesOrdersPage() {
           key={open.id}
           order={open}
           total={totalsById.get(open.id) ?? null}
+          profit={profitById.get(open.id) ?? null}
           isAdmin={isAdmin}
           onClose={() => setOpenId(null)}
           onChanged={refresh}
@@ -312,6 +355,39 @@ function LegacyOrders() {
 
 type Line = { key: string; id?: string; product_name: string; qty: string; unit_price: string };
 type PackLine = { key: string; id?: string; item: string; qty: string };
+type DtfLine = { key: string; id?: string; dtf_type_id: string; qty: string };
+type CommissionPerson = {
+  id: string;
+  person_code: string;
+  name: string;
+  active: boolean;
+  method: string;
+  rate: number;
+  fixed_amount: number;
+};
+type CustomerRow = { id: string; phone: string; name: string | null; default_address: string | null };
+type DtfStockRow = { dtf_type_id: string; name: string; quantity: number };
+
+/** A labelled form field: every input gets a visible label, never only a placeholder. */
+function L({
+  label,
+  className,
+  hint,
+  children,
+}: {
+  label: string;
+  className?: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <label className={"grid gap-1 text-sm " + (className ?? "")}>
+      <span className="text-muted-foreground">{label}</span>
+      {children}
+      {hint ? <span className="text-xs text-muted-foreground">{hint}</span> : null}
+    </label>
+  );
+}
 
 function OrderEditor({
   order,
@@ -327,6 +403,18 @@ function OrderEditor({
   const products = useTable("products");
   const wallets = useTable("wallets");
   const stock = useStock();
+  const people = useQuery({
+    queryKey: ["table", "__commission_people"],
+    queryFn: () => selectAll<CommissionPerson>("commission_people"),
+  });
+  const customers = useQuery({
+    queryKey: ["table", "__customers"],
+    queryFn: () => selectAll<CustomerRow>("customers"),
+  });
+  const dtfStock = useQuery({
+    queryKey: ["table", "__dtf_stock_orders"],
+    queryFn: () => selectAll<DtfStockRow>("dtf_stock").catch(() => [] as DtfStockRow[]),
+  });
   const [saving, setSaving] = useState(false);
   const [head, setHead] = useState({
     order_no: order?.order_no ?? "",
@@ -341,17 +429,23 @@ function OrderEditor({
     design_cost: String(order?.design_cost ?? 0),
     boosting_cost: String(order?.boosting_cost ?? 0),
     other_cost: String(order?.other_cost ?? 0),
+    heat_press_cost: String(order?.heat_press_cost ?? 0),
+    heat_press_qty: String(order?.heat_press_qty ?? 0),
+    commission_person_id: order?.commission_person_id ?? "",
     cost_wallet: order?.cost_wallet ?? "",
     note: order?.note ?? "",
   });
+  // Payment at order time (new orders only; later payments are recorded on the order).
+  const [paid, setPaid] = useState<"yes" | "no">("no");
+  const [advance, setAdvance] = useState("0");
+  const [payAccount, setPayAccount] = useState("");
   const savedChannel = channelChoiceOf(order ? order.channel : "Website");
   const [channelChoice, setChannelChoice] = useState(savedChannel.choice);
   const [channelOther, setChannelOther] = useState(savedChannel.other);
-  // A new order starts with one product line ready to fill in.
-  const [items, setItems] = useState<Line[]>(() =>
-    order ? [] : [{ key: crypto.randomUUID(), product_name: "", qty: "1", unit_price: "0" }],
-  );
+  const [items, setItems] = useState<Line[]>([]);
   const [packs, setPacks] = useState<PackLine[]>([]);
+  const [dtfs, setDtfs] = useState<DtfLine[]>([]);
+  const [search, setSearch] = useState("");
   const [loaded, setLoaded] = useState(!order);
 
   // Existing lines are loaded once when editing.
@@ -361,6 +455,9 @@ function OrderEditor({
     queryFn: async () => {
       const its = await selectAll<Item>("sales_order_items");
       const pk = await selectAll<Pack>("sales_order_packaging");
+      const dt = await selectAll<{ id: string; order_id: string; dtf_type_id: string; qty: number }>(
+        "sales_order_dtf",
+      ).catch(() => []);
       const mine = its.filter((i) => (i as Item & { order_id?: string }).order_id === order?.id);
       setItems(
         mine.map((i) => ({
@@ -376,6 +473,11 @@ function OrderEditor({
           .filter((p) => (p as Pack & { order_id?: string }).order_id === order?.id)
           .map((p) => ({ key: p.id, id: p.id, item: p.item, qty: String(p.qty) })),
       );
+      setDtfs(
+        dt
+          .filter((d) => d.order_id === order?.id)
+          .map((d) => ({ key: d.id, id: d.id, dtf_type_id: d.dtf_type_id, qty: String(d.qty) })),
+      );
       setLoaded(true);
       return true;
     },
@@ -384,6 +486,31 @@ function OrderEditor({
   const subtotal = items.reduce((s, l) => s + num(l.qty) * num(l.unit_price), 0);
   const total = subtotal - num(head.discount) + num(head.delivery_charge);
   const set = (k: keyof typeof head, v: string) => setHead((h) => ({ ...h, [k]: v }));
+
+  // Phone lookup: an existing number attaches the order to that customer; a new one creates a customer.
+  const phoneKey = head.phone.trim();
+  const existingCustomer = phoneKey
+    ? (customers.data ?? []).find((c) => c.phone === phoneKey)
+    : undefined;
+  const person = (people.data ?? []).find((p) => p.id === head.commission_person_id);
+
+  const addProduct = (name: string, price: number | null | undefined) => {
+    const found = items.find((i) => i.product_name === name);
+    if (found)
+      setItems(items.map((i) => (i.key === found.key ? { ...i, qty: String(num(i.qty) + 1) } : i)));
+    else
+      setItems([
+        ...items,
+        { key: crypto.randomUUID(), product_name: name, qty: "1", unit_price: String(price ?? 0) },
+      ]);
+    setSearch("");
+  };
+  const q = search.trim().toLowerCase();
+  const matches = q
+    ? (products.data ?? [])
+        .filter((p) => p.name.toLowerCase().includes(q) || (p.sku ?? "").toLowerCase().includes(q))
+        .slice(0, 6)
+    : [];
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -399,14 +526,27 @@ function OrderEditor({
       toast.error("Each product needs a name and a quantity above zero.");
       return;
     }
+    if (dtfs.some((d) => !d.dtf_type_id)) {
+      toast.error("Choose the DTF size / type on each design line, or remove the line.");
+      return;
+    }
+    const payNow = !order ? (paid === "yes" ? total : num(advance)) : 0;
+    if (!order && payNow > 0 && !payAccount) {
+      toast.error("Choose the payment account for the money received.");
+      return;
+    }
+    if (!order && payNow > total + 0.004) {
+      toast.error("The advance payment is more than the order total.");
+      return;
+    }
     setSaving(true);
     try {
       const header = {
         order_no: head.order_no.trim() || `SO-${Date.now().toString().slice(-8)}`,
         order_date: head.order_date,
-        customer_name: head.customer_name || null,
-        phone: head.phone || null,
-        address: head.address || null,
+        customer_name: head.customer_name || existingCustomer?.name || null,
+        phone: head.phone.trim() || null,
+        address: head.address || existingCustomer?.default_address || null,
         channel: channelChoice === OTHER ? channelOther.trim() : channelChoice,
         status: head.status,
         discount: num(head.discount),
@@ -415,6 +555,9 @@ function OrderEditor({
         design_cost: num(head.design_cost),
         boosting_cost: num(head.boosting_cost),
         other_cost: num(head.other_cost),
+        heat_press_cost: num(head.heat_press_cost),
+        heat_press_qty: Math.round(num(head.heat_press_qty)),
+        commission_person_id: head.commission_person_id || null,
         cost_wallet: head.cost_wallet || null,
         note: head.note || null,
       };
@@ -426,10 +569,18 @@ function OrderEditor({
       const packRows = packs
         .filter((p) => p.item && num(p.qty) > 0)
         .map((p) => ({ item: p.item, qty: num(p.qty) }));
+      const dtfRows = dtfs
+        .filter((d) => d.dtf_type_id && num(d.qty) > 0)
+        .map((d) => ({ dtf_type_id: d.dtf_type_id, qty: Math.round(num(d.qty)) }));
 
       let orderId = order?.id ?? null;
       if (!orderId) {
-        const res = await db.from("sales_orders").insert(header).select("id");
+        // The order is saved as Pending first and moved to its status after the lines and payment exist,
+        // so nothing is posted from a half-built order.
+        const res = await db
+          .from("sales_orders")
+          .insert({ ...header, status: "Pending" })
+          .select("id");
         if (res.error) throw new Error(res.error.message);
         orderId = ((res.data as { id: string }[]) ?? [])[0]?.id ?? null;
         if (!orderId) throw new Error("The order could not be created.");
@@ -442,6 +593,26 @@ function OrderEditor({
             .from("sales_order_packaging")
             .insert(packRows.map((r) => ({ ...r, order_id: orderId })));
           if (pins.error) throw new Error(pins.error.message);
+        }
+        if (dtfRows.length) {
+          const dins = await db
+            .from("sales_order_dtf")
+            .insert(dtfRows.map((r) => ({ ...r, order_id: orderId })));
+          if (dins.error) throw new Error(dins.error.message);
+        }
+        if (payNow > 0) {
+          const pay = await db.rpc("sales_record_payment", {
+            _order: orderId,
+            _amount: payNow,
+            _paid_on: head.order_date,
+            _account: payAccount,
+            _note: paid === "yes" ? "Paid in full when the order was entered" : "Advance payment",
+          });
+          if (pay.error) throw new Error(`Order saved, but the payment was not: ${pay.error.message}`);
+        }
+        if (header.status !== "Pending") {
+          const st = await db.from("sales_orders").update({ status: header.status }).eq("id", orderId);
+          if (st.error) throw new Error(`Order saved as Pending: ${st.error.message}`);
         }
       } else {
         const up = await db.from("sales_orders").update(header).eq("id", orderId);
@@ -459,6 +630,12 @@ function OrderEditor({
             item: p.item,
             qty: num(p.qty),
           }),
+        );
+        await syncChildren(
+          "sales_order_dtf",
+          orderId,
+          dtfs.filter((d) => d.dtf_type_id && num(d.qty) > 0),
+          (d) => ({ dtf_type_id: d.dtf_type_id, qty: Math.round(num(d.qty)) }),
         );
       }
       toast.success("Order saved.");
@@ -498,8 +675,8 @@ function OrderEditor({
     }
   }
 
-  const productNames = (products.data ?? []).map((p) => p.name);
   const priceFor = (name: string) => products.data?.find((p) => p.name === name)?.usual_price;
+  const productNames = (products.data ?? []).map((p) => p.name);
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -507,117 +684,139 @@ function OrderEditor({
         <DialogHeader>
           <DialogTitle>{order ? `Edit order ${order.order_no}` : "New order"}</DialogTitle>
           <DialogDescription>
-            A delivered order posts the sale, cost of goods and packaging. Payments are recorded
-            separately.
+            Sale, product cost, packaging, design (DTF), heat press and commission are posted when the order is
+            Delivered. Pending, Processing and Shipped orders post nothing and do not reduce stock.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={save} className="space-y-4">
           <div className="grid gap-3 md:grid-cols-4">
-            <Input
-              placeholder="Order no. (blank = automatic)"
-              value={head.order_no}
-              onChange={(e) => set("order_no", e.target.value)}
-            />
-            <Input
-              type="date"
-              value={head.order_date}
-              aria-label="Order date"
-              onChange={(e) => set("order_date", e.target.value)}
-              required
-            />
-            <Input
-              placeholder="Customer name"
-              value={head.customer_name}
-              onChange={(e) => set("customer_name", e.target.value)}
-            />
-            <Input
-              placeholder="Phone"
-              value={head.phone}
-              onChange={(e) => set("phone", e.target.value)}
-            />
-            <select
-              className={selectClass}
-              value={head.status}
-              onChange={(e) => set("status", e.target.value)}
+            <L
+              label="Customer phone number"
+              hint={
+                existingCustomer
+                  ? `Existing customer: ${existingCustomer.name ?? "no name"}. This order is attached to them.`
+                  : phoneKey
+                    ? "New number: a customer is created automatically."
+                    : "Enter the phone first."
+              }
             >
-              {STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-            <select
-              className={selectClass}
-              value={channelChoice}
-              onChange={(e) => setChannelChoice(e.target.value)}
-              aria-label="Sales channel"
-            >
-              {SALES_CHANNELS.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-              <option value={OTHER}>Other (type name)</option>
-              <option value={NOT_SET}>Not set</option>
-            </select>
-            {channelChoice === OTHER ? (
+              <Input value={head.phone} onChange={(e) => set("phone", e.target.value)} />
+            </L>
+            <L label="Customer name">
               <Input
-                placeholder="Channel name"
-                value={channelOther}
-                onChange={(e) => setChannelOther(e.target.value)}
-                aria-label="Other sales channel name"
+                value={head.customer_name}
+                placeholder={existingCustomer?.name ?? ""}
+                onChange={(e) => set("customer_name", e.target.value)}
               />
+            </L>
+            <L label="Order number (blank = automatic)">
+              <Input value={head.order_no} onChange={(e) => set("order_no", e.target.value)} />
+            </L>
+            <L label="Order date">
+              <Input
+                type="date"
+                value={head.order_date}
+                onChange={(e) => set("order_date", e.target.value)}
+                required
+              />
+            </L>
+            <L label="Order status">
+              <select className={selectClass} value={head.status} onChange={(e) => set("status", e.target.value)}>
+                {STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </L>
+            <L label="Sales channel">
+              <select
+                className={selectClass}
+                value={channelChoice}
+                onChange={(e) => setChannelChoice(e.target.value)}
+              >
+                {SALES_CHANNELS.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+                <option value={OTHER}>Other (type name)</option>
+                <option value={NOT_SET}>Not set</option>
+              </select>
+            </L>
+            {channelChoice === OTHER ? (
+              <L label="Channel name">
+                <Input value={channelOther} onChange={(e) => setChannelOther(e.target.value)} />
+              </L>
             ) : null}
-            <Input
-              type="number"
-              min={0}
-              placeholder="Discount (BDT)"
-              value={head.discount}
-              onChange={(e) => set("discount", e.target.value)}
-            />
-            <Input
-              type="number"
-              min={0}
-              placeholder="Delivery charge (BDT)"
-              value={head.delivery_charge}
-              onChange={(e) => set("delivery_charge", e.target.value)}
-            />
+            <L label="Discount (BDT)">
+              <Input type="number" min={0} value={head.discount} onChange={(e) => set("discount", e.target.value)} />
+            </L>
+            <L label="Delivery charge charged to the customer (BDT)">
+              <Input
+                type="number"
+                min={0}
+                value={head.delivery_charge}
+                onChange={(e) => set("delivery_charge", e.target.value)}
+              />
+            </L>
           </div>
-          <Textarea
-            placeholder="Address"
-            value={head.address}
-            onChange={(e) => set("address", e.target.value)}
-            rows={2}
-          />
+          <L label="Delivery address">
+            <Textarea
+              value={head.address}
+              placeholder={existingCustomer?.default_address ?? ""}
+              onChange={(e) => set("address", e.target.value)}
+              rows={2}
+            />
+          </L>
 
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold">Products</h3>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() =>
-                  setItems([
-                    ...items,
-                    { key: crypto.randomUUID(), product_name: "", qty: "1", unit_price: "0" },
-                  ])
-                }
-              >
-                <Plus className="mr-1 h-4 w-4" /> Add product
-              </Button>
+            <h3 className="text-sm font-semibold">Products</h3>
+            <div className="relative">
+              <L label="Search product by name or SKU">
+                <Input value={search} onChange={(e) => setSearch(e.target.value)} />
+              </L>
+              {matches.length ? (
+                <ul className="absolute z-10 mt-1 w-full rounded-md border bg-popover p-1 shadow-md text-sm">
+                  {matches.map((p) => (
+                    <li key={p.id}>
+                      <button
+                        type="button"
+                        className="flex w-full justify-between rounded px-2 py-1.5 text-left hover:bg-muted"
+                        onClick={() => addProduct(p.name, p.usual_price)}
+                      >
+                        <span>
+                          {p.name}
+                          {p.sku ? ` (${p.sku})` : ""}
+                        </span>
+                        <span className="text-muted-foreground">{money(Number(p.usual_price ?? 0))}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : q ? (
+                <p className="mt-1 text-xs text-muted-foreground">No product matches. Add it in Products first.</p>
+              ) : null}
             </div>
             <datalist id="order-products">
               {productNames.map((n) => (
                 <option key={n} value={n} />
               ))}
             </datalist>
+            {items.length ? (
+              <div className="hidden gap-2 md:grid md:grid-cols-12 text-xs text-muted-foreground">
+                <span className="md:col-span-5">Product</span>
+                <span className="md:col-span-2">Quantity</span>
+                <span className="md:col-span-3">Selling price per piece (BDT)</span>
+                <span className="md:col-span-1 text-right">Line total</span>
+              </div>
+            ) : null}
             {items.map((l) => (
               <div key={l.key} className="grid gap-2 md:grid-cols-12 items-center">
                 <Input
                   className="md:col-span-5"
                   list="order-products"
-                  placeholder="Product"
+                  aria-label="Product"
                   value={l.product_name}
                   onChange={(e) => {
                     const name = e.target.value;
@@ -628,9 +827,7 @@ function OrderEditor({
                           ? {
                               ...x,
                               product_name: name,
-                              ...(price && num(x.unit_price) === 0
-                                ? { unit_price: String(price) }
-                                : {}),
+                              ...(price && num(x.unit_price) === 0 ? { unit_price: String(price) } : {}),
                             }
                           : x,
                       ),
@@ -641,31 +838,21 @@ function OrderEditor({
                   className="md:col-span-2"
                   type="number"
                   min={1}
-                  placeholder="Qty"
+                  aria-label="Quantity"
                   value={l.qty}
-                  onChange={(e) =>
-                    setItems(
-                      items.map((x) => (x.key === l.key ? { ...x, qty: e.target.value } : x)),
-                    )
-                  }
+                  onChange={(e) => setItems(items.map((x) => (x.key === l.key ? { ...x, qty: e.target.value } : x)))}
                 />
                 <Input
                   className="md:col-span-3"
                   type="number"
                   min={0}
-                  placeholder="Price per piece"
+                  aria-label="Selling price per piece"
                   value={l.unit_price}
                   onChange={(e) =>
-                    setItems(
-                      items.map((x) =>
-                        x.key === l.key ? { ...x, unit_price: e.target.value } : x,
-                      ),
-                    )
+                    setItems(items.map((x) => (x.key === l.key ? { ...x, unit_price: e.target.value } : x)))
                   }
                 />
-                <div className="md:col-span-1 text-right text-sm">
-                  {money(num(l.qty) * num(l.unit_price))}
-                </div>
+                <div className="md:col-span-1 text-right text-sm">{money(num(l.qty) * num(l.unit_price))}</div>
                 <Button
                   type="button"
                   variant="ghost"
@@ -678,42 +865,43 @@ function OrderEditor({
                 </Button>
               </div>
             ))}
+            {!items.length ? (
+              <p className="text-sm text-muted-foreground">Search above to add the first product.</p>
+            ) : null}
           </div>
 
           <div className="space-y-2">
-            <h3 className="text-sm font-semibold">Packaging (taken from Supplies stock)</h3>
+            <h3 className="text-sm font-semibold">Packaging (taken from Accessories stock when Delivered)</h3>
             {packs.map((p) => {
               const avail = stock.data?.find((s) => s.item === p.item)?.quantity;
               return (
-                <div key={p.key} className="grid gap-2 md:grid-cols-12 items-center">
-                  <select
-                    className={selectClass + " md:col-span-6"}
-                    value={p.item}
-                    onChange={(e) =>
-                      setPacks(
-                        packs.map((x) => (x.key === p.key ? { ...x, item: e.target.value } : x)),
-                      )
-                    }
-                  >
-                    <option value="">Choose a Supplies item…</option>
-                    {(stock.data ?? []).map((s) => (
-                      <option key={s.item} value={s.item}>
-                        {s.item} ({s.quantity} left)
-                      </option>
-                    ))}
-                  </select>
-                  <Input
-                    className="md:col-span-4"
-                    type="number"
-                    min={0}
-                    placeholder="Quantity"
-                    value={p.qty}
-                    onChange={(e) =>
-                      setPacks(
-                        packs.map((x) => (x.key === p.key ? { ...x, qty: e.target.value } : x)),
-                      )
-                    }
-                  />
+                <div key={p.key} className="grid gap-2 md:grid-cols-12 items-end">
+                  <L label="Accessory item" className="md:col-span-6">
+                    <select
+                      className={selectClass}
+                      value={p.item}
+                      onChange={(e) =>
+                        setPacks(packs.map((x) => (x.key === p.key ? { ...x, item: e.target.value } : x)))
+                      }
+                    >
+                      <option value="">Choose an Accessories item…</option>
+                      {(stock.data ?? []).map((s) => (
+                        <option key={s.item} value={s.item}>
+                          {s.item} ({s.quantity} left)
+                        </option>
+                      ))}
+                    </select>
+                  </L>
+                  <L label="Quantity used" className="md:col-span-4">
+                    <Input
+                      type="number"
+                      min={0}
+                      value={p.qty}
+                      onChange={(e) =>
+                        setPacks(packs.map((x) => (x.key === p.key ? { ...x, qty: e.target.value } : x)))
+                      }
+                    />
+                  </L>
                   <Button
                     type="button"
                     variant="ghost"
@@ -726,7 +914,7 @@ function OrderEditor({
                   </Button>
                   {avail !== undefined && num(p.qty) > avail ? (
                     <p className="md:col-span-11 text-xs text-destructive">
-                      Only {avail} left in Supplies. Delivery will be refused.
+                      Only {avail} left in Accessories. Delivery will be refused.
                     </p>
                   ) : null}
                 </div>
@@ -742,54 +930,204 @@ function OrderEditor({
             </Button>
           </div>
 
-          <div className="grid gap-3 md:grid-cols-5">
-            <Input
-              type="number"
-              min={0}
-              placeholder="Courier (BDT)"
-              value={head.courier_cost}
-              onChange={(e) => set("courier_cost", e.target.value)}
-            />
-            <Input
-              type="number"
-              min={0}
-              placeholder="Design (BDT)"
-              value={head.design_cost}
-              onChange={(e) => set("design_cost", e.target.value)}
-            />
-            <Input
-              type="number"
-              min={0}
-              placeholder="Boosting (BDT)"
-              value={head.boosting_cost}
-              onChange={(e) => set("boosting_cost", e.target.value)}
-            />
-            <Input
-              type="number"
-              min={0}
-              placeholder="Other (BDT)"
-              value={head.other_cost}
-              onChange={(e) => set("other_cost", e.target.value)}
-            />
-            <select
-              className={selectClass}
-              value={head.cost_wallet}
-              onChange={(e) => set("cost_wallet", e.target.value)}
+          <div className="space-y-2">
+            <h3 className="text-sm font-semibold">Design (DTF used, taken from DTF stock when Delivered)</h3>
+            {dtfs.map((d) => {
+              const avail = dtfStock.data?.find((s) => s.dtf_type_id === d.dtf_type_id)?.quantity;
+              return (
+                <div key={d.key} className="grid gap-2 md:grid-cols-12 items-end">
+                  <L label="DTF size / type" className="md:col-span-6">
+                    <select
+                      className={selectClass}
+                      value={d.dtf_type_id}
+                      onChange={(e) =>
+                        setDtfs(dtfs.map((x) => (x.key === d.key ? { ...x, dtf_type_id: e.target.value } : x)))
+                      }
+                    >
+                      <option value="">Choose a DTF size / type…</option>
+                      {(dtfStock.data ?? []).map((s) => (
+                        <option key={s.dtf_type_id} value={s.dtf_type_id}>
+                          {s.name} ({s.quantity} left)
+                        </option>
+                      ))}
+                    </select>
+                  </L>
+                  <L label="Pieces used" className="md:col-span-4">
+                    <Input
+                      type="number"
+                      min={1}
+                      value={d.qty}
+                      onChange={(e) =>
+                        setDtfs(dtfs.map((x) => (x.key === d.key ? { ...x, qty: e.target.value } : x)))
+                      }
+                    />
+                  </L>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="md:col-span-1"
+                    onClick={() => setDtfs(dtfs.filter((x) => x.key !== d.key))}
+                    aria-label="Remove design"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                  {avail !== undefined && num(d.qty) > avail ? (
+                    <p className="md:col-span-11 text-xs text-destructive">
+                      Only {avail} left in DTF stock. Delivery will be refused.
+                    </p>
+                  ) : null}
+                </div>
+              );
+            })}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setDtfs([...dtfs, { key: crypto.randomUUID(), dtf_type_id: "", qty: "1" }])}
             >
-              <option value="">Costs paid from…</option>
-              {(wallets.data ?? []).map((w) => (
-                <option key={w.name} value={w.name}>
-                  {w.name}
-                </option>
-              ))}
-            </select>
+              <Plus className="mr-1 h-4 w-4" /> Add design (DTF)
+            </Button>
           </div>
-          <Textarea
-            placeholder="Note"
-            value={head.note}
-            onChange={(e) => set("note", e.target.value)}
-            rows={2}
-          />
+
+          <div className="grid gap-3 md:grid-cols-4">
+            <L label="Commission person">
+              <select
+                className={selectClass}
+                value={head.commission_person_id}
+                onChange={(e) => set("commission_person_id", e.target.value)}
+              >
+                <option value="">No commission</option>
+                {(people.data ?? [])
+                  .filter((p) => p.active || p.id === head.commission_person_id)
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.person_code} · {p.name}
+                    </option>
+                  ))}
+              </select>
+            </L>
+            <L label="Commission ID">
+              <Input readOnly className="bg-muted" value={person?.person_code ?? ""} />
+            </L>
+            <L label="Commission person name">
+              <Input readOnly className="bg-muted" value={person?.name ?? ""} />
+            </L>
+            <L label="Commission rule" hint="Worked out from gross profit when the order is Delivered.">
+              <Input
+                readOnly
+                className="bg-muted"
+                value={
+                  person
+                    ? person.method === "fixed_per_order"
+                      ? `${money(Number(person.fixed_amount))} per order`
+                      : `${Math.round(Number(person.rate) * 10000) / 100}% of ${person.method === "sales_percent" ? "net sales" : "gross profit"}`
+                    : ""
+                }
+              />
+            </L>
+            <L label="Heat press cost (BDT)" hint="Reduces order profit only; no cash moves until you pay it.">
+              <Input
+                type="number"
+                min={0}
+                value={head.heat_press_cost}
+                onChange={(e) => set("heat_press_cost", e.target.value)}
+              />
+            </L>
+            <L label="Heat press quantity">
+              <Input
+                type="number"
+                min={0}
+                value={head.heat_press_qty}
+                onChange={(e) => set("heat_press_qty", e.target.value)}
+              />
+            </L>
+          </div>
+
+          <div className="grid gap-3 md:grid-cols-5">
+            <L label="Courier cost (BDT)">
+              <Input
+                type="number"
+                min={0}
+                value={head.courier_cost}
+                onChange={(e) => set("courier_cost", e.target.value)}
+              />
+            </L>
+            <L label="Other design cost (BDT, not DTF stock)">
+              <Input
+                type="number"
+                min={0}
+                value={head.design_cost}
+                onChange={(e) => set("design_cost", e.target.value)}
+              />
+            </L>
+            <L label="Boosting / ads cost (BDT)">
+              <Input
+                type="number"
+                min={0}
+                value={head.boosting_cost}
+                onChange={(e) => set("boosting_cost", e.target.value)}
+              />
+            </L>
+            <L label="Other cost (BDT)">
+              <Input
+                type="number"
+                min={0}
+                value={head.other_cost}
+                onChange={(e) => set("other_cost", e.target.value)}
+              />
+            </L>
+            <L label="Courier / other costs paid from">
+              <select className={selectClass} value={head.cost_wallet} onChange={(e) => set("cost_wallet", e.target.value)}>
+                <option value="">Not paid yet (payable)</option>
+                {(wallets.data ?? []).map((w) => (
+                  <option key={w.name} value={w.name}>
+                    {w.name}
+                  </option>
+                ))}
+              </select>
+            </L>
+          </div>
+
+          {!order ? (
+            <div className="grid gap-3 md:grid-cols-4 rounded-md border p-3">
+              <L label="Payment received?">
+                <select className={selectClass} value={paid} onChange={(e) => setPaid(e.target.value as "yes" | "no")}>
+                  <option value="no">No (unpaid, or advance only)</option>
+                  <option value="yes">Yes (paid in full)</option>
+                </select>
+              </L>
+              {paid === "no" ? (
+                <L
+                  label="Advance payment (BDT)"
+                  hint="A payment, not a discount. The rest becomes a receivable when delivered."
+                >
+                  <Input type="number" min={0} value={advance} onChange={(e) => setAdvance(e.target.value)} />
+                </L>
+              ) : (
+                <L label="Amount received (BDT)">
+                  <Input readOnly className="bg-muted" value={String(total)} />
+                </L>
+              )}
+              <L label="Payment account">
+                <select className={selectClass} value={payAccount} onChange={(e) => setPayAccount(e.target.value)}>
+                  <option value="">Choose…</option>
+                  {PAY_ACCOUNTS.map((a) => (
+                    <option key={a.code} value={a.code}>
+                      {a.label}
+                    </option>
+                  ))}
+                </select>
+              </L>
+              <div className="self-end text-sm text-muted-foreground">
+                Unpaid now: <strong>{money(Math.max(total - (paid === "yes" ? total : num(advance)), 0))}</strong>
+              </div>
+            </div>
+          ) : null}
+
+          <L label="Note">
+            <Textarea value={head.note} onChange={(e) => set("note", e.target.value)} rows={2} />
+          </L>
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
             <div className="text-sm">
@@ -819,12 +1157,14 @@ function OrderEditor({
 function OrderDetail({
   order,
   total,
+  profit,
   isAdmin,
   onClose,
   onChanged,
 }: {
   order: Order;
   total: Totals | null;
+  profit: Profit | null;
   isAdmin: boolean;
   onClose: () => void;
   onChanged: () => void;
@@ -991,6 +1331,34 @@ function OrderDetail({
             <strong>{money(total?.advance ?? 0)}</strong>
           </div>
         </div>
+
+
+        {profit ? (
+          <div className="rounded-md border p-3 text-sm">
+            <div className="mb-2 font-semibold">
+              Profit {profit.is_estimate ? "(estimate until Delivered; nothing is posted yet)" : "(posted)"}
+            </div>
+            <div className="grid gap-x-6 gap-y-1 md:grid-cols-2">
+              <div className="flex justify-between"><span>Selling amount (after discount)</span><span>{money(profit.net_product_sales)}</span></div>
+              <div className="flex justify-between"><span>Product cost / COGS</span><span>{money(profit.cogs)}</span></div>
+              <div className="flex justify-between font-medium"><span>Gross profit</span><span>{money(profit.gross_profit)}</span></div>
+              <div className="flex justify-between"><span>Delivery income</span><span>{money(profit.delivery_income)}</span></div>
+              <div className="flex justify-between">
+                <span>Commission person</span>
+                <span>{profit.commission_person_code ? `${profit.commission_person_code} · ${profit.commission_person_name ?? ""}` : "None"}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Commission rate</span>
+                <span>{profit.commission_rate !== null && profit.commission_person_code ? `${Math.round(Number(profit.commission_rate) * 10000) / 100}%` : "—"}</span>
+              </div>
+              <div className="flex justify-between"><span>Commission amount</span><span>{money(profit.commission_amount)}</span></div>
+              <div className="flex justify-between"><span>Heat press cost ({profit.heat_press_qty} pcs)</span><span>{money(profit.heat_press_cost)}</span></div>
+              <div className="flex justify-between"><span>Packaging and DTF used</span><span>{money(profit.material_costs)}</span></div>
+              <div className="flex justify-between"><span>Courier, design, ads and other costs</span><span>{money(profit.other_direct_costs)}</span></div>
+              <div className="flex justify-between border-t pt-1 font-semibold md:col-span-2"><span>Net profit</span><span>{money(profit.net_profit)}</span></div>
+            </div>
+          </div>
+        ) : null}
 
         <div className="flex flex-wrap items-center gap-2">
           <select

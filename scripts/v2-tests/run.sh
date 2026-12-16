@@ -139,6 +139,21 @@ check "paying a payable adds no expense" "select coalesce(sum(l.debit-l.credit),
 out=$(q "select settle_payable('2000',999999,'2027-02-12','1000','too much','t');")
 case "$out" in *outstanding*) echo "PASS paying more than is owed is refused";; *) echo "FAIL overpay accepted: $out"; fail=1;; esac
 
+# Assets: a purchase creates its register row once; a manual register entry posts to 1300/3200 and never to cash.
+a0=$($P -d "$DB" -tA -c "select count(*) from fixed_assets" | tr -d ' ')
+$P -d "$DB" -c "$S insert into asset_purchases(purchase_date, item, qty, rate, paid_from) values ('2027-02-15','ERP press',2,500,'Cash in Hand');" >/dev/null 2>&1
+check "asset purchase creates one register row" "select count(*) - $a0 from fixed_assets" 1
+check "register row holds the full cost 1,000" "select original_cost from fixed_assets where name='ERP press'" 1000
+$P -d "$DB" -c "$S update asset_purchases set rate=600 where item='ERP press';" >/dev/null 2>&1
+check "editing the purchase updates the register row once" "select original_cost from fixed_assets where name='ERP press'" 1200
+check "still one register row for the purchase" "select count(*) from fixed_assets where name='ERP press'" 1
+c0=$($P -d "$DB" -tA -c "select coalesce(sum(debit-credit),0) from ledger_lines where account_code='1000'" | tr -d ' ')
+$P -d "$DB" -c "$S insert into fixed_assets(asset_code, name, purchase_date, original_cost, quantity, depreciation_method, useful_life_years) values ('ERP-M1','ERP manual','2027-02-16',3000,1,'straight_line',5);" >/dev/null 2>&1
+check "manual asset entry posts 3,000 to fixed assets" "select coalesce(sum(l.debit-l.credit),0) from ledger_lines l join ledger_entries e on e.id=l.entry_id where e.source_type='asset_opening' and l.account_code='1300'" 3000
+check "manual asset entry does not move cash" "select coalesce(sum(debit-credit),0) - $c0 from ledger_lines where account_code='1000'" 0
+$P -d "$DB" -c "$S update fixed_assets set original_cost=3500 where asset_code='ERP-M1';" >/dev/null 2>&1
+check "correcting a manual asset leaves 3,500 net on fixed assets" "select coalesce(sum(l.debit-l.credit),0) from ledger_lines l join ledger_entries e on e.id=l.entry_id where l.account_code='1300' and e.description like '%ERP-M1%' or (l.account_code='1300' and e.source_id=(select id::text from fixed_assets where asset_code='ERP-M1'))" 3500
+
 # 6. The whole ledger balances.
 check "ledger balances to zero" "select coalesce(sum(debit-credit),0) from ledger_lines" 0
 check "no journal without lines" "select count(*) from ledger_entries e where not exists (select 1 from ledger_lines l where l.entry_id=e.id)" 0

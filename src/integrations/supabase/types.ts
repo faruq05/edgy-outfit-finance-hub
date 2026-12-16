@@ -1315,6 +1315,22 @@ export type Database = {
         Args: { _key: string }
         Returns: Json
       }
+      dtf_adjust: {
+        Args: { _type: string; _date: string; _quantity: number; _unit_cost: number | null; _is_opening: boolean; _note: string | null }
+        Returns: string
+      }
+      record_fund_transfer: {
+        Args: { _from: string; _to: string; _amount: number; _date: string; _note: string | null }
+        Returns: string
+      }
+      reverse_fund_transfer: {
+        Args: { _id: string; _reason: string }
+        Returns: undefined
+      }
+      settle_payable: {
+        Args: { _payable: string; _amount: number; _paid_on: string; _account: string; _party: string | null; _note: string | null }
+        Returns: string
+      }
       record_dtf_batch: {
         Args: { _batch_code: string; _date: string; _total_meters: number; _total_amount: number; _credit_account: string; _is_opening: boolean; _supplier: string | null; _note: string | null; _lines: Json }
         Returns: string

@@ -62,14 +62,19 @@ const NAV = [
     ],
   },
   {
-    group: "Stock",
+    group: "Inventory",
     items: [
       { to: "/products", label: "Products", icon: Shirt },
+      { to: "/supplies", label: "Accessories", icon: Package },
+      { to: "/dtf", label: "DTF", icon: Printer },
+    ],
+  },
+  {
+    group: "Buying",
+    items: [
       { to: "/purchases", label: "Purchases", icon: PackagePlus },
-      { to: "/supplies", label: "Accessories & supplies", icon: Package },
       { to: "/suppliers", label: "Suppliers", icon: Truck },
       { to: "/assets", label: "Assets", icon: Landmark },
-      { to: "/dtf", label: "DTF", icon: Printer },
     ],
   },
   {
@@ -77,7 +82,7 @@ const NAV = [
     items: [
       { to: "/expenses", label: "Expenses", icon: Receipt },
       { to: "/accounts", label: "Cash & Accounts", icon: Wallet },
-      { to: "/dues", label: "Dues", icon: HandCoins },
+      { to: "/dues", label: "Receivables & Payables", icon: HandCoins },
       { to: "/reports", label: "Reports", icon: BarChart3 },
     ],
   },
