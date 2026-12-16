@@ -50,9 +50,12 @@ import { NativeSelect, Stat } from "./CrudPage";
 export function FinanceOverview({
   reports = false,
   showHeader = true,
+  showCards = true,
 }: {
   reports?: boolean;
   showHeader?: boolean;
+  /** The KPI cards live in the dashboard categories; hide this component's own cards there. */
+  showCards?: boolean;
 }) {
   const query = useFinance();
   const reminders = useTable("reminders");
@@ -76,6 +79,7 @@ export function FinanceOverview({
       reminders={reminders.data}
       snapshots={snapshots.data}
       showHeader={showHeader}
+      showCards={showCards}
     />
   );
 }
@@ -86,12 +90,14 @@ function OverviewContent({
   reminders,
   snapshots,
   showHeader,
+  showCards,
 }: {
   data: FinanceData;
   reports: boolean;
   reminders: Tables<"reminders">[];
   snapshots: Tables<"report_snapshots">[];
   showHeader: boolean;
+  showCards: boolean;
 }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -336,6 +342,7 @@ function OverviewContent({
         </div>
       )}
 
+      {(reports || showCards) && (
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {reports ? (
           <>
@@ -375,6 +382,8 @@ function OverviewContent({
           </>
         )}
       </div>
+      )}
+      {(reports || showCards) && (
       <div className="grid gap-4 sm:grid-cols-3">
         {reports ? (
           <>
@@ -410,9 +419,13 @@ function OverviewContent({
           </>
         )}
       </div>
+      )}
 
       {!reports && (
         <>
+          {!showCards && (
+            <h2 className="text-lg font-semibold">06. Business Analytics</h2>
+          )}
           <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
             <section className="min-w-0 rounded-xl border border-border bg-card p-4">
               <h2 className="mb-4 font-semibold">Sales and net profit by month</h2>
@@ -522,7 +535,7 @@ function OverviewContent({
           <div className="grid gap-6 lg:grid-cols-2">
             <section>
               <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-lg font-semibold">Upcoming deadlines</h2>
+                <h2 className="text-lg font-semibold">Upcoming Deadlines</h2>
                 <Link to="/calendar" className="text-sm text-primary">
                   Open calendar
                 </Link>
@@ -557,7 +570,7 @@ function OverviewContent({
               </div>
             </section>
             <section>
-              <h2 className="mb-3 text-lg font-semibold">Quick add</h2>
+              <h2 className="mb-3 text-lg font-semibold">{showCards ? "Quick add" : "07. Quick Actions"}</h2>
               <div className="grid gap-3 sm:grid-cols-2">
                 {QUICK.map((q) => (
                   <Link

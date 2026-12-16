@@ -3,7 +3,10 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Stat } from "./CrudPage";
 import {
+  Banknote,
   Boxes,
+  CheckCircle2,
+  Clock,
   Contact,
   HandCoins,
   Landmark,
@@ -38,27 +41,28 @@ const STORAGE_KEY = "edgy-dashboard-modules-v1";
 
 const MODULES = [
   { id: "products", title: "Products" },
-  { id: "inventory", title: "Inventory" },
-  { id: "orders", title: "Orders" },
-  { id: "sales", title: "Sales" },
-  { id: "customers", title: "Customers" },
-  { id: "purchases", title: "Purchases" },
-  { id: "supplies", title: "Supplies & accessories" },
-  { id: "assets", title: "Assets" },
-  { id: "dtf", title: "DTF inventory & sales" },
-  { id: "expenses", title: "Expenses" },
-  { id: "cash", title: "Cash & accounts" },
-  { id: "dues", title: "Receivables & Payables" },
-  { id: "commission", title: "Commission outstanding" },
-  { id: "commission_accrued", title: "Commission accrued" },
-  { id: "commission_paid", title: "Commission paid" },
-  { id: "payables", title: "Total payables" },
-  { id: "total_assets", title: "Total assets" },
-  { id: "total_liabilities", title: "Total liabilities" },
-  { id: "shareholders", title: "Business valuation" },
-  { id: "heat_press", title: "Heat press" },
-  { id: "gross_profit", title: "Gross profit" },
-  { id: "net_profit", title: "Net profit" },
+  { id: "customers", title: "Total Customers" },
+  { id: "orders", title: "Total Orders" },
+  { id: "sales", title: "Sales This Year" },
+  { id: "delivered", title: "Delivered Orders" },
+  { id: "pending", title: "Pending Orders" },
+  { id: "cash", title: "Total Cash" },
+  { id: "dues", title: "Accounts Receivable" },
+  { id: "payables", title: "Accounts Payable" },
+  { id: "expenses", title: "Expenses This Year" },
+  { id: "gross_profit", title: "Gross Profit" },
+  { id: "net_profit", title: "Net Profit" },
+  { id: "alltime_net", title: "All-Time Net Profit" },
+  { id: "heat_press", title: "Heat Press" },
+  { id: "total_assets", title: "Total Assets" },
+  { id: "assets", title: "Fixed Assets (NBV)" },
+  { id: "total_liabilities", title: "Total Liabilities" },
+  { id: "shareholders", title: "Business Valuation" },
+  { id: "inventory", title: "Product Inventory Value" },
+  { id: "dtf", title: "DTF Inventory" },
+  { id: "supplies", title: "Accessories Inventory Value" },
+  { id: "commission_accrued", title: "Commission Accrued" },
+  { id: "commission", title: "Commission Outstanding" },
 ] as const;
 type ModuleId = (typeof MODULES)[number]["id"];
 
@@ -269,10 +273,12 @@ function useModuleData(year: number) {
       // Total payables: everything owed to suppliers, lenders, commission people and customers (advances).
       const payablesBal = -sumCodes(b, (c) => c.startsWith("2"));
       const totalAssets = inventoryBal + nbv + receivableBal + cashBal;
+      const allTimeNet = -sumCodes(b, (c) => c.startsWith("4") || c.startsWith("5"));
       const yb = yearBal.data ?? [];
       const revenue = -sumCodes(yb, (c) => c.startsWith("4"));
       const costs = sumCodes(yb, (c) => c.startsWith("5"));
-      const grossProfit = -pick(yb, ["4000", "4020"]) - pick(yb, ["4900"]) - pick(yb, ["5000", "5010"]);
+      const grossProfit =
+        -pick(yb, ["4000", "4020"]) - pick(yb, ["4900"]) - pick(yb, ["5000", "5010"]);
 
       return {
         products: {
@@ -352,7 +358,7 @@ function useModuleData(year: number) {
           cost: delivered.reduce((s, o) => s + n(o.heat_press_cost), 0),
           qty: delivered.reduce((s, o) => s + n(o.heat_press_qty), 0),
         },
-        profit: { gross: grossProfit, net: revenue - costs },
+        profit: { gross: grossProfit, net: revenue - costs, allTime: allTimeNet },
         shareholders: {
           total: shareholders.filter((s) => s.active).length,
           issued: shareholders.filter((s) => s.active).reduce((s, x) => s + n(x.share_pct), 0),
@@ -365,9 +371,20 @@ function useModuleData(year: number) {
 
 type D = NonNullable<ReturnType<typeof useModuleData>["data"]>;
 
+/** The dashboard categories, in order. Each card appears once, under one category. */
+const GROUPS = [
+  { id: "business", title: "01. Business Overview" },
+  { id: "financial", title: "02. Financial Overview" },
+  { id: "assets", title: "03. Assets & Liabilities" },
+  { id: "inventory", title: "04. Inventory Overview" },
+  { id: "commission", title: "05. Commission Overview" },
+] as const;
+type GroupId = (typeof GROUPS)[number]["id"];
+
 /** One tile per module: label, icon, one number, and a link to its tab. */
 const TILES: {
   id: ModuleId;
+  group: GroupId;
   label: string;
   hint: string;
   icon: LucideIcon;
@@ -376,6 +393,7 @@ const TILES: {
 }[] = [
   {
     id: "products",
+    group: "business",
     label: "Products",
     hint: "Active = stock above zero",
     icon: Shirt,
@@ -384,16 +402,18 @@ const TILES: {
       `${count(d.products.active)} active · ${count(d.products.total - d.products.active)} inactive`,
   },
   {
-    id: "inventory",
-    label: "Product inventory value",
-    hint: "Stock × average cost",
-    icon: Boxes,
-    to: "/products",
-    value: (d) => money(d.inventory.value),
+    id: "customers",
+    group: "business",
+    label: "Total Customers",
+    hint: "Customer list",
+    icon: Contact,
+    to: "/customers",
+    value: (d) => count(d.customers.total) + " customers",
   },
   {
     id: "orders",
-    label: "Orders",
+    group: "business",
+    label: "Total Orders",
     hint: "All orders",
     icon: ShoppingBag,
     to: "/orders",
@@ -401,135 +421,71 @@ const TILES: {
   },
   {
     id: "sales",
-    label: "Sales this year",
-    hint: "Sales, this year",
+    group: "business",
+    label: "Sales This Year",
+    hint: "Net sales, reporting year",
     icon: TrendingUp,
     to: "/reports",
     value: (d) => money(d.sales.year),
   },
   {
-    id: "customers",
-    label: "Customers",
-    hint: "Customer list",
-    icon: Contact,
-    to: "/customers",
-    value: (d) => count(d.customers.total) + " customers",
+    id: "delivered",
+    group: "business",
+    label: "Delivered Orders",
+    hint: "Sale posted",
+    icon: CheckCircle2,
+    to: "/orders",
+    value: (d) => count(d.orders.delivered),
   },
   {
-    id: "purchases",
-    label: "Purchases",
-    hint: "Purchase value",
-    icon: PackagePlus,
-    to: "/purchases",
-    value: (d) => money(d.purchases.value),
-  },
-  {
-    id: "supplies",
-    label: "Accessories inventory value",
-    hint: "Packaging and supplies stock",
-    icon: Package,
-    to: "/supplies",
-    value: (d) => money(d.supplies.value),
-  },
-  {
-    id: "assets",
-    label: "Fixed assets (NBV)",
-    hint: "Net book value",
-    icon: Landmark,
-    to: "/assets",
-    value: (d) => money(d.assets.nbv),
-  },
-  {
-    id: "dtf",
-    label: "DTF inventory",
-    hint: "DTF stock value",
-    icon: Printer,
-    to: "/dtf",
-    value: (d) => money(d.dtf.value),
-  },
-  {
-    id: "expenses",
-    label: "Expenses this year",
-    hint: "Expenses, this year",
-    icon: Receipt,
-    to: "/expenses",
-    value: (d) => money(d.expenses.year),
+    id: "pending",
+    group: "business",
+    label: "Pending Orders",
+    hint: "Pending, confirmed, processing, shipped",
+    icon: Clock,
+    to: "/orders",
+    value: (d) => count(d.orders.pending),
   },
   {
     id: "cash",
-    label: "Available cash",
-    hint: "Excludes courier COD",
+    group: "financial",
+    label: "Total Cash",
+    hint: "Settled wallets; excludes courier COD",
     icon: Wallet,
     to: "/accounts",
     value: (d) => money(d.cash.available),
   },
   {
     id: "dues",
-    label: "Total receivables",
+    group: "financial",
+    label: "Accounts Receivable",
     hint: "Money people owe you",
     icon: HandCoins,
     to: "/dues",
     value: (d) => money(d.dues.receivable),
   },
   {
-    id: "commission_accrued",
-    label: "Commission accrued",
-    hint: "Earned on Delivered orders",
-    icon: Percent,
-    to: "/commission",
-    value: (d) => money(d.commission.earned),
-  },
-  {
-    id: "commission_paid",
-    label: "Commission paid",
-    hint: "Paid out of wallets",
-    icon: Percent,
-    to: "/commission",
-    value: (d) => money(d.commission.withdrawn),
-  },
-  {
-    id: "commission",
-    label: "Commission outstanding",
-    hint: "Accrued minus paid",
-    icon: Percent,
-    to: "/commission",
-    value: (d) => money(d.commission.outstanding),
-  },
-  {
     id: "payables",
-    label: "Total payables",
+    group: "financial",
+    label: "Accounts Payable",
     hint: "Money you owe",
-    icon: HandCoins,
+    icon: Banknote,
     to: "/dues",
     value: (d) => money(d.totals.payables),
   },
   {
-    id: "total_assets",
-    label: "Total assets",
-    hint: "Stock + assets + receivables + cash",
-    icon: Landmark,
-    to: "/reports",
-    value: (d) => money(d.totals.assets),
-  },
-  {
-    id: "total_liabilities",
-    label: "Total liabilities",
-    hint: "Equals total payables",
+    id: "expenses",
+    group: "financial",
+    label: "Expenses This Year",
+    hint: "Operating expenses, reporting year",
     icon: Receipt,
-    to: "/dues",
-    value: (d) => money(d.totals.liabilities),
-  },
-  {
-    id: "heat_press",
-    label: "Heat press (Delivered orders)",
-    hint: "Total cost · total quantity",
-    icon: Printer,
-    to: "/orders",
-    value: (d) => `${money(d.heat.cost)} · ${count(d.heat.qty)} pcs`,
+    to: "/expenses",
+    value: (d) => money(d.expenses.year),
   },
   {
     id: "gross_profit",
-    label: "Gross profit",
+    group: "financial",
+    label: "Gross Profit",
     hint: "Sales minus product cost, reporting year",
     icon: TrendingUp,
     to: "/reports",
@@ -537,19 +493,111 @@ const TILES: {
   },
   {
     id: "net_profit",
-    label: "Net profit",
+    group: "financial",
+    label: "Net Profit",
     hint: "After commission and all costs, reporting year",
     icon: TrendingUp,
     to: "/reports",
     value: (d) => money(d.profit.net),
   },
   {
+    id: "alltime_net",
+    group: "financial",
+    label: "All-Time Net Profit",
+    hint: "Since the books began",
+    icon: TrendingUp,
+    to: "/reports",
+    value: (d) => money(d.profit.allTime),
+  },
+  {
+    id: "heat_press",
+    group: "financial",
+    label: "Heat Press (Delivered orders)",
+    hint: "Total cost · total quantity",
+    icon: Printer,
+    to: "/orders",
+    value: (d) => `${money(d.heat.cost)} · ${count(d.heat.qty)} pcs`,
+  },
+  {
+    id: "total_assets",
+    group: "assets",
+    label: "Total Assets",
+    hint: "Stock + assets + receivables + cash",
+    icon: Landmark,
+    to: "/reports",
+    value: (d) => money(d.totals.assets),
+  },
+  {
+    id: "assets",
+    group: "assets",
+    label: "Fixed Assets (NBV)",
+    hint: "Net book value",
+    icon: Landmark,
+    to: "/assets",
+    value: (d) => money(d.assets.nbv),
+  },
+  {
+    id: "total_liabilities",
+    group: "assets",
+    label: "Total Liabilities",
+    hint: "Payables, loans, commission, customer advances",
+    icon: Receipt,
+    to: "/dues",
+    value: (d) => money(d.totals.liabilities),
+  },
+  {
     id: "shareholders",
-    label: "Business valuation",
+    group: "assets",
+    label: "Business Valuation",
     hint: "Total assets − total liabilities",
     icon: Users,
     to: "/shareholders",
     value: (d) => money(d.shareholders.valuation),
+  },
+  {
+    id: "inventory",
+    group: "inventory",
+    label: "Product Inventory Value",
+    hint: "Stock × average cost",
+    icon: Boxes,
+    to: "/products",
+    value: (d) => money(d.inventory.value),
+  },
+  {
+    id: "dtf",
+    group: "inventory",
+    label: "DTF Inventory",
+    hint: "DTF stock value",
+    icon: Printer,
+    to: "/dtf",
+    value: (d) => money(d.dtf.value),
+  },
+  {
+    id: "supplies",
+    group: "inventory",
+    label: "Accessories Inventory Value",
+    hint: "Packaging and supplies stock",
+    icon: Package,
+    to: "/supplies",
+    value: (d) => money(d.supplies.value),
+  },
+  {
+    id: "commission_accrued",
+    group: "commission",
+    label: "Commission Accrued",
+    hint: "Earned on Delivered orders",
+    icon: Percent,
+    to: "/commission",
+    value: (d) => money(d.commission.earned),
+  },
+  {
+    id: "commission",
+    group: "commission",
+    label: "Commission Outstanding",
+    hint: "Accrued minus paid",
+    icon: Percent,
+    to: "/commission",
+    value: (d) => money(d.commission.outstanding),
   },
 ];
 
@@ -634,18 +682,27 @@ export function DashboardModules() {
         </div>
       </div>
       {q.isError ? <p className="text-sm text-destructive">{(q.error as Error).message}</p> : null}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {TILES.filter((t) => isOn(t.id)).map((t) => (
-          <Stat
-            key={t.id}
-            label={t.label}
-            value={q.data ? t.value(q.data) : "…"}
-            icon={t.icon}
-            hint={t.hint}
-            onClick={() => void navigate({ to: t.to })}
-          />
-        ))}
-      </div>
+      {GROUPS.map((g) => {
+        const tiles = TILES.filter((t) => t.group === g.id && isOn(t.id));
+        if (!tiles.length) return null;
+        return (
+          <div key={g.id} className="space-y-2">
+            <h2 className="text-lg font-semibold">{g.title}</h2>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              {tiles.map((t) => (
+                <Stat
+                  key={t.id}
+                  label={t.label}
+                  value={q.data ? t.value(q.data) : "…"}
+                  icon={t.icon}
+                  hint={t.hint}
+                  onClick={() => void navigate({ to: t.to })}
+                />
+              ))}
+            </div>
+          </div>
+        );
+      })}
     </section>
   );
 }

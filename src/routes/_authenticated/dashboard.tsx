@@ -18,7 +18,7 @@ function Page() {
   return (
     <div className="space-y-8">
       <DashboardModules />
-      <FinanceOverview showHeader={false} />
+      <FinanceOverview showHeader={false} showCards={false} />
     </div>
   );
 }

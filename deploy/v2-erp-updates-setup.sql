@@ -904,3 +904,32 @@ grant execute on function public.commission_accrue(uuid, date, numeric, uuid, te
 
 -- Adding a commission person generates its ID from this sequence, so the signed-in user needs it.
 grant usage, select on sequence public.commission_person_seq to authenticated, service_role;
+
+-- Remove a commission person. Deleted when they have no history; otherwise
+-- deactivated (kept for the ledger trail, hidden from the order search).
+-- A person with an outstanding balance cannot be removed until paid.
+create or replace function public.commission_remove_person(_person uuid) returns text
+language plpgsql security definer set search_path = public as $$
+declare
+  _bal numeric;
+  _used boolean;
+begin
+  if not public.has_role(auth.uid(), 'admin') then
+    raise exception 'Only an admin can remove a commission person';
+  end if;
+  select coalesce(outstanding, 0) into _bal from public.commission_balances where person_id = _person;
+  if _bal is null then raise exception 'Commission person not found'; end if;
+  if abs(_bal) > 0.004 then
+    raise exception 'This person is still owed %. Pay out the commission first.', _bal;
+  end if;
+  _used := exists (select 1 from public.commission_entries where person_id = _person)
+        or exists (select 1 from public.sales_orders where commission_person_id = _person);
+  if _used then
+    update public.commission_people set active = false where id = _person;
+    return 'deactivated';
+  end if;
+  delete from public.commission_people where id = _person;
+  return 'deleted';
+end $$;
+revoke execute on function public.commission_remove_person(uuid) from public, anon;
+grant execute on function public.commission_remove_person(uuid) to authenticated, service_role;

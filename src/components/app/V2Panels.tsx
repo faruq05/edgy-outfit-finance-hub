@@ -431,13 +431,26 @@ export function CommissionPanel() {
       refresh();
     }
   }
+  async function removePerson(p: CommissionPerson) {
+    if (!window.confirm(`Remove ${p.name} (${p.person_code}) from commission people?`)) return;
+    const r = await db.rpc("commission_remove_person", { _person: p.person_id });
+    if (r.error) return void toast.error(`Remove person: ${r.error.message}`);
+    toast.success(
+      r.data === "deleted"
+        ? `${p.name} removed.`
+        : `${p.name} has history, so they were deactivated and hidden from new orders.`,
+    );
+    refresh();
+  }
   async function payOut(e: FormEvent) {
     e.preventDefault();
     const amount = Number(pay);
     if (!person) return void toast.error("Choose the commission person.");
     if (!(amount > 0)) return void toast.error("Enter an amount of more than zero.");
     if (amount > Number(person.outstanding) + 0.004)
-      return void toast.error(`Only ${money(Number(person.outstanding))} is outstanding for ${person.name}.`);
+      return void toast.error(
+        `Only ${money(Number(person.outstanding))} is outstanding for ${person.name}.`,
+      );
     if (!payAccount) return void toast.error("Choose the wallet the payment comes from.");
     setBusy(true);
     const r = await db.rpc("commission_withdraw", {
@@ -450,7 +463,9 @@ export function CommissionPanel() {
     setBusy(false);
     if (r.error) toast.error(`Payout: ${r.error.message}`);
     else {
-      toast.success("Commission payment recorded. It lowers the payable and the wallet, not expenses.");
+      toast.success(
+        "Commission payment recorded. It lowers the payable and the wallet, not expenses.",
+      );
       setPay("");
       setReference("");
       refresh();
@@ -465,8 +480,9 @@ export function CommissionPanel() {
         <Fig label="Total commission outstanding" value={outstanding} />
       </div>
       <p className="text-xs text-muted-foreground">
-        Outstanding = accrued − paid. Commission is worked out from the order's gross profit (selling amount after
-        discount, minus product cost) when the order is Delivered. It is taken back if the order leaves Delivered.
+        Outstanding = accrued − paid. Commission is worked out from the order's gross profit
+        (selling amount after discount, minus product cost) when the order is Delivered. It is taken
+        back if the order leaves Delivered.
       </p>
 
       <Block title="Commission people">
@@ -481,6 +497,7 @@ export function CommissionPanel() {
                 <th className="text-right">Accrued</th>
                 <th className="text-right">Paid</th>
                 <th className="text-right">Outstanding</th>
+                {isAdmin && <th />}
               </tr>
             </thead>
             <tbody>
@@ -499,6 +516,22 @@ export function CommissionPanel() {
                   <td className="text-right">{money(p.accrued)}</td>
                   <td className="text-right">{money(p.withdrawn)}</td>
                   <td className="text-right">{money(p.outstanding)}</td>
+                  {isAdmin && (
+                    <td className="text-right">
+                      {p.active ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => void removePerson(p)}
+                        >
+                          Remove
+                        </Button>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">Removed</span>
+                      )}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -514,14 +547,22 @@ export function CommissionPanel() {
             </label>
             <label className="grid gap-1 text-sm">
               <span className="text-muted-foreground">Type</span>
-              <select className={selectClass} value={kind} onChange={(e) => setKind(e.target.value)}>
+              <select
+                className={selectClass}
+                value={kind}
+                onChange={(e) => setKind(e.target.value)}
+              >
                 <option value="external">External person</option>
                 <option value="owner">Owner</option>
               </select>
             </label>
             <label className="grid gap-1 text-sm">
               <span className="text-muted-foreground">Commission method</span>
-              <select className={selectClass} value={method} onChange={(e) => setMethod(e.target.value)}>
+              <select
+                className={selectClass}
+                value={method}
+                onChange={(e) => setMethod(e.target.value)}
+              >
                 <option value="profit_percent">% of gross profit</option>
                 <option value="sales_percent">% of net sales</option>
                 <option value="fixed_per_order">Fixed per order</option>
@@ -529,11 +570,22 @@ export function CommissionPanel() {
             </label>
             <label className="grid gap-1 text-sm">
               <span className="text-muted-foreground">Rate % (for % methods)</span>
-              <Input type="number" min={0} step="0.01" value={rate} onChange={(e) => setRate(e.target.value)} />
+              <Input
+                type="number"
+                min={0}
+                step="0.01"
+                value={rate}
+                onChange={(e) => setRate(e.target.value)}
+              />
             </label>
             <label className="grid gap-1 text-sm">
               <span className="text-muted-foreground">Fixed amount (BDT)</span>
-              <Input type="number" min={0} value={fixed} onChange={(e) => setFixed(e.target.value)} />
+              <Input
+                type="number"
+                min={0}
+                value={fixed}
+                onChange={(e) => setFixed(e.target.value)}
+              />
             </label>
             <Button type="submit" disabled={busy}>
               Add person
@@ -542,8 +594,8 @@ export function CommissionPanel() {
         ) : null}
         {isAdmin ? (
           <p className="text-xs text-muted-foreground">
-            The commission ID (CM-0001, CM-0002 ...) is created automatically when you add a person. Orders use the
-            saved method and rate of the person you pick; nothing is entered twice.
+            The commission ID (CM-0001, CM-0002 ...) is created automatically when you add a person.
+            Orders use the saved method and rate of the person you pick; nothing is entered twice.
           </p>
         ) : null}
       </Block>
@@ -564,12 +616,16 @@ export function CommissionPanel() {
             <tbody>
               {liveAccruals.map((e) => (
                 <tr key={e.id} className="border-t">
-                  <td className="py-1">{(e.order_id && orderNo.get(e.order_id)) || e.note || "—"}</td>
+                  <td className="py-1">
+                    {(e.order_id && orderNo.get(e.order_id)) || e.note || "—"}
+                  </td>
                   <td>{e.entry_date}</td>
                   <td>{nameOf.get(e.person_id) ?? "—"}</td>
                   <td className="text-right">{money(Number(e.base_amount))}</td>
                   <td className="text-right">
-                    {e.rate !== null && Number(e.rate) > 0 ? `${Math.round(Number(e.rate) * 10000) / 100}%` : "fixed"}
+                    {e.rate !== null && Number(e.rate) > 0
+                      ? `${Math.round(Number(e.rate) * 10000) / 100}%`
+                      : "fixed"}
                   </td>
                   <td className="text-right">{money(Number(e.amount))}</td>
                 </tr>
@@ -577,7 +633,10 @@ export function CommissionPanel() {
             </tbody>
           </table>
         ) : (
-          <p className="text-sm text-muted-foreground">No commission accrued yet. It appears when an order with a commission person is Delivered.</p>
+          <p className="text-sm text-muted-foreground">
+            No commission accrued yet. It appears when an order with a commission person is
+            Delivered.
+          </p>
         )}
       </Block>
 
@@ -586,7 +645,12 @@ export function CommissionPanel() {
           <form onSubmit={payOut} className="grid gap-3 md:grid-cols-5 items-end">
             <label className="grid gap-1 text-sm">
               <span className="text-muted-foreground">Commission person</span>
-              <select className={selectClass} value={who} onChange={(e) => setWho(e.target.value)} required>
+              <select
+                className={selectClass}
+                value={who}
+                onChange={(e) => setWho(e.target.value)}
+                required
+              >
                 <option value="">Choose…</option>
                 {list.map((p) => (
                   <option key={p.person_id} value={p.person_id}>
@@ -601,11 +665,23 @@ export function CommissionPanel() {
             </label>
             <label className="grid gap-1 text-sm">
               <span className="text-muted-foreground">Amount (BDT)</span>
-              <Input type="number" min={0} step="0.01" value={pay} onChange={(e) => setPay(e.target.value)} required />
+              <Input
+                type="number"
+                min={0}
+                step="0.01"
+                value={pay}
+                onChange={(e) => setPay(e.target.value)}
+                required
+              />
             </label>
             <label className="grid gap-1 text-sm">
               <span className="text-muted-foreground">Pay from wallet</span>
-              <select className={selectClass} value={payAccount} onChange={(e) => setPayAccount(e.target.value)} required>
+              <select
+                className={selectClass}
+                value={payAccount}
+                onChange={(e) => setPayAccount(e.target.value)}
+                required
+              >
                 <option value="">Choose…</option>
                 {(wallets.data ?? []).map((w) => (
                   <option key={w.code} value={w.code}>
@@ -623,8 +699,8 @@ export function CommissionPanel() {
             </Button>
           </form>
           <p className="text-xs text-muted-foreground">
-            Paying reduces the commission payable and the wallet. It is not a second expense, and you cannot pay more
-            than is outstanding.
+            Paying reduces the commission payable and the wallet. It is not a second expense, and
+            you cannot pay more than is outstanding.
           </p>
           {payouts.length ? (
             <table className="w-full text-sm">
@@ -642,7 +718,10 @@ export function CommissionPanel() {
                   <tr key={e.id} className="border-t">
                     <td className="py-1">{e.entry_date}</td>
                     <td>{nameOf.get(e.person_id) ?? "—"}</td>
-                    <td>{(wallets.data ?? []).find((w) => w.code === e.account_code)?.name ?? e.account_code}</td>
+                    <td>
+                      {(wallets.data ?? []).find((w) => w.code === e.account_code)?.name ??
+                        e.account_code}
+                    </td>
                     <td>{e.note ?? ""}</td>
                     <td className="text-right">{money(Number(e.amount))}</td>
                   </tr>

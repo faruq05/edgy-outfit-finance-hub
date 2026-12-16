@@ -365,7 +365,12 @@ type CommissionPerson = {
   rate: number;
   fixed_amount: number;
 };
-type CustomerRow = { id: string; phone: string; name: string | null; default_address: string | null };
+type CustomerRow = {
+  id: string;
+  phone: string;
+  name: string | null;
+  default_address: string | null;
+};
 type DtfStockRow = { dtf_type_id: string; name: string; quantity: number };
 
 /** A labelled form field: every input gets a visible label, never only a placeholder. */
@@ -386,6 +391,21 @@ function L({
       {children}
       {hint ? <span className="text-xs text-muted-foreground">{hint}</span> : null}
     </label>
+  );
+}
+
+/** A titled card used to group the fields of the order form. */
+function Sec({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
+  return (
+    <section className="rounded-lg border bg-card/50 p-4 space-y-3">
+      <h3 className="flex items-center gap-2 text-sm font-semibold">
+        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/15 text-xs text-primary">
+          {n}
+        </span>
+        {title}
+      </h3>
+      {children}
+    </section>
   );
 }
 
@@ -456,9 +476,12 @@ function OrderEditor({
     queryFn: async () => {
       const its = await selectAll<Item>("sales_order_items");
       const pk = await selectAll<Pack>("sales_order_packaging");
-      const dt = await selectAll<{ id: string; order_id: string; dtf_type_id: string; qty: number }>(
-        "sales_order_dtf",
-      ).catch(() => []);
+      const dt = await selectAll<{
+        id: string;
+        order_id: string;
+        dtf_type_id: string;
+        qty: number;
+      }>("sales_order_dtf").catch(() => []);
       const mine = its.filter((i) => (i as Item & { order_id?: string }).order_id === order?.id);
       setItems(
         mine.map((i) => ({
@@ -498,7 +521,11 @@ function OrderEditor({
   const cq = commSearch.trim().toLowerCase();
   const commMatches = cq
     ? (people.data ?? [])
-        .filter((p) => p.active && (p.person_code.toLowerCase().includes(cq) || p.name.toLowerCase().includes(cq)))
+        .filter(
+          (p) =>
+            p.active &&
+            (p.person_code.toLowerCase().includes(cq) || p.name.toLowerCase().includes(cq)),
+        )
         .slice(0, 6)
     : [];
   const addProduct = (name: string, price: number | null | undefined) => {
@@ -615,10 +642,14 @@ function OrderEditor({
             _account: payAccount,
             _note: paid === "yes" ? "Paid in full when the order was entered" : "Advance payment",
           });
-          if (pay.error) throw new Error(`Order saved, but the payment was not: ${pay.error.message}`);
+          if (pay.error)
+            throw new Error(`Order saved, but the payment was not: ${pay.error.message}`);
         }
         if (header.status !== "Pending") {
-          const st = await db.from("sales_orders").update({ status: header.status }).eq("id", orderId);
+          const st = await db
+            .from("sales_orders")
+            .update({ status: header.status })
+            .eq("id", orderId);
           if (st.error) throw new Error(`Order saved as Pending: ${st.error.message}`);
         }
       } else {
@@ -687,98 +718,109 @@ function OrderEditor({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-5xl max-h-[92vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{order ? `Edit order ${order.order_no}` : "New order"}</DialogTitle>
           <DialogDescription>
-            Sale, product cost, packaging, design (DTF), heat press and commission are posted when the order is
-            Delivered. Pending, Processing and Shipped orders post nothing and do not reduce stock.
+            Sale, product cost, packaging, design (DTF), heat press and commission are posted when
+            the order is Delivered. Pending, Processing and Shipped orders post nothing and do not
+            reduce stock.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={save} className="space-y-4">
-          <div className="grid gap-3 md:grid-cols-4">
-            <L
-              label="Customer phone number"
-              hint={
-                existingCustomer
-                  ? `Existing customer: ${existingCustomer.name ?? "no name"}. This order is attached to them.`
-                  : phoneKey
-                    ? "New number: a customer is created automatically."
-                    : "Enter the phone first."
-              }
-            >
-              <Input value={head.phone} onChange={(e) => set("phone", e.target.value)} />
-            </L>
-            <L label="Customer name">
-              <Input
-                value={head.customer_name}
-                placeholder={existingCustomer?.name ?? ""}
-                onChange={(e) => set("customer_name", e.target.value)}
-              />
-            </L>
-            <L label="Order number (blank = automatic)">
-              <Input value={head.order_no} onChange={(e) => set("order_no", e.target.value)} />
-            </L>
-            <L label="Order date">
-              <Input
-                type="date"
-                value={head.order_date}
-                onChange={(e) => set("order_date", e.target.value)}
-                required
-              />
-            </L>
-            <L label="Order status">
-              <select className={selectClass} value={head.status} onChange={(e) => set("status", e.target.value)}>
-                {STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-            </L>
-            <L label="Sales channel">
-              <select
-                className={selectClass}
-                value={channelChoice}
-                onChange={(e) => setChannelChoice(e.target.value)}
+          <Sec n={1} title="Customer & order details">
+            <div className="grid gap-3 md:grid-cols-4">
+              <L
+                label="Customer phone number"
+                hint={
+                  existingCustomer
+                    ? `Existing customer: ${existingCustomer.name ?? "no name"}. This order is attached to them.`
+                    : phoneKey
+                      ? "New number: a customer is created automatically."
+                      : "Enter the phone first."
+                }
               >
-                {SALES_CHANNELS.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-                <option value={OTHER}>Other (type name)</option>
-                <option value={NOT_SET}>Not set</option>
-              </select>
-            </L>
-            {channelChoice === OTHER ? (
-              <L label="Channel name">
-                <Input value={channelOther} onChange={(e) => setChannelOther(e.target.value)} />
+                <Input value={head.phone} onChange={(e) => set("phone", e.target.value)} />
               </L>
-            ) : null}
-            <L label="Discount (BDT)">
-              <Input type="number" min={0} value={head.discount} onChange={(e) => set("discount", e.target.value)} />
-            </L>
-            <L label="Delivery charge charged to the customer (BDT)">
-              <Input
-                type="number"
-                min={0}
-                value={head.delivery_charge}
-                onChange={(e) => set("delivery_charge", e.target.value)}
+              <L label="Customer name">
+                <Input
+                  value={head.customer_name}
+                  placeholder={existingCustomer?.name ?? ""}
+                  onChange={(e) => set("customer_name", e.target.value)}
+                />
+              </L>
+              <L label="Order number (blank = automatic)">
+                <Input value={head.order_no} onChange={(e) => set("order_no", e.target.value)} />
+              </L>
+              <L label="Order date">
+                <Input
+                  type="date"
+                  value={head.order_date}
+                  onChange={(e) => set("order_date", e.target.value)}
+                  required
+                />
+              </L>
+              <L label="Order status">
+                <select
+                  className={selectClass}
+                  value={head.status}
+                  onChange={(e) => set("status", e.target.value)}
+                >
+                  {STATUSES.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </L>
+              <L label="Sales channel">
+                <select
+                  className={selectClass}
+                  value={channelChoice}
+                  onChange={(e) => setChannelChoice(e.target.value)}
+                >
+                  {SALES_CHANNELS.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                  <option value={OTHER}>Other (type name)</option>
+                  <option value={NOT_SET}>Not set</option>
+                </select>
+              </L>
+              {channelChoice === OTHER ? (
+                <L label="Channel name">
+                  <Input value={channelOther} onChange={(e) => setChannelOther(e.target.value)} />
+                </L>
+              ) : null}
+              <L label="Discount (BDT)">
+                <Input
+                  type="number"
+                  min={0}
+                  value={head.discount}
+                  onChange={(e) => set("discount", e.target.value)}
+                />
+              </L>
+              <L label="Delivery charge charged to the customer (BDT)">
+                <Input
+                  type="number"
+                  min={0}
+                  value={head.delivery_charge}
+                  onChange={(e) => set("delivery_charge", e.target.value)}
+                />
+              </L>
+            </div>
+            <L label="Delivery address">
+              <Textarea
+                value={head.address}
+                placeholder={existingCustomer?.default_address ?? ""}
+                onChange={(e) => set("address", e.target.value)}
+                rows={2}
               />
             </L>
-          </div>
-          <L label="Delivery address">
-            <Textarea
-              value={head.address}
-              placeholder={existingCustomer?.default_address ?? ""}
-              onChange={(e) => set("address", e.target.value)}
-              rows={2}
-            />
-          </L>
+          </Sec>
 
-          <div className="space-y-2">
-            <h3 className="text-sm font-semibold">Products</h3>
+          <Sec n={2} title="Products">
             <div className="relative">
               <L label="Search product by name or SKU">
                 <Input value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -796,13 +838,17 @@ function OrderEditor({
                           {p.name}
                           {p.sku ? ` (${p.sku})` : ""}
                         </span>
-                        <span className="text-muted-foreground">{money(Number(p.usual_price ?? 0))}</span>
+                        <span className="text-muted-foreground">
+                          {money(Number(p.usual_price ?? 0))}
+                        </span>
                       </button>
                     </li>
                   ))}
                 </ul>
               ) : q ? (
-                <p className="mt-1 text-xs text-muted-foreground">No product matches. Add it in Products first.</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  No product matches. Add it in Products first.
+                </p>
               ) : null}
             </div>
             <datalist id="order-products">
@@ -834,7 +880,9 @@ function OrderEditor({
                           ? {
                               ...x,
                               product_name: name,
-                              ...(price && num(x.unit_price) === 0 ? { unit_price: String(price) } : {}),
+                              ...(price && num(x.unit_price) === 0
+                                ? { unit_price: String(price) }
+                                : {}),
                             }
                           : x,
                       ),
@@ -847,7 +895,11 @@ function OrderEditor({
                   min={1}
                   aria-label="Quantity"
                   value={l.qty}
-                  onChange={(e) => setItems(items.map((x) => (x.key === l.key ? { ...x, qty: e.target.value } : x)))}
+                  onChange={(e) =>
+                    setItems(
+                      items.map((x) => (x.key === l.key ? { ...x, qty: e.target.value } : x)),
+                    )
+                  }
                 />
                 <Input
                   className="md:col-span-3"
@@ -856,10 +908,16 @@ function OrderEditor({
                   aria-label="Selling price per piece"
                   value={l.unit_price}
                   onChange={(e) =>
-                    setItems(items.map((x) => (x.key === l.key ? { ...x, unit_price: e.target.value } : x)))
+                    setItems(
+                      items.map((x) =>
+                        x.key === l.key ? { ...x, unit_price: e.target.value } : x,
+                      ),
+                    )
                   }
                 />
-                <div className="md:col-span-1 text-right text-sm">{money(num(l.qty) * num(l.unit_price))}</div>
+                <div className="md:col-span-1 text-right text-sm">
+                  {money(num(l.qty) * num(l.unit_price))}
+                </div>
                 <Button
                   type="button"
                   variant="ghost"
@@ -873,12 +931,13 @@ function OrderEditor({
               </div>
             ))}
             {!items.length ? (
-              <p className="text-sm text-muted-foreground">Search above to add the first product.</p>
+              <p className="text-sm text-muted-foreground">
+                Search above to add the first product.
+              </p>
             ) : null}
-          </div>
+          </Sec>
 
-          <div className="space-y-2">
-            <h3 className="text-sm font-semibold">Packaging (taken from Accessories stock when Delivered)</h3>
+          <Sec n={3} title="Packaging (taken from Accessories stock when Delivered)">
             {packs.map((p) => {
               const avail = stock.data?.find((s) => s.item === p.item)?.quantity;
               return (
@@ -888,7 +947,9 @@ function OrderEditor({
                       className={selectClass}
                       value={p.item}
                       onChange={(e) =>
-                        setPacks(packs.map((x) => (x.key === p.key ? { ...x, item: e.target.value } : x)))
+                        setPacks(
+                          packs.map((x) => (x.key === p.key ? { ...x, item: e.target.value } : x)),
+                        )
                       }
                     >
                       <option value="">Choose an Accessories item…</option>
@@ -905,7 +966,9 @@ function OrderEditor({
                       min={0}
                       value={p.qty}
                       onChange={(e) =>
-                        setPacks(packs.map((x) => (x.key === p.key ? { ...x, qty: e.target.value } : x)))
+                        setPacks(
+                          packs.map((x) => (x.key === p.key ? { ...x, qty: e.target.value } : x)),
+                        )
                       }
                     />
                   </L>
@@ -935,10 +998,9 @@ function OrderEditor({
             >
               <Plus className="mr-1 h-4 w-4" /> Add packaging
             </Button>
-          </div>
+          </Sec>
 
-          <div className="space-y-2">
-            <h3 className="text-sm font-semibold">Design (DTF used, taken from DTF stock when Delivered)</h3>
+          <Sec n={4} title="Design (DTF used, taken from DTF stock when Delivered)">
             {dtfs.map((d) => {
               const avail = dtfStock.data?.find((s) => s.dtf_type_id === d.dtf_type_id)?.quantity;
               return (
@@ -948,7 +1010,11 @@ function OrderEditor({
                       className={selectClass}
                       value={d.dtf_type_id}
                       onChange={(e) =>
-                        setDtfs(dtfs.map((x) => (x.key === d.key ? { ...x, dtf_type_id: e.target.value } : x)))
+                        setDtfs(
+                          dtfs.map((x) =>
+                            x.key === d.key ? { ...x, dtf_type_id: e.target.value } : x,
+                          ),
+                        )
                       }
                     >
                       <option value="">Choose a DTF size / type…</option>
@@ -965,7 +1031,9 @@ function OrderEditor({
                       min={1}
                       value={d.qty}
                       onChange={(e) =>
-                        setDtfs(dtfs.map((x) => (x.key === d.key ? { ...x, qty: e.target.value } : x)))
+                        setDtfs(
+                          dtfs.map((x) => (x.key === d.key ? { ...x, qty: e.target.value } : x)),
+                        )
                       }
                     />
                   </L>
@@ -991,164 +1059,201 @@ function OrderEditor({
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => setDtfs([...dtfs, { key: crypto.randomUUID(), dtf_type_id: "", qty: "1" }])}
+              onClick={() =>
+                setDtfs([...dtfs, { key: crypto.randomUUID(), dtf_type_id: "", qty: "1" }])
+              }
             >
               <Plus className="mr-1 h-4 w-4" /> Add design (DTF)
             </Button>
-          </div>
+          </Sec>
 
-          <div className="grid gap-3 md:grid-cols-4">
-            <div className="relative md:col-span-2">
-              <L
-                label="Commission person (search by ID or name)"
-                hint={
-                  person
-                    ? `${person.person_code} · ${person.name} — ${
-                        person.method === "fixed_per_order"
-                          ? `${money(Number(person.fixed_amount))} per order`
-                          : `${Math.round(Number(person.rate) * 10000) / 100}% of ${person.method === "sales_percent" ? "net sales" : "gross profit"}`
-                      }. Rules come from the Commission tab.`
-                    : "Optional. People and their rules are set in the Commission tab."
-                }
-              >
-                <div className="flex gap-2">
-                  <Input
-                    value={commSearch}
-                    placeholder={person ? `${person.person_code} · ${person.name}` : ""}
-                    onChange={(e) => setCommSearch(e.target.value)}
-                  />
-                  {person ? (
-                    <Button type="button" variant="outline" onClick={() => set("commission_person_id", "")}>
-                      Clear
-                    </Button>
-                  ) : null}
-                </div>
-              </L>
-              {commMatches.length ? (
-                <ul className="absolute z-10 mt-1 w-full rounded-md border bg-popover p-1 shadow-md text-sm">
-                  {commMatches.map((p) => (
-                    <li key={p.id}>
-                      <button
-                        type="button"
-                        className="flex w-full justify-between rounded px-2 py-1.5 text-left hover:bg-muted"
-                        onClick={() => {
-                          set("commission_person_id", p.id);
-                          setCommSearch("");
-                        }}
-                      >
-                        <span>
-                          {p.person_code} · {p.name}
-                        </span>
-                        <span className="text-muted-foreground">
-                          {p.method === "fixed_per_order"
-                            ? `${money(Number(p.fixed_amount))} per order`
-                            : `${Math.round(Number(p.rate) * 10000) / 100}%`}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ) : commSearch.trim() ? (
-                <p className="mt-1 text-xs text-muted-foreground">No active commission person matches.</p>
-              ) : null}
-            </div>
-            <L label="Heat press cost (BDT)" hint="Reduces order profit only; no cash moves until you pay it.">
-              <Input
-                type="number"
-                min={0}
-                value={head.heat_press_cost}
-                onChange={(e) => set("heat_press_cost", e.target.value)}
-              />
-            </L>
-            <L label="Heat press quantity">
-              <Input
-                type="number"
-                min={0}
-                value={head.heat_press_qty}
-                onChange={(e) => set("heat_press_qty", e.target.value)}
-              />
-            </L>
-          </div>
-
-          <div className="grid gap-3 md:grid-cols-5">
-            <L label="Courier cost (BDT)">
-              <Input
-                type="number"
-                min={0}
-                value={head.courier_cost}
-                onChange={(e) => set("courier_cost", e.target.value)}
-              />
-            </L>
-            <L label="Other design cost (BDT, not DTF stock)">
-              <Input
-                type="number"
-                min={0}
-                value={head.design_cost}
-                onChange={(e) => set("design_cost", e.target.value)}
-              />
-            </L>
-            <L label="Boosting / ads cost (BDT)">
-              <Input
-                type="number"
-                min={0}
-                value={head.boosting_cost}
-                onChange={(e) => set("boosting_cost", e.target.value)}
-              />
-            </L>
-            <L label="Other cost (BDT)">
-              <Input
-                type="number"
-                min={0}
-                value={head.other_cost}
-                onChange={(e) => set("other_cost", e.target.value)}
-              />
-            </L>
-            <L label="Courier / other costs paid from">
-              <select className={selectClass} value={head.cost_wallet} onChange={(e) => set("cost_wallet", e.target.value)}>
-                <option value="">Not paid yet (payable)</option>
-                {(wallets.data ?? []).map((w) => (
-                  <option key={w.name} value={w.name}>
-                    {w.name}
-                  </option>
-                ))}
-              </select>
-            </L>
-          </div>
-
-          {!order ? (
-            <div className="grid gap-3 md:grid-cols-4 rounded-md border p-3">
-              <L label="Payment received?">
-                <select className={selectClass} value={paid} onChange={(e) => setPaid(e.target.value as "yes" | "no")}>
-                  <option value="no">No (unpaid, or advance only)</option>
-                  <option value="yes">Yes (paid in full)</option>
-                </select>
-              </L>
-              {paid === "no" ? (
+          <Sec n={5} title="Commission & heat press">
+            <div className="grid gap-3 md:grid-cols-4">
+              <div className="relative md:col-span-2">
                 <L
-                  label="Advance payment (BDT)"
-                  hint="A payment, not a discount. The rest becomes a receivable when delivered."
+                  label="Commission person (search by ID or name)"
+                  hint={
+                    person
+                      ? `${person.person_code} · ${person.name} — ${
+                          person.method === "fixed_per_order"
+                            ? `${money(Number(person.fixed_amount))} per order`
+                            : `${Math.round(Number(person.rate) * 10000) / 100}% of ${person.method === "sales_percent" ? "net sales" : "gross profit"}`
+                        }. Rules come from the Commission tab.`
+                      : "Optional. People and their rules are set in the Commission tab."
+                  }
                 >
-                  <Input type="number" min={0} value={advance} onChange={(e) => setAdvance(e.target.value)} />
+                  <div className="flex gap-2">
+                    <Input
+                      value={commSearch}
+                      placeholder={person ? `${person.person_code} · ${person.name}` : ""}
+                      onChange={(e) => setCommSearch(e.target.value)}
+                    />
+                    {person ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => set("commission_person_id", "")}
+                      >
+                        Clear
+                      </Button>
+                    ) : null}
+                  </div>
                 </L>
-              ) : (
-                <L label="Amount received (BDT)">
-                  <Input readOnly className="bg-muted" value={String(total)} />
-                </L>
-              )}
-              <L label="Payment account">
-                <select className={selectClass} value={payAccount} onChange={(e) => setPayAccount(e.target.value)}>
-                  <option value="">Choose…</option>
-                  {PAY_ACCOUNTS.map((a) => (
-                    <option key={a.code} value={a.code}>
-                      {a.label}
+                {commMatches.length ? (
+                  <ul className="absolute z-10 mt-1 w-full rounded-md border bg-popover p-1 shadow-md text-sm">
+                    {commMatches.map((p) => (
+                      <li key={p.id}>
+                        <button
+                          type="button"
+                          className="flex w-full justify-between rounded px-2 py-1.5 text-left hover:bg-muted"
+                          onClick={() => {
+                            set("commission_person_id", p.id);
+                            setCommSearch("");
+                          }}
+                        >
+                          <span>
+                            {p.person_code} · {p.name}
+                          </span>
+                          <span className="text-muted-foreground">
+                            {p.method === "fixed_per_order"
+                              ? `${money(Number(p.fixed_amount))} per order`
+                              : `${Math.round(Number(p.rate) * 10000) / 100}%`}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : commSearch.trim() ? (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    No active commission person matches.
+                  </p>
+                ) : null}
+              </div>
+              <L
+                label="Heat press cost (BDT)"
+                hint="Reduces order profit only; no cash moves until you pay it."
+              >
+                <Input
+                  type="number"
+                  min={0}
+                  value={head.heat_press_cost}
+                  onChange={(e) => set("heat_press_cost", e.target.value)}
+                />
+              </L>
+              <L label="Heat press quantity">
+                <Input
+                  type="number"
+                  min={0}
+                  value={head.heat_press_qty}
+                  onChange={(e) => set("heat_press_qty", e.target.value)}
+                />
+              </L>
+            </div>
+          </Sec>
+
+          <Sec n={6} title="Other costs">
+            <div className="grid gap-3 md:grid-cols-5">
+              <L label="Courier cost (BDT)">
+                <Input
+                  type="number"
+                  min={0}
+                  value={head.courier_cost}
+                  onChange={(e) => set("courier_cost", e.target.value)}
+                />
+              </L>
+              <L label="Other design cost (BDT, not DTF stock)">
+                <Input
+                  type="number"
+                  min={0}
+                  value={head.design_cost}
+                  onChange={(e) => set("design_cost", e.target.value)}
+                />
+              </L>
+              <L label="Boosting / ads cost (BDT)">
+                <Input
+                  type="number"
+                  min={0}
+                  value={head.boosting_cost}
+                  onChange={(e) => set("boosting_cost", e.target.value)}
+                />
+              </L>
+              <L label="Other cost (BDT)">
+                <Input
+                  type="number"
+                  min={0}
+                  value={head.other_cost}
+                  onChange={(e) => set("other_cost", e.target.value)}
+                />
+              </L>
+              <L label="Courier / other costs paid from">
+                <select
+                  className={selectClass}
+                  value={head.cost_wallet}
+                  onChange={(e) => set("cost_wallet", e.target.value)}
+                >
+                  <option value="">Not paid yet (payable)</option>
+                  {(wallets.data ?? []).map((w) => (
+                    <option key={w.name} value={w.name}>
+                      {w.name}
                     </option>
                   ))}
                 </select>
               </L>
-              <div className="self-end text-sm text-muted-foreground">
-                Unpaid now: <strong>{money(Math.max(total - (paid === "yes" ? total : num(advance)), 0))}</strong>
-              </div>
             </div>
+          </Sec>
+
+          {!order ? (
+            <Sec n={7} title="Payment">
+              <div className="grid gap-3 md:grid-cols-4">
+                <L label="Payment received?">
+                  <select
+                    className={selectClass}
+                    value={paid}
+                    onChange={(e) => setPaid(e.target.value as "yes" | "no")}
+                  >
+                    <option value="no">No (unpaid, or advance only)</option>
+                    <option value="yes">Yes (paid in full)</option>
+                  </select>
+                </L>
+                {paid === "no" ? (
+                  <L
+                    label="Advance payment (BDT)"
+                    hint="A payment, not a discount. The rest becomes a receivable when delivered."
+                  >
+                    <Input
+                      type="number"
+                      min={0}
+                      value={advance}
+                      onChange={(e) => setAdvance(e.target.value)}
+                    />
+                  </L>
+                ) : (
+                  <L label="Amount received (BDT)">
+                    <Input readOnly className="bg-muted" value={String(total)} />
+                  </L>
+                )}
+                <L label="Payment account">
+                  <select
+                    className={selectClass}
+                    value={payAccount}
+                    onChange={(e) => setPayAccount(e.target.value)}
+                  >
+                    <option value="">Choose…</option>
+                    {PAY_ACCOUNTS.map((a) => (
+                      <option key={a.code} value={a.code}>
+                        {a.label}
+                      </option>
+                    ))}
+                  </select>
+                </L>
+                <div className="self-end text-sm text-muted-foreground">
+                  Unpaid now:{" "}
+                  <strong>
+                    {money(Math.max(total - (paid === "yes" ? total : num(advance)), 0))}
+                  </strong>
+                </div>
+              </div>
+            </Sec>
           ) : null}
 
           <L label="Note">
@@ -1358,30 +1463,67 @@ function OrderDetail({
           </div>
         </div>
 
-
         {profit ? (
           <div className="rounded-md border p-3 text-sm">
             <div className="mb-2 font-semibold">
-              Profit {profit.is_estimate ? "(estimate until Delivered; nothing is posted yet)" : "(posted)"}
+              Profit{" "}
+              {profit.is_estimate
+                ? "(estimate until Delivered; nothing is posted yet)"
+                : "(posted)"}
             </div>
             <div className="grid gap-x-6 gap-y-1 md:grid-cols-2">
-              <div className="flex justify-between"><span>Selling amount (after discount)</span><span>{money(profit.net_product_sales)}</span></div>
-              <div className="flex justify-between"><span>Product cost / COGS</span><span>{money(profit.cogs)}</span></div>
-              <div className="flex justify-between font-medium"><span>Gross profit</span><span>{money(profit.gross_profit)}</span></div>
-              <div className="flex justify-between"><span>Delivery income</span><span>{money(profit.delivery_income)}</span></div>
+              <div className="flex justify-between">
+                <span>Selling amount (after discount)</span>
+                <span>{money(profit.net_product_sales)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Product cost / COGS</span>
+                <span>{money(profit.cogs)}</span>
+              </div>
+              <div className="flex justify-between font-medium">
+                <span>Gross profit</span>
+                <span>{money(profit.gross_profit)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Delivery income</span>
+                <span>{money(profit.delivery_income)}</span>
+              </div>
               <div className="flex justify-between">
                 <span>Commission person</span>
-                <span>{profit.commission_person_code ? `${profit.commission_person_code} · ${profit.commission_person_name ?? ""}` : "None"}</span>
+                <span>
+                  {profit.commission_person_code
+                    ? `${profit.commission_person_code} · ${profit.commission_person_name ?? ""}`
+                    : "None"}
+                </span>
               </div>
               <div className="flex justify-between">
                 <span>Commission rate</span>
-                <span>{profit.commission_rate !== null && profit.commission_person_code ? `${Math.round(Number(profit.commission_rate) * 10000) / 100}%` : "—"}</span>
+                <span>
+                  {profit.commission_rate !== null && profit.commission_person_code
+                    ? `${Math.round(Number(profit.commission_rate) * 10000) / 100}%`
+                    : "—"}
+                </span>
               </div>
-              <div className="flex justify-between"><span>Commission amount</span><span>{money(profit.commission_amount)}</span></div>
-              <div className="flex justify-between"><span>Heat press cost ({profit.heat_press_qty} pcs)</span><span>{money(profit.heat_press_cost)}</span></div>
-              <div className="flex justify-between"><span>Packaging and DTF used</span><span>{money(profit.material_costs)}</span></div>
-              <div className="flex justify-between"><span>Courier, design, ads and other costs</span><span>{money(profit.other_direct_costs)}</span></div>
-              <div className="flex justify-between border-t pt-1 font-semibold md:col-span-2"><span>Net profit</span><span>{money(profit.net_profit)}</span></div>
+              <div className="flex justify-between">
+                <span>Commission amount</span>
+                <span>{money(profit.commission_amount)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Heat press cost ({profit.heat_press_qty} pcs)</span>
+                <span>{money(profit.heat_press_cost)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Packaging and DTF used</span>
+                <span>{money(profit.material_costs)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Courier, design, ads and other costs</span>
+                <span>{money(profit.other_direct_costs)}</span>
+              </div>
+              <div className="flex justify-between border-t pt-1 font-semibold md:col-span-2">
+                <span>Net profit</span>
+                <span>{money(profit.net_profit)}</span>
+              </div>
             </div>
           </div>
         ) : null}
