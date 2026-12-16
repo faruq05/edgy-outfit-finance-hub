@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { FinanceOverview } from "@/components/app/FinanceOverview";
-import { DashboardFigures } from "@/components/app/V2Panels";
+import { DashboardModules } from "@/components/app/DashboardModules";
 import { SalesProfitChart, UpcomingDeadlines } from "@/components/app/DashboardExtras";
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
@@ -18,7 +18,7 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 function Page() {
   return (
     <div className="space-y-8">
-      <DashboardFigures />
+      <DashboardModules />
       <div className="grid gap-4 md:grid-cols-2">
         <SalesProfitChart />
         <UpcomingDeadlines />
