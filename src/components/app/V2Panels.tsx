@@ -152,6 +152,7 @@ export function DashboardFigures() {
     <Block title="Dashboard from the ledger">
       <div className="grid gap-3 md:grid-cols-4">
         <Fig label="Cash and bank (today)" value={cash} />
+        <Fig label="Courier COD held (not available cash)" value={ledgerSum(a, ["1050"])} />
         <Fig label="Customers owe (1100)" value={ledgerSum(a, ["1100"])} />
         <Fig label="Product stock (1200)" value={ledgerSum(a, ["1200"])} />
         <Fig label="Net profit this year" value={sales - expenses} />
