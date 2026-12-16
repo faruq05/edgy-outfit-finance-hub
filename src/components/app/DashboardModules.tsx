@@ -168,12 +168,7 @@ function useModuleData() {
       const stockValues = [...stock.values()];
       const piecesInStock = stockValues.reduce((s, v) => s + Math.max(v, 0), 0);
       const lowStock = stockValues.filter((v) => v > 0 && v <= LOW_STOCK).length;
-      const soldProducts = new Set(
-        items.filter((i) => deliveredIds.has(i.order_id)).map((i) => i.product_name),
-      );
-      const activeProducts = products.filter(
-        (p) => n(stock.get(p.name)) > 0 || soldProducts.has(p.name),
-      ).length;
+      const activeProducts = products.filter((p) => n(stock.get(p.name)) > 0).length;
 
       const orderCount = (s: string) => orders.filter((o) => o.status === s).length;
       const recent = new Date();

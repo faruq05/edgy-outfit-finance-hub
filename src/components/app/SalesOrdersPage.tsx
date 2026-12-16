@@ -97,6 +97,23 @@ const PAY_ACCOUNTS: { code: string; label: string }[] = [
   { code: "1040", label: "Rocket" },
 ];
 const selectClass = "h-9 w-full rounded-md border border-input bg-background px-3 text-sm";
+
+/** Sales channels offered on the order form. "Other" lets the user type any name. */
+export const SALES_CHANNELS = [
+  "Facebook",
+  "Instagram",
+  "Website",
+  "WhatsApp",
+  "Direct Person",
+] as const;
+const NOT_SET = "Not set";
+const OTHER = "Other";
+
+function channelChoiceOf(saved: string | undefined): { choice: string; other: string } {
+  if (!saved || saved === NOT_SET) return { choice: NOT_SET, other: "" };
+  if ((SALES_CHANNELS as readonly string[]).includes(saved)) return { choice: saved, other: "" };
+  return { choice: OTHER, other: saved };
+}
 const today = () => new Date().toISOString().slice(0, 10);
 const money = (n: number) =>
   Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -317,7 +334,6 @@ function OrderEditor({
     customer_name: order?.customer_name ?? "",
     phone: order?.phone ?? "",
     address: order?.address ?? "",
-    channel: order?.channel ?? "Website",
     status: order?.status ?? "Pending",
     discount: String(order?.discount ?? 0),
     delivery_charge: String(order?.delivery_charge ?? 0),
@@ -328,6 +344,9 @@ function OrderEditor({
     cost_wallet: order?.cost_wallet ?? "",
     note: order?.note ?? "",
   });
+  const savedChannel = channelChoiceOf(order ? order.channel : "Website");
+  const [channelChoice, setChannelChoice] = useState(savedChannel.choice);
+  const [channelOther, setChannelOther] = useState(savedChannel.other);
   // A new order starts with one product line ready to fill in.
   const [items, setItems] = useState<Line[]>(() =>
     order ? [] : [{ key: crypto.randomUUID(), product_name: "", qty: "1", unit_price: "0" }],
@@ -368,6 +387,10 @@ function OrderEditor({
 
   async function save(e: FormEvent) {
     e.preventDefault();
+    if (channelChoice === OTHER && !channelOther.trim()) {
+      toast.error("Type the sales channel name, or pick one from the list.");
+      return;
+    }
     if (!items.length) {
       toast.error("Add at least one product to the order.");
       return;
@@ -384,7 +407,7 @@ function OrderEditor({
         customer_name: head.customer_name || null,
         phone: head.phone || null,
         address: head.address || null,
-        channel: head.channel,
+        channel: channelChoice === OTHER ? channelOther.trim() : channelChoice,
         status: head.status,
         discount: num(head.discount),
         delivery_charge: num(head.delivery_charge),
@@ -522,11 +545,28 @@ function OrderEditor({
                 </option>
               ))}
             </select>
-            <Input
-              placeholder="Channel (Website, Facebook…)"
-              value={head.channel}
-              onChange={(e) => set("channel", e.target.value)}
-            />
+            <select
+              className={selectClass}
+              value={channelChoice}
+              onChange={(e) => setChannelChoice(e.target.value)}
+              aria-label="Sales channel"
+            >
+              {SALES_CHANNELS.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+              <option value={OTHER}>Other (type name)</option>
+              <option value={NOT_SET}>Not set</option>
+            </select>
+            {channelChoice === OTHER ? (
+              <Input
+                placeholder="Channel name"
+                value={channelOther}
+                onChange={(e) => setChannelOther(e.target.value)}
+                aria-label="Other sales channel name"
+              />
+            ) : null}
             <Input
               type="number"
               min={0}

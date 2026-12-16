@@ -130,6 +130,22 @@ export function OperationsReports() {
     s.amount += Number(i.qty) * Number(i.unit_price);
     salesMap.set(i.product_name, s);
   }
+  // Sales in the period, by sales channel (saved on each order).
+  const channelOf = new Map(
+    d.orders.map((o) => [o.id, (o as { channel?: string }).channel || "Not set"]),
+  );
+  const channelMap = new Map<string, { orders: Set<string>; amount: number }>();
+  for (const i of d.items) {
+    if (!delivered.has(i.order_id)) continue;
+    const ch = channelOf.get(i.order_id) ?? "Not set";
+    const c = channelMap.get(ch) ?? { orders: new Set<string>(), amount: 0 };
+    c.orders.add(i.order_id);
+    c.amount += Number(i.qty) * Number(i.unit_price);
+    channelMap.set(ch, c);
+  }
+  const channelRows = [...channelMap.entries()]
+    .sort((a, b) => b[1].amount - a[1].amount)
+    .map(([name, c]) => [name, c.orders.size, c.amount] as (string | number)[]);
   const salesRows = [...salesMap.entries()].map(
     ([name, s]) => [name, s.qty, s.amount] as (string | number)[],
   );
@@ -208,6 +224,14 @@ export function OperationsReports() {
           <Table
             head={["Product", "Pieces", "Sales"]}
             rows={salesRows}
+            empty="No delivered sales in this period."
+          />
+        </Block>
+
+        <Block title="Sales by channel (delivered, in period)">
+          <Table
+            head={["Channel", "Orders", "Sales"]}
+            rows={channelRows}
             empty="No delivered sales in this period."
           />
         </Block>
