@@ -145,7 +145,8 @@ export function DashboardFigures() {
     return <p className="text-sm text-destructive">{(bal.error as Error).message}</p>;
   const a = bal.data ?? [];
   const p = period.data ?? [];
-  const sales = -ledgerSum(p, ["4000", "4010", "4020"]) + ledgerSum(p, ["4900"]);
+  // Sales discount (4900) is a debit contra-revenue, so it reduces sales.
+  const sales = -ledgerSum(p, ["4000", "4010", "4020"]) - ledgerSum(p, ["4900"]);
   const expenses = ledgerSum(p, ["5000", "5010", "5100", "5110", "5200", "5300", "5400", "5500"]);
   const cash = ledgerSum(a, ["1000", "1010", "1020", "1030", "1040"]);
   return (
