@@ -149,38 +149,38 @@ begin
         begin
           if sheet = 'wallets' then
             if length(trim(coalesce(r->>'name',''))) = 0 then raise exception 'Wallet name is required'; end if;
-            if coalesce((r->>'opening_balance')::numeric,0) < 0 then raise exception 'Opening balance cannot be negative'; end if;
-            insert into public.wallets (name, kind, opening_balance) values (trim(r->>'name'), coalesce(r->>'kind','Wallet'), coalesce((r->>'opening_balance')::numeric,0))
+            if coalesce((nullif(r->>'opening_balance',''))::numeric,0) < 0 then raise exception 'Opening balance cannot be negative'; end if;
+            insert into public.wallets (name, kind, opening_balance) values (trim(r->>'name'), coalesce(r->>'kind','Wallet'), coalesce((nullif(r->>'opening_balance',''))::numeric,0))
               on conflict (name) do update set opening_balance = excluded.opening_balance;
           elsif sheet = 'items' then
             _m := lower(coalesce(r->>'module',''));
             if _m not in ('product','accessory','dtf') then raise exception 'Module must be product, accessory or dtf'; end if;
             if length(trim(coalesce(r->>'name',''))) = 0 then raise exception 'Item name is required'; end if;
-            if coalesce((r->>'qty')::numeric,0) <= 0 then raise exception 'Quantity must be more than zero'; end if;
-            if coalesce((r->>'unit_cost')::numeric,0) < 0 then raise exception 'Cost cannot be negative'; end if;
+            if coalesce((nullif(r->>'qty',''))::numeric,0) <= 0 then raise exception 'Quantity must be more than zero'; end if;
+            if coalesce((nullif(r->>'unit_cost',''))::numeric,0) < 0 then raise exception 'Cost cannot be negative'; end if;
             key := _m || '|' || lower(trim(coalesce(nullif(r->>'sku',''), r->>'name')));
             if key = any(seen) then raise exception 'Duplicate SKU/name in this file'; end if;
             seen := seen || key;
             if exists (select 1 from public.stock_items where module = _m and (lower(trim(name)) = lower(trim(r->>'name')) or (nullif(r->>'sku','') is not null and lower(trim(sku)) = lower(trim(r->>'sku'))))) then
               raise exception 'Item or SKU already exists: use New/Old entry on the item instead'; end if;
             insert into public.stock_items (module, sku, name, category, unit, selling_price) values (_m, nullif(trim(r->>'sku'),''), trim(r->>'name'), r->>'category',
-              coalesce(nullif(r->>'unit',''),'pcs'), coalesce((r->>'selling_price')::numeric,0)) returning id into _item;
-            perform public.post_stock_entry(_item, 'old', (r->>'qty')::numeric, coalesce((r->>'unit_cost')::numeric,0), coalesce((r->>'date')::date, current_date), 'Opening import');
+              coalesce(nullif(r->>'unit',''),'pcs'), coalesce((nullif(r->>'selling_price',''))::numeric,0)) returning id into _item;
+            perform public.post_stock_entry(_item, 'old', (nullif(r->>'qty',''))::numeric, coalesce((nullif(r->>'unit_cost',''))::numeric,0), coalesce((nullif(r->>'date',''))::date, current_date), 'Opening import');
           elsif sheet = 'assets' then
-            if coalesce((r->>'value')::numeric,-1) < 0 then raise exception 'Asset value is required and cannot be negative'; end if;
-            perform public.post_asset(r->>'name', r->>'category', 'old', (r->>'value')::numeric, coalesce((r->>'date')::date, current_date), r->>'note');
+            if coalesce((nullif(r->>'value',''))::numeric,-1) < 0 then raise exception 'Asset value is required and cannot be negative'; end if;
+            perform public.post_asset(r->>'name', r->>'category', 'old', (nullif(r->>'value',''))::numeric, coalesce((nullif(r->>'date',''))::date, current_date), r->>'note');
           elsif sheet = 'receivables' then
-            if coalesce((r->>'amount')::numeric,0) <= 0 then raise exception 'Amount must be more than zero'; end if;
-            perform public.add_opening_receivable(null, r->>'customer_name', r->>'phone', (r->>'amount')::numeric, (nullif(r->>'due_date',''))::date, coalesce(r->>'note','Opening receivable'));
+            if coalesce((nullif(r->>'amount',''))::numeric,0) <= 0 then raise exception 'Amount must be more than zero'; end if;
+            perform public.add_opening_receivable(null, r->>'customer_name', r->>'phone', (nullif(r->>'amount',''))::numeric, (nullif(r->>'due_date',''))::date, coalesce(r->>'note','Opening receivable'));
           elsif sheet = 'payables' then
-            if coalesce((r->>'amount')::numeric,0) <= 0 then raise exception 'Amount must be more than zero'; end if;
+            if coalesce((nullif(r->>'amount',''))::numeric,0) <= 0 then raise exception 'Amount must be more than zero'; end if;
             if length(trim(coalesce(r->>'party',''))) = 0 then raise exception 'Supplier/person name is required'; end if;
-            perform public.add_payable(r->>'party', null, (r->>'amount')::numeric, coalesce((r->>'date')::date, current_date), coalesce(r->>'reason','Opening payable'), (nullif(r->>'due_date',''))::date);
+            perform public.add_payable(r->>'party', null, (nullif(r->>'amount',''))::numeric, coalesce((nullif(r->>'date',''))::date, current_date), coalesce(r->>'reason','Opening payable'), (nullif(r->>'due_date',''))::date);
           elsif sheet = 'shareholders' then
             if length(trim(coalesce(r->>'name',''))) = 0 then raise exception 'Shareholder name is required'; end if;
             select id into _sh from public.shareholders where lower(name) = lower(trim(r->>'name'));
             if _sh is null then insert into public.shareholders (name, ownership_pct) values (trim(r->>'name'), (nullif(r->>'ownership_pct',''))::numeric) returning id into _sh; end if;
-            perform public.post_investment(_sh, 'opening', (r->>'amount')::numeric, coalesce((r->>'date')::date, current_date), null, 'Opening import');
+            perform public.post_investment(_sh, 'opening', (nullif(r->>'amount',''))::numeric, coalesce((nullif(r->>'date',''))::date, current_date), null, 'Opening import');
           end if;
           ok := ok + 1;
         exception when others then
