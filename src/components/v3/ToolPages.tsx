@@ -16,13 +16,18 @@ const SHEETS: Record<string, { key: string; module?: string; cols: [string, stri
   Receivables: { key: "receivables", cols: [["customer_name", "Customer"], ["phone", "Phone"], ["amount", "Amount"], ["due_date", "Due date"], ["note", "Note"]] },
   Payables: { key: "payables", cols: [["party", "Supplier / person"], ["reason", "Reason"], ["amount", "Amount"], ["date", "Date"], ["due_date", "Due date"]] },
   Shareholders: { key: "shareholders", cols: [["name", "Shareholder"], ["amount", "Opening investment"], ["date", "Date"], ["ownership_pct", "Ownership %"]] },
+  "Stock purchases": { key: "stock_purchases", cols: [["ref", "Ref"], ["module", "Module"], ["item_name", "Item name"], ["qty", "Quantity"], ["unit_cost", "Cost per unit"], ["date", "Date"], ["supplier", "Supplier"], ["paid_amount", "Amount paid now"], ["paid_wallet", "Paid from wallet"], ["note", "Note"]] },
+  Expenses: { key: "expenses", cols: [["ref", "Ref"], ["date", "Date"], ["category", "Category"], ["amount", "Amount"], ["paid", "Paid?"], ["wallet", "Wallet"], ["payee", "Payee"], ["note", "Note"]] },
+  Orders: { key: "orders", cols: [["ref", "Ref"], ["order_date", "Order date"], ["customer_name", "Customer"], ["phone", "Phone"], ["status", "Status"], ["collection", "Collection"], ["commission_person", "Commission person"], ["courier_cost", "Courier cost"], ["design_cost", "Design cost"], ["printing_cost", "Printing cost"], ["heat_press_amount", "Heat press"], ["paid_amount", "Amount received"], ["paid_wallet", "Received in wallet"], ["paid_date", "Received date"], ["note", "Note"]] },
+  "Order lines": { key: "order_items", cols: [["order_ref", "Order ref"], ["module", "Module"], ["item_name", "Item name"], ["qty", "Quantity"], ["unit_price", "Price per piece"]] },
+  "Commission payments": { key: "commission_payments", cols: [["ref", "Ref"], ["date", "Date"], ["person", "Commission person"], ["amount", "Amount"], ["wallet", "Wallet"], ["note", "Note"]] },
 };
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 const cell = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : v === undefined || v === null ? "" : typeof v === "number" ? v : String(v).trim());
 
 export function ImportPage() {
   const isAdmin = useIsAdmin(); const run = useRun(); const ref = useRef<HTMLInputElement>(null); const logs = useRows<Row>("import_logs", { order: "created_at" });
-  const [file, setFile] = useState(""); const [payload, setPayload] = useState<Record<string, unknown[]> | null>(null); const [preview, setPreview] = useState<{ accepted: number; rejected: number; issues: { sheet: string; row: number; error: string }[] } | null>(null); const [busy, setBusy] = useState(false);
+  const [file, setFile] = useState(""); const [payload, setPayload] = useState<Record<string, unknown[]> | null>(null); const [preview, setPreview] = useState<{ accepted: number; rejected: number; accepted_by_sheet?: Record<string, number>; issues: { sheet: string; row: number; error: string }[] } | null>(null); const [busy, setBusy] = useState(false);
   const template = () => { const wb = utils.book_new(); for (const [name, s] of Object.entries(SHEETS)) utils.book_append_sheet(wb, utils.aoa_to_sheet([s.cols.map((c) => c[1])]), name); download("edgy-outfit-v3-opening-balances.xlsx", write(wb, { type: "array", bookType: "xlsx" }), "application/octet-stream"); };
   const onFile = async (f: File) => {
     const wb = read(await f.arrayBuffer(), { cellDates: true }); const out: Record<string, unknown[]> = {};
@@ -30,17 +35,20 @@ export function ImportPage() {
       const rows = utils.sheet_to_json<Record<string, unknown>>(wb.Sheets[sn]!, { defval: "" });
       const mapped = rows.map((r) => { const o: any = {}; for (const [k, label] of s.cols) { const hit = Object.keys(r).find((h) => norm(h) === norm(label) || norm(h) === norm(k)); o[k] = hit ? cell(r[hit]) : ""; } if (s.module) o.module = s.module; return o; }).filter((o) => Object.values(o).some((v) => v !== "" && v !== s.module));
       out[s.key] = [...(out[s.key] ?? []), ...mapped]; }
+    const samples = Object.values(out).flat().filter((x: any) => String(x?.ref ?? "").toUpperCase().startsWith("SAMPLE-")).length;
+    if (samples) { setFile(f.name); setPayload(null); setPreview({ accepted: 0, rejected: samples, issues: [{ sheet: "", row: 0, error: "Sample rows are still in the file (ref starts with SAMPLE-). Delete them and upload again." }] }); return; }
     setFile(f.name); setPayload(out); setPreview(null);
     const { data, error } = await supabase.rpc("import_opening" as never, { _payload: out, _file_name: f.name, _commit: false } as never);
     if (error) { setPreview({ accepted: 0, rejected: 0, issues: [{ sheet: "", row: 0, error: error.message }] }); return; } setPreview(data as never);
   };
   return (
-    <Page title="Excel Import" subtitle="Import opening balances only: wallets, Products, Accessories, DTF, Assets, receivables, payables and shareholder opening investment. Nothing here creates sales, expenses or purchase payments." actions={<Button variant="outline" onClick={template}><Download className="size-4" /> Download template</Button>}>
+    <Page title="Excel Import" subtitle="One workbook for the whole ERP. Opening sheets set starting balances only. History sheets post real past purchases, expenses, orders, commission payments with their own dates. Preview first; nothing is saved until you confirm. A row already imported is refused." actions={<a href="/templates/edgy-outfit-v3-import-template.xlsx" download className="inline-flex h-9 items-center gap-2 rounded-md border border-border px-3 text-sm hover:bg-muted"><Download className="size-4" /> Download template</a>}>
       {!isAdmin && <p className="text-sm text-muted-foreground">Only administrators can import.</p>}
       <input ref={ref} type="file" accept=".xlsx,.xls" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(f); e.target.value = ""; }} />
       <Button disabled={!isAdmin} onClick={() => ref.current?.click()}><Upload className="size-4" /> Choose Excel file</Button>
       {preview && payload && <Section title={`Preview: ${file}`} hint="Nothing is saved until you confirm. Rows with problems are skipped.">
         <Stats><Stat label="Rows accepted" value={preview.accepted} tone="good" /><Stat label="Rows rejected" value={preview.rejected} tone={preview.rejected ? "bad" : undefined} /></Stats>
+        {preview.accepted_by_sheet && Object.keys(preview.accepted_by_sheet).length > 0 && <DataTable rows={Object.entries(preview.accepted_by_sheet).map(([k, v]) => ({ id: k, k, v }))} cols={[{ h: "Sheet", cell: (r) => r.k }, { h: "Rows that will be saved", right: true, cell: (r) => r.v }]} />}
         {preview.issues.length > 0 && <DataTable rows={preview.issues.map((x, i) => ({ id: String(i), ...x }))} cols={[{ h: "Sheet", cell: (r) => r.sheet }, { h: "Row", right: true, cell: (r) => r.row }, { h: "Problem", cell: (r) => r.error }]} />}
         <Button disabled={busy || preview.accepted === 0} onClick={async () => { setBusy(true); const r = await run("import_opening", { _payload: payload, _file_name: file, _commit: true }, "Import saved"); setBusy(false); if (r.ok) { setPayload(null); setPreview(null); } }}>{busy ? "Importing…" : `Import ${preview.accepted} rows`}</Button></Section>}
       <Section title="Import log" hint="Each imported record is deleted from its own module with Delete, which reverses its effects. Removing a log line here does not change any record."><DataTable rows={logs.data ?? []} cols={[{ h: "When", cell: (r) => r.created_at.slice(0, 16).replace("T", " ") }, { h: "File", cell: (r) => r.file_name }, { h: "Accepted", right: true, cell: (r) => r.inserted }, { h: "Rejected", right: true, cell: (r) => r.skipped }, { h: "Issues", cell: (r) => (r.issues ?? []).slice(0, 3).map((i: any) => `${i.sheet} #${i.row}: ${i.error}`).join("; ") }, { h: "", cell: (r) => isAdmin ? <ConfirmButton label="Delete" variant="destructive" onConfirm={async () => { await supabase.from("import_logs").delete().eq("id", r.id); await logs.refetch(); }}><p className="text-sm text-muted-foreground">Removes this log line only. The imported records stay, and are deleted from their own modules.</p></ConfirmButton> : null }]} /></Section>
