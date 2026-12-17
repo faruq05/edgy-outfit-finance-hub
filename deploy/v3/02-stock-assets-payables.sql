@@ -125,7 +125,7 @@ left join lateral (select sum(qty) as qty, sum(value) as value,
    -sum(qty) filter (where move_type in ('sale','return')) as sold_qty
   from public.stock_moves s where s.item_id = i.id) m on true;
 
-create or replace function public.stock_qty_value(_item uuid, out _qty numeric, out _value numeric)
+create or replace function public.stock_qty_value(_item uuid, out q_on_hand numeric, out q_value numeric)
 language sql stable security definer set search_path = public as $$
   select coalesce(sum(qty),0), coalesce(sum(value),0) from public.stock_moves where item_id = _item $$;
 revoke execute on function public.stock_qty_value(uuid) from public, anon, authenticated;
@@ -147,7 +147,7 @@ declare m record; n int := 0; q numeric; v numeric;
 begin
   for m in select * from public.stock_moves x where x.ref_type = _ref_type and x.ref_id = _ref_id and x.reverses is null
      and x.move_type <> 'reversal' and not exists (select 1 from public.stock_moves r where r.reverses = x.id) loop
-    select _qty, _value into q, v from public.stock_qty_value(m.item_id);
+    select q_on_hand, q_value into q, v from public.stock_qty_value(m.item_id);
     if q - m.qty < 0 then
       raise exception 'Cannot reverse: "%" stock was already used (on hand %, would become %)', (select name from public.stock_items where id = m.item_id), q, q - m.qty;
     end if;
@@ -212,7 +212,7 @@ begin
   perform public.require_admin();
   if _qty_delta is null or _qty_delta = 0 then raise exception 'Adjustment cannot be zero'; end if;
   if length(trim(coalesce(_reason,''))) < 3 then raise exception 'A reason is required'; end if;
-  select _qty, _value into q, v from public.stock_qty_value(_item);
+  select q_on_hand, q_value into q, v from public.stock_qty_value(_item);
   if _qty_delta < 0 then
     if q + _qty_delta < 0 then raise exception 'Stock would become negative'; end if;
     _val := _qty_delta * case when q > 0 then v / q else 0 end;

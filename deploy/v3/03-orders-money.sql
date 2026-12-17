@@ -7,7 +7,7 @@ declare m record; n int := 0; q numeric; v numeric;
 begin
   for m in select * from public.stock_moves x where x.ref_type = _ref_type and x.ref_id = _ref_id and x.reverses is null
      and x.move_type not in ('reversal','return') and not exists (select 1 from public.stock_moves r where r.reverses = x.id) loop
-    select _qty, _value into q, v from public.stock_qty_value(m.item_id);
+    select q_on_hand, q_value into q, v from public.stock_qty_value(m.item_id);
     if q - m.qty < 0 then
       raise exception 'Cannot reverse: "%" stock was already used (on hand %, would become %)', (select name from public.stock_items where id = m.item_id), q, q - m.qty;
     end if;
@@ -222,7 +222,7 @@ begin
   for it in select * from jsonb_array_elements(coalesce(_p->'items','[]'::jsonb)) loop
     _qty := (it->>'qty')::numeric; _price := coalesce((it->>'unit_price')::numeric, 0);
     if _qty is null or _qty <= 0 then raise exception 'Quantity must be more than zero'; end if;
-    select _qty, _value into q, v from public.stock_qty_value((it->>'item_id')::uuid);
+    select q_on_hand, q_value into q, v from public.stock_qty_value((it->>'item_id')::uuid);
     _avg := case when q > 0 then v / q else 0 end;
     if _status in ('Confirmed','Delivered') then
       if q < _qty then raise exception 'Not enough stock for "%": available %, needed %', (select name from public.stock_items where id = (it->>'item_id')::uuid), q, _qty; end if;
