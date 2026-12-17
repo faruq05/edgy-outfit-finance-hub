@@ -136,7 +136,7 @@ export function ConfirmButton({ label, onConfirm, variant = "outline", reason = 
       <Button size="sm" variant={variant} onClick={(e) => { e.stopPropagation(); setOpen(true); }}>{label}</Button>
       <Modal open={open} onClose={() => setOpen(false)} title={label} footer={<>
         <Button variant="ghost" onClick={() => setOpen(false)}>Back</Button>
-        <Button variant={variant === "destructive" ? "destructive" : "default"} disabled={reason && why.trim().length < 3} onClick={async () => { await onConfirm(why); setOpen(false); setWhy(""); }}>Confirm</Button>
+        <Button variant={variant === "destructive" ? "destructive" : "default"} disabled={reason && why.trim().length < 3} onClick={async () => { await onConfirm(why); setOpen(false); setWhy(""); }}>{variant === "destructive" ? "Delete" : "Confirm"}</Button>
       </>}>
         {children}
         {reason && <F label="Reason (required)"><Input value={why} onChange={(e) => setWhy(e.target.value)} /></F>}

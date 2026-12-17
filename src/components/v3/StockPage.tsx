@@ -52,6 +52,7 @@ export function StockPage({ module }: { module: StockModule }) {
           <Button size="sm" variant="ghost" onClick={() => setEntry({ item: r.id })}>Add stock</Button>
           <Button size="icon" variant="ghost" aria-label="Edit item" onClick={() => setEdit(r)}><Pencil className="size-4" /></Button>
           {isAdmin && <Button size="icon" variant="ghost" aria-label="Adjust stock" title="Stock count correction" onClick={() => setAdjust(r)}><SlidersHorizontal className="size-4" /></Button>}
+          {isAdmin && <ConfirmButton label="Delete" reason variant="destructive" onConfirm={async (w) => { await run("delete_stock_item", { _id: r.id, _reason: w }, "Item deleted"); }}><p className="text-sm text-muted-foreground">Voids every Old and New entry of this item: their stock, wallet payments and payables are reversed. Refused while orders use the item. The name can be used again later.</p></ConfirmButton>}
         </div> },
       ]} />
 
@@ -65,7 +66,7 @@ export function StockPage({ module }: { module: StockModule }) {
           { h: "Total", right: true, cell: (r) => money(r.total_cost) },
           { h: "Paid", right: true, cell: (r) => r.entry_type === "old" ? "—" : money(r.paid_amount) },
           { h: "Unpaid", right: true, cell: (r) => r.entry_type === "old" ? "—" : money(r.unpaid_amount) },
-          { h: "", cell: (r) => isAdmin && !r.voided_at ? <ConfirmButton label="Void" reason variant="destructive" onConfirm={async (why) => { await run("void_stock_entry", { _id: r.id, _reason: why }, "Entry voided and its effects reversed"); }}>
+          { h: "", cell: (r) => isAdmin && !r.voided_at ? <ConfirmButton label="Delete" reason variant="destructive" onConfirm={async (why) => { await run("void_stock_entry", { _id: r.id, _reason: why }, "Entry voided and its effects reversed"); }}>
             <p className="text-sm text-muted-foreground">Reverses the stock, wallet payment and payable of this entry. To correct it, void it and add it again.</p></ConfirmButton> : null },
         ]} />
       </Section>

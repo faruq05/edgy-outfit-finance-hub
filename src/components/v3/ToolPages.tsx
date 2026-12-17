@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { read, utils, write } from "xlsx";
 import { Upload, Download } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { Page, Section, Stats, Stat, DataTable, Pill, Button } from "./kit";
+import { Page, Section, Stats, Stat, DataTable, Pill, Button, ConfirmButton } from "./kit";
 import { download } from "@/lib/export";
 import { money, useIsAdmin, useRows, useRun, type Row } from "@/lib/v3";
 
@@ -43,7 +43,7 @@ export function ImportPage() {
         <Stats><Stat label="Rows accepted" value={preview.accepted} tone="good" /><Stat label="Rows rejected" value={preview.rejected} tone={preview.rejected ? "bad" : undefined} /></Stats>
         {preview.issues.length > 0 && <DataTable rows={preview.issues.map((x, i) => ({ id: String(i), ...x }))} cols={[{ h: "Sheet", cell: (r) => r.sheet }, { h: "Row", right: true, cell: (r) => r.row }, { h: "Problem", cell: (r) => r.error }]} />}
         <Button disabled={busy || preview.accepted === 0} onClick={async () => { setBusy(true); const r = await run("import_opening", { _payload: payload, _file_name: file, _commit: true }, "Import saved"); setBusy(false); if (r.ok) { setPayload(null); setPreview(null); } }}>{busy ? "Importing…" : `Import ${preview.accepted} rows`}</Button></Section>}
-      <Section title="Import log"><DataTable rows={logs.data ?? []} cols={[{ h: "When", cell: (r) => r.created_at.slice(0, 16).replace("T", " ") }, { h: "File", cell: (r) => r.file_name }, { h: "Accepted", right: true, cell: (r) => r.inserted }, { h: "Rejected", right: true, cell: (r) => r.skipped }, { h: "Issues", cell: (r) => (r.issues ?? []).slice(0, 3).map((i: any) => `${i.sheet} #${i.row}: ${i.error}`).join("; ") }]} /></Section>
+      <Section title="Import log" hint="Each imported record is deleted from its own module with Delete, which reverses its effects. Removing a log line here does not change any record."><DataTable rows={logs.data ?? []} cols={[{ h: "When", cell: (r) => r.created_at.slice(0, 16).replace("T", " ") }, { h: "File", cell: (r) => r.file_name }, { h: "Accepted", right: true, cell: (r) => r.inserted }, { h: "Rejected", right: true, cell: (r) => r.skipped }, { h: "Issues", cell: (r) => (r.issues ?? []).slice(0, 3).map((i: any) => `${i.sheet} #${i.row}: ${i.error}`).join("; ") }, { h: "", cell: (r) => isAdmin ? <ConfirmButton label="Delete" variant="destructive" onConfirm={async () => { await supabase.from("import_logs").delete().eq("id", r.id); await logs.refetch(); }}><p className="text-sm text-muted-foreground">Removes this log line only. The imported records stay, and are deleted from their own modules.</p></ConfirmButton> : null }]} /></Section>
     </Page>
   );
 }

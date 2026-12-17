@@ -4,6 +4,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { Page, Stats, Stat, DataTable, Modal, F, Grid, TextIn, WalletSelect, Pill, NativeSelect, Button, Input, ConfirmButton, Section } from "./kit";
 import { money, num, today, useIsAdmin, useRows, useRun, type Row } from "@/lib/v3";
 
+const isAdminOrDraft = (o: Row, admin: boolean) => admin || o.status === "Draft";
+const DeleteImpact = ({ children }: { children: React.ReactNode }) => <p className="text-sm text-muted-foreground">{children}</p>;
+
 const STATUSES = ["Draft", "Confirmed", "Delivered", "Cancelled"];
 const tone = (s: string) => (s === "Delivered" || s === "Paid" ? "success" : s === "Cancelled" ? "danger" : s === "Part-paid" || s === "Confirmed" ? "warning" : "neutral") as "success" | "danger" | "warning" | "neutral";
 
@@ -11,6 +14,7 @@ export function OrdersPage() {
   const orders = useRows<Row>("order_summary", { order: "created_at" });
   const [status, setStatus] = useState(""); const [q, setQ] = useState("");
   const [form, setForm] = useState<{ order?: Row } | null>(null); const [view, setView] = useState<string | null>(null);
+  const run = useRun(); const isAdmin = useIsAdmin();
   const list = (orders.data ?? []).filter((o) => !o.archived_at && (!status || o.status === status) && `${o.order_no} ${o.customer_name} ${o.phone ?? ""}`.toLowerCase().includes(q.toLowerCase()));
   const sales = (orders.data ?? []).filter((o) => o.is_sale);
   const sum = (k: string) => sales.reduce((s, o) => s + Number(o[k] ?? 0), 0);
@@ -36,6 +40,8 @@ export function OrdersPage() {
         { h: "Net profit", right: true, cell: (r) => r.is_sale ? money(r.net_profit) : "—" },
         { h: "Payment", cell: (r) => r.status === "Cancelled" ? "—" : <Pill tone={tone(r.payment_status)}>{r.payment_status}</Pill> },
         { h: "COD held", right: true, cell: (r) => Number(r.cod_held) > 0 ? money(r.cod_held) : "—" },
+        { h: "", cell: (r) => (r.status === "Draft" || isAdmin) ? <ConfirmButton label="Delete" reason variant="destructive" onConfirm={async (w) => { await run("delete_order", { _id: r.id, _restock: true, _reason: w }, "Order deleted"); }}>
+          <DeleteImpact>Customer payments on this order return to their wallets. Stock used is returned to inventory. Commission earned is cancelled. The receivable and COD held disappear. The record is kept in the activity log.</DeleteImpact></ConfirmButton> : null },
       ]} />
       {form && <OrderForm order={form.order} onClose={() => setForm(null)} />}
       {view && <OrderDetail id={view} onClose={() => setView(null)} onEdit={(o) => { setView(null); setForm({ order: o }); }} />}
@@ -169,6 +175,8 @@ function OrderDetail({ id, onClose, onEdit }: { id: string; onClose: () => void;
     <Modal wide open onClose={onClose} title={`${o.order_no} · ${o.customer_name}`} description={`${o.order_date} · ${o.phone ?? ""} ${o.address ?? ""}`} footer={!cancelled && <>
       <Button variant="outline" onClick={() => onEdit(o)}><Pencil className="size-4" /> Edit</Button>
       {o.status === "Confirmed" && <Button variant="outline" onClick={() => void run("save_order", { _p: { ...o, id: o.id, items: (lines.data ?? []).map((l) => ({ item_id: l.item_id, qty: l.qty, unit_price: l.unit_price })), other_costs: (others.data ?? []).map((x) => ({ label: x.label, amount: x.amount })), status: "Delivered", cod_courier_amount: null } }, "Marked delivered")}>Mark delivered</Button>}
+      {isAdminOrDraft(o, isAdmin) && <ConfirmButton label="Delete order" reason variant="destructive" onConfirm={async (w) => { const r = await run("delete_order", { _id: o.id, _restock: true, _reason: w }, "Order deleted"); if (r.ok) onClose(); }}>
+        <DeleteImpact>Reverses every payment (wallets), the stock used (goods returned), commission, receivable and COD held. Customer payments return to their wallets.</DeleteImpact></ConfirmButton>}
       <ConfirmButton label="Cancel order" variant="destructive" onConfirm={async () => undefined}>
         <p className="text-sm">Choose what happened to the goods. Money already received stays in the wallet until you record a refund.</p>
         <div className="flex gap-2"><Button variant="outline" onClick={async () => { await run("cancel_order", { _order: o.id, _restock: true, _reason: "Cancelled, goods returned to stock" }, "Order cancelled and stock restored"); onClose(); }}>Goods returned: restock</Button>
@@ -199,7 +207,7 @@ function OrderDetail({ id, onClose, onEdit }: { id: string; onClose: () => void;
         { h: "Txn", cell: (r) => <span className="font-mono text-xs">{r.txn_no}</span> }, { h: "Date", cell: (r) => r.pay_date },
         { h: "Type", cell: (r) => <Pill tone={r.voided_at ? "danger" : "neutral"}>{r.voided_at ? "Void" : r.kind === "receipt" ? "Customer payment" : r.kind === "cod_settlement" ? "Courier settlement" : "Refund"}</Pill> },
         { h: "Wallet", cell: (r) => wn(r.wallet_id) }, { h: "Amount", right: true, cell: (r) => money(r.amount) },
-        { h: "", cell: (r) => isAdmin && !r.voided_at ? <ConfirmButton label="Void" reason variant="destructive" onConfirm={async (w) => { await run("void_order_payment", { _id: r.id, _reason: w }, "Payment voided"); }} /> : null },
+        { h: "", cell: (r) => isAdmin && !r.voided_at ? <ConfirmButton label="Delete" reason variant="destructive" onConfirm={async (w) => { await run("void_order_payment", { _id: r.id, _reason: w }, "Payment voided"); }} /> : null },
       ]} />
       {pay && <PayDialog order={o} kind={pay} onClose={() => setPay(null)} />}
     </Modal>
