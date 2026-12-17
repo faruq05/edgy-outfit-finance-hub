@@ -115,7 +115,8 @@ begin
         payment_received boolean, wallet text, courier_cost numeric, design_cost numeric,
         packaging_cost numeric, boosting_cost numeric, other_cost numeric)
     loop
-      if nullif(btrim(coalesce(_r.packaging_cost, 0)::text), '0') is not null and coalesce(_r.packaging_cost, 0) <> 0 then
+      -- Workbook packaging has no Supplies item, so it is kept as a direct order cost (other cost).
+      if coalesce(_r.packaging_cost, 0) <> 0 then
         _packaging_rows := _packaging_rows + 1;
       end if;
 
@@ -146,7 +147,8 @@ begin
       values (_r.order_no, _r.order_date, _cust, nullif(btrim(coalesce(_r.customer_name, '')), ''),
         nullif(btrim(coalesce(_r.phone, '')), ''), nullif(btrim(coalesce(_r.address, '')), ''),
         'Pending', coalesce(_r.delivery_charge, 0), coalesce(_r.courier_cost, 0),
-        coalesce(_r.design_cost, 0), coalesce(_r.boosting_cost, 0), coalesce(_r.other_cost, 0))
+        coalesce(_r.design_cost, 0), coalesce(_r.boosting_cost, 0),
+        coalesce(_r.other_cost, 0) + coalesce(_r.packaging_cost, 0))
       on conflict (order_no) do nothing
       returning id into _ord;
 
@@ -163,29 +165,6 @@ begin
       values (_r.order_no, _ord, nullif(btrim(coalesce(_r.wallet, '')), ''), coalesce(_r.payment_received, false),
         _r.order_date, coalesce(nullif(_r.status, ''), 'Pending'));
     end loop;
-
-    -- Final status: the sale and COGS post now that every line is in place.
-    for _new_order_row in select * from import_new_orders where final_status <> 'Pending' loop
-      update sales_orders set status = _new_order_row.final_status where id = _new_order_row.id;
-    end loop;
-
-    -- Payments for new orders that were marked paid: one payment for the full customer total.
-    for _new_order_row in select * from import_new_orders where paid loop
-      select customer_total into _total from sales_order_totals where order_id = _new_order_row.id;
-      select ledger_code into _acct from wallets where name = _new_order_row.wallet and ledger_code is not null limit 1;
-      if _acct is null or coalesce(_total, 0) <= 0 then
-        _no_wallet := _no_wallet + 1;
-        continue;
-      end if;
-      perform public.sales_record_payment(_new_order_row.id, _total, _new_order_row.order_date, _acct, 'Imported from workbook');
-      _payments_new := _payments_new + 1;
-    end loop;
-
-    result_summary := result_summary || jsonb_build_object('orders', jsonb_build_object(
-      'rows', _orders_in, 'orders_new', _orders_new, 'orders_existing', _orders_existing,
-      'customers_new', _customers_new, 'items_new', _items_new, 'payments_new', _payments_new,
-      'paid_without_wallet', _no_wallet, 'packaging_not_imported_rows', _packaging_rows));
-    total_inserted := total_inserted + _orders_new + _items_new + _customers_new + _payments_new;
   end if;
 
   -- Every other section: the generic upsert, unchanged.
@@ -234,6 +213,32 @@ begin
     total_updated := total_updated + updated_count;
     result_summary := result_summary || jsonb_build_object(config.section, jsonb_build_object('inserted', inserted_count, 'updated', updated_count));
   end loop;
+
+  -- Orders need the purchases and products in place first: a Delivered order saves the cost of each line now.
+  if _orders_in > 0 then
+    -- Final status: the sale and COGS post now that every line is in place.
+    for _new_order_row in select * from import_new_orders where final_status <> 'Pending' loop
+      update sales_orders set status = _new_order_row.final_status where id = _new_order_row.id;
+    end loop;
+
+    -- Payments for new orders that were marked paid: one payment for the full customer total.
+    for _new_order_row in select * from import_new_orders where paid loop
+      select customer_total into _total from sales_order_totals where order_id = _new_order_row.id;
+      select ledger_code into _acct from wallets where name = _new_order_row.wallet and ledger_code is not null limit 1;
+      if _acct is null or coalesce(_total, 0) <= 0 then
+        _no_wallet := _no_wallet + 1;
+        continue;
+      end if;
+      perform public.sales_record_payment(_new_order_row.id, _total, _new_order_row.order_date, _acct, 'Imported from workbook');
+      _payments_new := _payments_new + 1;
+    end loop;
+
+    result_summary := result_summary || jsonb_build_object('orders', jsonb_build_object(
+      'rows', _orders_in, 'orders_new', _orders_new, 'orders_existing', _orders_existing,
+      'customers_new', _customers_new, 'items_new', _items_new, 'payments_new', _payments_new,
+      'paid_without_wallet', _no_wallet, 'packaging_as_other_cost_rows', _packaging_rows));
+    total_inserted := total_inserted + _orders_new + _items_new + _customers_new + _payments_new;
+  end if;
 
   insert into public.import_logs (file_name, inserted, updated, skipped, issues, summary, imported_by)
   values (_file_name, total_inserted, total_updated, _skipped,
