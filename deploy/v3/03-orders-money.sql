@@ -164,7 +164,7 @@ end $$;
 create or replace function public.save_order(_p jsonb) returns uuid
 language plpgsql security definer set search_path = public as $$
 declare
-  _id uuid := nullif(_p->>'id','')::uuid; old record; _status text := coalesce(_p->>'status','Draft');
+  _id uuid := nullif(_p->>'id','')::uuid; old_found boolean := false; old_status text; old_mode text; old_cod numeric; old_person uuid; old_pct numeric; _status text := coalesce(_p->>'status','Draft');
   _cust uuid := nullif(_p->>'customer_id','')::uuid; _cname text := trim(coalesce(_p->>'customer_name',''));
   _phone text := nullif(trim(coalesce(_p->>'phone','')),''); _person uuid := nullif(_p->>'commission_person_id','')::uuid;
   _pct numeric; _mode text := coalesce(_p->>'collection_mode','direct');
@@ -186,9 +186,11 @@ begin
   if _cname = '' then raise exception 'Customer name is required'; end if;
 
   if _id is not null then
-    select * into old from public.orders where id = _id for update;
+    select status, collection_mode, cod_courier_amount, commission_person_id, commission_pct into old_status, old_mode, old_cod, old_person, old_pct
+      from public.orders where id = _id for update;
     if not found then raise exception 'Order not found'; end if;
-    if old.status = 'Cancelled' then raise exception 'A cancelled order cannot be edited'; end if;
+    old_found := true;
+    if old_status = 'Cancelled' then raise exception 'A cancelled order cannot be edited'; end if;
     -- reverse previous stock and commission effects before applying corrected values
     perform public.sm_reverse_ref('order', _id, 'Order edited');
     update public.commission_entries set voided_at = now() where order_id = _id and voided_at is null;
@@ -197,7 +199,7 @@ begin
   end if;
 
   if _person is not null then
-    if _id is not null and old.commission_person_id is not distinct from _person and old.commission_pct is not null then _pct := old.commission_pct;
+    if old_found and old_person is not distinct from _person and old_pct is not null then _pct := old_pct;
     else select pct into _pct from public.commission_people where id = _person and is_active; end if;
     if _pct is null then raise exception 'Choose an active commission person'; end if;
   end if;
@@ -238,7 +240,7 @@ begin
   select * into s from public.order_summary where id = _id;
   _receipts := s.receipts; _settled := s.settlements;
   if _status = 'Delivered' and _mode = 'courier' then
-    _cod := coalesce((_p->>'cod_courier_amount')::numeric, case when old.id is not null and old.status = 'Delivered' and old.collection_mode = 'courier' then old.cod_courier_amount end, s.total_cod - _receipts);
+    _cod := coalesce((_p->>'cod_courier_amount')::numeric, case when old_found and old_status = 'Delivered' and old_mode = 'courier' then old_cod end, s.total_cod - _receipts);
   else _cod := 0; end if;
   if _cod < _settled then raise exception 'Void the COD settlements first: courier already paid % of this order', _settled; end if;
   if _receipts + _cod > s.total_cod then raise exception 'Received (%) plus courier-held COD (%) is more than the order total (%)', _receipts, _cod, s.total_cod; end if;

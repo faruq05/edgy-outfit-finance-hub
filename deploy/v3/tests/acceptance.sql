@@ -1,7 +1,7 @@
 -- Edgy Outfit V3 developer acceptance tests (PDF section 11) plus extra rules.
 -- Runs everything inside one transaction and always ends with an exception, so nothing is kept.
 -- Result is returned in the error text: "RESULT: ..." (all passed) or "FAILED: <test>".
-do $test$
+create or replace function pg_temp.acceptance() returns text language plpgsql as $test$
 declare
   log text := ''; w_cash uuid; w_bk uuid; w_ng uuid; w_bank uuid; it uuid; it2 uuid; acc uuid; cp uuid; sup uuid;
   cash0 numeric; inv0 numeric; pay0 numeric; v numeric; o uuid; o2 uuid; o3 uuid; s record; st record; pid uuid; recid uuid; d jsonb; cat uuid;
@@ -180,4 +180,5 @@ begin
   log := log || 'valuation/dashboard/import ok; ';
 
   raise exception 'RESULT: all passed: %', log;
+exception when others then return sqlerrm;
 end $test$;
