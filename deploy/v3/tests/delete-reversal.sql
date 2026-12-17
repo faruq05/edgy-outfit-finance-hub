@@ -22,7 +22,7 @@ begin
   if (select sum(remaining) from commission_summary where id=cp) <= 0 then raise exception 'D1 setup commission'; end if;
   perform delete_order(o, true, 'Customer cancelled');
   if (select sum(balance) from wallet_balances) <> bal0 then raise exception 'D1 wallet not reversed: %', (select sum(balance) from wallet_balances) - bal0; end if;
-  if (select sum(stock_value) from stock_item_summary) <> inv0 + 2*100 then raise exception 'D1 stock not restored'; end if;
+  if (select sum(stock_value) from stock_item_summary) <> inv0 then raise exception 'D1 stock not restored'; end if;
   if (select coalesce(sum(remaining),0) from commission_summary where id=cp) <> 0 then raise exception 'D1 commission not reversed'; end if;
   if exists (select 1 from receivables_all where ref_id = o) or exists (select 1 from order_summary where id = o) then raise exception 'D1 receivable still listed'; end if;
   log := log || 'D1 ok; ';
