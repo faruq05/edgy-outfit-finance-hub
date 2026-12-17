@@ -46,7 +46,7 @@ from (
     coalesce(p.receipts,0) as receipts, coalesce(p.settlements,0) as settlements, coalesce(p.refunds,0) as refunds,
     coalesce(ce.amount,0) as commission_amount,
     p2.name as commission_person_name, p2.code as commission_person_code
-  from public.orders o where o.voided_at is null
+  from (select * from public.orders where voided_at is null) o
   left join lateral (select sum(qty*unit_price) as amount, sum(qty*unit_cost) as cost from public.order_items x where x.order_id = o.id) i on true
   left join lateral (select sum(amount) as total from public.order_other_costs x where x.order_id = o.id) oc on true
   left join lateral (select sum(amount) filter (where kind='receipt') as receipts, sum(amount) filter (where kind='cod_settlement') as settlements,
@@ -58,7 +58,7 @@ from (
 create or replace view public.commission_summary with (security_invoker = true) as
 select p.id, p.code, p.name, p.pct, p.is_active,
   coalesce(e.earned,0) as earned, coalesce(c.paid,0) as paid, coalesce(e.earned,0) - coalesce(c.paid,0) as remaining
-from public.commission_people p where p.voided_at is null
+from (select * from public.commission_people where voided_at is null) p
 left join lateral (select sum(amount) as earned from public.commission_entries x where x.person_id = p.id and x.voided_at is null) e on true
 left join lateral (select sum(amount) as paid from public.commission_payments x where x.person_id = p.id and x.voided_at is null) c on true;
 
@@ -68,7 +68,7 @@ select i.*, coalesce(m.qty,0) as qty_on_hand, coalesce(m.value,0) as stock_value
   coalesce(e.old_qty,0) as qty_old_added, coalesce(e.new_qty,0) as qty_new_added,
   coalesce(-m.used_qty,0) as qty_used,
   (coalesce(m.qty,0) <= coalesce(i.low_stock_level, (select low_stock_default from public.business_settings where id = 1))) as is_low
-from public.stock_items i where i.voided_at is null
+from (select * from public.stock_items where voided_at is null) i
 left join lateral (select sum(qty) as qty, sum(value) as value,
     sum(qty) filter (where move_type in ('sale','return')) as used_qty
   from public.stock_moves s where s.item_id = i.id) m on true
