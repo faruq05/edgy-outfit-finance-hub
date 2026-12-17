@@ -5,6 +5,7 @@ import { Page, Section, Stats, Stat, DataTable, Modal, F, Grid, TextIn, WalletSe
 import { money, num, today, useIsAdmin, useRows, useRpcQuery, useRun, useSaveRow, type Row } from "@/lib/v3";
 import { TeamMembers } from "@/components/app/TeamMembers";
 import { toCSV, download } from "@/lib/export";
+import { DashboardExtrasSection } from "./DashboardExtras";
 
 // ---------------- Customers ----------------
 export function CustomersPage() {
@@ -84,6 +85,7 @@ export function DashboardPage() {
     <Page title="Dashboard" subtitle="Every figure is calculated from saved records. Nothing here is typed in by hand." actions={<NativeSelect value={year} onChange={(e) => setYear(Number(e.target.value))}>{[0, 1, 2, 3].map((i) => new Date().getFullYear() - i).map((y) => <option key={y}>{y}</option>)}</NativeSelect>}>
       {d.isLoading && <p className="text-muted-foreground">Loading…</p>}
       <Section title="Business overview"><Stats><Stat label="Active products" value={b.active_products ?? 0} hint={`${b.inactive_products ?? 0} inactive`} /><Stat label="Customers" value={b.customers ?? 0} /><Stat label="Total orders" value={b.total_orders ?? 0} /><Stat label={`Sales ${x?.year ?? ""}`} value={money(b.sales_this_year)} /><Stat label="Delivered orders" value={b.delivered_orders ?? 0} /><Stat label="Pending orders" value={b.pending_orders ?? 0} /></Stats></Section>
+      <DashboardExtrasSection year={year} />
       <Section title="Financial overview"><Stats><Stat label="Settled cash" value={money(f.settled_cash)} /><Stat label="Receivables" value={money(f.receivables)} /><Stat label="COD held by couriers" value={money(f.cod_held)} /><Stat label="Payables" value={money(f.payables)} /><Stat label={`Expenses ${x?.year ?? ""}`} value={money(f.expenses_this_year)} /><Stat label="Order Gross Profit" value={money(f.gross_profit_this_year)} /><Stat label="Net Profit" value={money(f.net_profit_this_year)} tone={Number(f.net_profit_this_year) < 0 ? "bad" : "good"} /><Stat label="All-time Net Profit" value={money(f.net_profit_all_time)} /></Stats></Section>
       <Section title="Assets and liabilities"><Stats><Stat label="Total assets" value={money(al.total_assets)} /><Stat label="Fixed asset value" value={money(al.fixed_assets)} /><Stat label="Total liabilities" value={money(al.total_liabilities)} /><Stat label="Estimated business valuation" value={money(al.business_valuation)} hint="Estimate from recorded assets and liabilities" /></Stats></Section>
       <Section title="Inventory"><Stats>{(["product", "dtf", "accessory"] as const).map((m) => <Stat key={m} label={`${m === "product" ? "Product" : m === "dtf" ? "DTF" : "Accessories"} inventory`} value={money(inv[m]?.value)} hint={`${num(inv[m]?.qty)} in stock`} />)}</Stats></Section>
