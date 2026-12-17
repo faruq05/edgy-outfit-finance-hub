@@ -13,7 +13,6 @@ import {
   ShoppingBag,
   Shirt,
   Package,
-  PackagePlus,
   Receipt,
   Wallet,
   HandCoins,
@@ -26,12 +25,10 @@ import {
   LogOut,
   Menu,
   Contact,
-  Truck,
   History,
   Archive,
   Landmark,
   Printer,
-  Calculator,
   Percent,
 } from "lucide-react";
 import { claimMyInvitations, getSession, signOut as authSignOut, useSession } from "@/lib/auth";
@@ -65,25 +62,18 @@ const NAV = [
     group: "Inventory",
     items: [
       { to: "/products", label: "Products", icon: Shirt },
-      { to: "/supplies", label: "Accessories", icon: Package },
+      { to: "/accessories", label: "Accessories", icon: Package },
       { to: "/dtf", label: "DTF", icon: Printer },
     ],
   },
-  {
-    group: "Buying",
-    items: [
-      { to: "/purchases", label: "Purchases", icon: PackagePlus },
-      { to: "/suppliers", label: "Suppliers", icon: Truck },
-      { to: "/assets", label: "Assets", icon: Landmark },
-    ],
-  },
+  { group: "Buying / Assets", items: [{ to: "/assets", label: "Assets", icon: Landmark }] },
   {
     group: "Money",
     items: [
       { to: "/expenses", label: "Expenses", icon: Receipt },
       { to: "/accounts", label: "Cash & Accounts", icon: Wallet },
       { to: "/dues", label: "Receivables & Payables", icon: HandCoins },
-      { to: "/reports", label: "Reports", icon: BarChart3 },
+      { to: "/commission", label: "Commission", icon: Percent },
     ],
   },
   {
@@ -94,14 +84,13 @@ const NAV = [
       { to: "/documents", label: "Documents", icon: FileText },
     ],
   },
+  { group: "Reports", items: [{ to: "/reports", label: "Reports", icon: BarChart3 }] },
   {
     group: "Tools",
     items: [
       { to: "/import", label: "Excel Import", icon: Upload },
       { to: "/archive", label: "Archive", icon: Archive },
       { to: "/activity", label: "Activity log", icon: History, adminOnly: true },
-      { to: "/formulas", label: "Formula Chamber", icon: Calculator, adminOnly: true },
-      { to: "/commission", label: "Commission", icon: Percent },
       { to: "/settings", label: "Settings", icon: Settings },
     ],
   },

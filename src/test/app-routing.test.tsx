@@ -16,7 +16,7 @@ describe("App routing", () => {
   });
 
   it.each([
-    "/dashboard", "/orders", "/products", "/purchases", "/expenses",
+    "/dashboard", "/orders", "/customers", "/products", "/accessories", "/dtf", "/assets", "/expenses", "/commission",
     "/accounts", "/dues", "/shareholders", "/calendar", "/documents",
     "/reports", "/import", "/settings",
   ])("matches the protected content page for %s", (path) => {
