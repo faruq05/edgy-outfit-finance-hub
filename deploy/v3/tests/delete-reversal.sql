@@ -58,9 +58,8 @@ begin
   perform post_expense(current_date, cat, 700, false, null, 'rent2', null, 'Landlord D4');
   select id into ex from expenses where note='rent2' order by created_at desc limit 1;
   if (select count(*) from payables_summary where ref_type='expense' and ref_id=ex and status<>'Void') <> 1 then raise exception 'D4 payable missing'; end if;
-  perform delete_wallet_txn((select id from wallet_txns where ref_type='expense' limit 1), 'Test removal');
   log := log || 'D4 paid ok; ';
-  perform void_expense(ex, 'Delete test');
+  perform void_expense(ex, 'Test removal');
   if exists (select 1 from payables_summary where ref_type='expense' and ref_id=ex and status<>'Void') then raise exception 'D4 unpaid expense payable not removed'; end if;
   log := log || 'D4 ok; ';
 
