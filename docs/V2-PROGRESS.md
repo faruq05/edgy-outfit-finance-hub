@@ -18,7 +18,13 @@ Each file is safe to re-run. Run `deploy/new-supabase-setup.sql` first if the pr
 9. `deploy/v2-orders-upgrade-setup.sql`: **new.** Multi-product orders, partial and multiple payments,
    packaging from Supplies stock, weighted average cost saved at delivery.
 10. `deploy/v2-reports-setup.sql`: read-only period functions for the ledger reports.
-11. `deploy/v2-commission-shareholders-setup.sql`: **new.** Commission people (generated IDs), accruals and payouts, shareholder money in and out, and valuation snapshots. Run this last.
+11. `deploy/v2-commission-shareholders-setup.sql`: **new.** Commission people (generated IDs), accruals and payouts, shareholder money in and out, and valuation snapshots.
+12. `deploy/v2-import-setup.sql`: Excel import (`import_workbook`). Re-run after step 11 when updating from this pass.
+13. `deploy/v2-refunds-setup.sql`, `deploy/v2-capital-ledger-setup.sql`: refunds and capital log.
+14. `deploy/v2-erp-updates-setup.sql`: **run last.** Replaces several functions above (order resync, commission, heat press, DTF).
+    Without it, owner commission is posted to equity instead of an expense.
+
+Steps 1 to 14 are the full list. Do not run `deploy/v2-reset-2027.sql` or `deploy/v2-dummy-data.sql` on the live database.
 
 After step 9 the old `orders` table is read only; its trigger is removed. Its rows show under
 "Orders before the upgrade" on the Orders screen.
@@ -121,3 +127,27 @@ the button); Orders (SO-1 totals 280 and due 180, new order saved as Pending wit
 payment voided with a reason). Found and fixed: a new order opened with no product line.
 Not covered by this browser pass: owner commission and manual-base accruals, the Add person form, valuation history
 display after a save, and the Reports page. These need a run against the live project after deployment.
+
+## Calculation audit (17 Dec 2026)
+
+Checked against the Answers sheet of `edgy-outfit-v2-dummy-data.xlsx`. Test: `src/test/v2-dummy-answers.test.ts`, which
+loads the deploy SQL into PGlite and imports the workbook with `import_workbook`.
+
+Fixed in this pass:
+- **COGS was 0 on imported Delivered orders.** Orders were finalised before the purchases were imported, so each line
+  saved a cost of 0 permanently. Orders are now finalised after every other section (`v2-import-setup.sql`).
+  Result: COGS 1,700 and inventory 97,300, as expected.
+- **Workbook packaging cost was dropped on import.** It is now kept as a direct order cost (other cost), since
+  the workbook names no Supplies item. Result: order costs 291, as expected.
+
+Correct as checked (cash, wallets, receivables, payables, loans, fixed assets, share capital, sales, delivery income,
+operating expenses, trial balance, product stock).
+
+Open for Omor (not changed):
+- A receivable with no money moved and dated on or after 01 Jan 2027 (the refund owed, 1,000) is posted to Sales Discount
+  (4900), which lowers profit. The Answers sheet keeps it out of profit. Needs an offset account chosen by the owner.
+- Unpaid order costs (291) on Delivered orders with no cost wallet are booked to Expenses Payable. The Answers sheet
+  shows only the 2,500 electricity as payable.
+- Owner commission is an expense with a payable (2210) in `v2-erp-updates-setup.sql`. Only correct if that file runs last.
+- Not checked by any test: depreciation default life (5 years) and the rule that purchase does not charge depreciation,
+  and the heat press and commission posting (checked by reading the code only).
