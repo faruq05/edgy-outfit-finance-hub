@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
-import { Plus, Download } from "lucide-react";
+import { Plus, Download, Settings } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Page, Section, Stats, Stat, DataTable, Modal, F, Grid, TextIn, WalletSelect, Pill, NativeSelect, Button, Input, ConfirmButton } from "./kit";
 import { money, num, today, useIsAdmin, useRows, useRpcQuery, useRun, useSaveRow, type Row } from "@/lib/v3";
@@ -78,21 +80,51 @@ function InvestDialog({ shareholders, onClose }: { shareholders: Row[]; onClose:
 }
 
 // ---------------- Dashboard ----------------
-export function DashboardPage() {
+const DASH_KEY = "edgy-v3-dashboard-sections-v1";
+const DASH_SECTIONS = [
+  { id: "overview", title: "Business overview" },
+  { id: "financial", title: "Financial overview" },
+  { id: "assets", title: "Assets and liabilities" },
+  { id: "inventory", title: "Inventory" },
+  { id: "commission", title: "Commission and special tracking" },
+  { id: "analytics", title: "Business analytics (monthly sales, net profit, cash by account)" },
+  { id: "deadlines", title: "Upcoming deadlines" },
+  { id: "quick", title: "Quick actions" },
+] as const;
+type DashId = (typeof DASH_SECTIONS)[number]["id"];
+function useDashSections() {
+  const [prefs, setPrefs] = useState<Record<string, boolean>>(() => { try { return JSON.parse(localStorage.getItem(DASH_KEY) ?? "{}"); } catch { return {}; } });
+  const isOn = (id: DashId) => prefs[id] !== false;
+  const setOn = (id: DashId, on: boolean) => { const next = { ...prefs, [id]: on }; setPrefs(next); try { localStorage.setItem(DASH_KEY, JSON.stringify(next)); } catch { /* this visit only */ } };
+  return { isOn, setOn };
+}
+function DashboardCards() {
   const [year, setYear] = useState(new Date().getFullYear()); const d = useRpcQuery<any>("dashboard_summary", { _year: year });
+  const { isOn, setOn } = useDashSections();
   const x = d.data; const b = x?.business ?? {}; const f = x?.financial ?? {}; const al = x?.assets_liabilities ?? {}; const inv = x?.inventory ?? {}; const c = x?.commission ?? {}; const h = x?.heat_press ?? {};
   return (
-    <Page title="Dashboard" subtitle="Every figure is calculated from saved records. Nothing here is typed in by hand." actions={<NativeSelect value={year} onChange={(e) => setYear(Number(e.target.value))}>{[0, 1, 2, 3].map((i) => new Date().getFullYear() - i).map((y) => <option key={y}>{y}</option>)}</NativeSelect>}>
+    <Page title="Dashboard" subtitle="Every figure is calculated from saved records. Nothing here is typed in by hand." actions={
+      <div className="flex items-center gap-2">
+        <NativeSelect value={year} onChange={(e) => setYear(Number(e.target.value))}>{[0, 1, 2, 3].map((i) => new Date().getFullYear() - i).map((y) => <option key={y}>{y}</option>)}</NativeSelect>
+        <Dialog>
+          <DialogTrigger asChild><Button variant="outline" size="icon" aria-label="Customise dashboard sections" title="Customise dashboard sections"><Settings className="h-4 w-4" /></Button></DialogTrigger>
+          <DialogContent>
+            <DialogHeader><DialogTitle>Dashboard sections</DialogTitle><DialogDescription>Choose which sections appear. Hiding a section does not change any record.</DialogDescription></DialogHeader>
+            <ul className="space-y-2">{DASH_SECTIONS.map((m) => <li key={m.id} className="flex items-center justify-between gap-3"><span className="text-sm">{m.title}</span><Switch checked={isOn(m.id)} onCheckedChange={(v) => setOn(m.id, v)} aria-label={`Show ${m.title}`} /></li>)}</ul>
+          </DialogContent>
+        </Dialog>
+      </div>}>
       {d.isLoading && <p className="text-muted-foreground">Loading…</p>}
-      <Section title="Business overview"><Stats><Stat label="Active products" value={b.active_products ?? 0} hint={`${b.inactive_products ?? 0} inactive`} /><Stat label="Customers" value={b.customers ?? 0} /><Stat label="Total orders" value={b.total_orders ?? 0} /><Stat label={`Sales ${x?.year ?? ""}`} value={money(b.sales_this_year)} /><Stat label="Delivered orders" value={b.delivered_orders ?? 0} /><Stat label="Pending orders" value={b.pending_orders ?? 0} /></Stats></Section>
-      <DashboardExtrasSection year={year} />
-      <Section title="Financial overview"><Stats><Stat label="Settled cash" value={money(f.settled_cash)} /><Stat label="Receivables" value={money(f.receivables)} /><Stat label="COD held by couriers" value={money(f.cod_held)} /><Stat label="Payables" value={money(f.payables)} /><Stat label={`Expenses ${x?.year ?? ""}`} value={money(f.expenses_this_year)} /><Stat label="Order Gross Profit" value={money(f.gross_profit_this_year)} /><Stat label="Net Profit" value={money(f.net_profit_this_year)} tone={Number(f.net_profit_this_year) < 0 ? "bad" : "good"} /><Stat label="All-time Net Profit" value={money(f.net_profit_all_time)} /></Stats></Section>
-      <Section title="Assets and liabilities"><Stats><Stat label="Total assets" value={money(al.total_assets)} /><Stat label="Fixed asset value" value={money(al.fixed_assets)} /><Stat label="Total liabilities" value={money(al.total_liabilities)} /><Stat label="Estimated business valuation" value={money(al.business_valuation)} hint="Estimate from recorded assets and liabilities" /></Stats></Section>
-      <Section title="Inventory"><Stats>{(["product", "dtf", "accessory"] as const).map((m) => <Stat key={m} label={`${m === "product" ? "Product" : m === "dtf" ? "DTF" : "Accessories"} inventory`} value={money(inv[m]?.value)} hint={`${num(inv[m]?.qty)} in stock`} />)}</Stats></Section>
-      <Section title="Commission and special tracking"><Stats><Stat label="Commission earned" value={money(c.earned)} /><Stat label="Commission paid" value={money(c.paid)} /><Stat label="Commission outstanding" value={money(c.outstanding)} /><Stat label="Heat press total" value={money(h.total)} hint={`${h.orders ?? 0} orders, separate from expenses`} /></Stats></Section>
+      {isOn("overview") && <Section title="Business overview"><Stats><Stat label="Active products" value={b.active_products ?? 0} hint={`${b.inactive_products ?? 0} inactive`} /><Stat label="Customers" value={b.customers ?? 0} /><Stat label="Total orders" value={b.total_orders ?? 0} /><Stat label={`Sales ${x?.year ?? ""}`} value={money(b.sales_this_year)} /><Stat label="Delivered orders" value={b.delivered_orders ?? 0} /><Stat label="Pending orders" value={b.pending_orders ?? 0} /></Stats></Section>}
+      {isOn("financial") && <Section title="Financial overview"><Stats><Stat label="Settled cash" value={money(f.settled_cash)} /><Stat label="Receivables" value={money(f.receivables)} /><Stat label="COD held by couriers" value={money(f.cod_held)} /><Stat label="Payables" value={money(f.payables)} /><Stat label={`Expenses ${x?.year ?? ""}`} value={money(f.expenses_this_year)} /><Stat label="Order Gross Profit" value={money(f.gross_profit_this_year)} /><Stat label="Net Profit" value={money(f.net_profit_this_year)} tone={Number(f.net_profit_this_year) < 0 ? "bad" : "good"} /><Stat label="All-time Net Profit" value={money(f.net_profit_all_time)} /></Stats></Section>}
+      {isOn("assets") && <Section title="Assets and liabilities"><Stats><Stat label="Total assets" value={money(al.total_assets)} /><Stat label="Fixed asset value" value={money(al.fixed_assets)} /><Stat label="Total liabilities" value={money(al.total_liabilities)} /><Stat label="Estimated business valuation" value={money(al.business_valuation)} hint="Estimate from recorded assets and liabilities" /></Stats></Section>}
+      {isOn("inventory") && <Section title="Inventory"><Stats>{(["product", "dtf", "accessory"] as const).map((m) => <Stat key={m} label={`${m === "product" ? "Product" : m === "dtf" ? "DTF" : "Accessories"} inventory`} value={money(inv[m]?.value)} hint={`${num(inv[m]?.qty)} in stock`} />)}</Stats></Section>}
+      {isOn("commission") && <Section title="Commission and special tracking"><Stats><Stat label="Commission earned" value={money(c.earned)} /><Stat label="Commission paid" value={money(c.paid)} /><Stat label="Commission outstanding" value={money(c.outstanding)} /><Stat label="Heat press total" value={money(h.total)} hint={`${h.orders ?? 0} orders, separate from expenses`} /></Stats></Section>}
+      <DashboardExtrasSection year={year} show={{ analytics: isOn("analytics"), deadlines: isOn("deadlines"), quick: isOn("quick") }} />
     </Page>
   );
 }
+export function DashboardPage() { return <DashboardCards />; }
 
 // ---------------- Reports ----------------
 const bucket = (d: string, g: string) => g === "year" ? d.slice(0, 4) : g === "month" ? d.slice(0, 7) : d;

@@ -124,11 +124,13 @@ export function QuickActions() {
   );
 }
 
-export function DashboardExtrasSection({ year }: { year: number }) {
+export function DashboardExtrasSection({ year, show }: { year: number; show: { analytics: boolean; deadlines: boolean; quick: boolean } }) {
   return (
     <div className="space-y-6">
-      <MonthlyAnalytics year={year} />
-      <div className="grid gap-6 lg:grid-cols-2"><Deadlines /><QuickActions /></div>
+      {show.analytics && <MonthlyAnalytics year={year} />}
+      {(show.deadlines || show.quick) && (
+        <div className="grid gap-6 lg:grid-cols-2">{show.deadlines && <Deadlines />}{show.quick && <QuickActions />}</div>
+      )}
     </div>
   );
 }
