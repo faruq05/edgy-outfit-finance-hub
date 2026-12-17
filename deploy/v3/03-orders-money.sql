@@ -301,7 +301,8 @@ language plpgsql security definer set search_path = public as $$
 declare o record;
 begin
   perform public.require_member();
-  select * into o from public.order_summary where id = _order for update of orders;
+  perform 1 from public.orders where id = _order for update;
+  select * into o from public.order_summary where id = _order;
   if not found then raise exception 'Order not found'; end if;
   if o.status = 'Cancelled' then raise exception 'Order is already cancelled'; end if;
   if o.settlements > 0 then raise exception 'Void the COD settlements of this order first'; end if;
