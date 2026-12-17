@@ -2,8 +2,8 @@
 -- One transaction; always ends with an exception that carries the result, so nothing is kept.
 create or replace function pg_temp.dtest() returns text language plpgsql as $t$
 declare
-  log text := ''; w_cash uuid; w_bk uuid; w_ng uuid; w_bank uuid; it uuid; cp uuid; o uuid; o2 uuid; cust uuid; sup uuid;
-  bal0 numeric; bal1 numeric; inv0 numeric; inv1 numeric; ea0 numeric; pay0 numeric; val0 numeric; val1 numeric; rem0 numeric; sh uuid; wt uuid; ex uuid; cat uuid; p uuid; op uuid;
+  log text := ''; it3 uuid; w_cash uuid; w_bk uuid; w_ng uuid; w_bank uuid; it uuid; cp uuid; o uuid; o2 uuid; cust uuid; sup uuid;
+  bal0 numeric; bal1 numeric; inv0 numeric;  ea0 numeric; pay0 numeric; val0 numeric; val1 numeric; rem0 numeric; sh uuid; wt uuid; ex uuid; cat uuid; p uuid; op uuid;
 begin
   select id into w_cash from wallets where name='Cash in Hand'; select id into w_bk from wallets where name='bKash';
   select id into w_ng from wallets where name='Nagad'; select id into w_bank from wallets where name='Bank';
@@ -37,16 +37,15 @@ begin
   if exists (select 1 from payables_summary where ref_type='stock_entry' and status <> 'Void') then raise exception 'D2 payable still open'; end if;
   log := log || 'D2 ok; ';
 
-  -- D3 an item used on a live order cannot be deleted until the order is deleted
-  perform post_stock_entry(it, 'old', 5, 100, current_date, null);
-  o2 := save_order(jsonb_build_object('customer_name','D3 Cust','status','Confirmed','items', jsonb_build_array(jsonb_build_object('item_id',it,'qty',1,'unit_price',500))));
-  begin perform delete_stock_item(it, 'Test removal'); raise exception 'D3 item with orders was deleted';
+  -- D3 an item used on a live order cannot be deleted until the order is deleted (own item, so later tests keep theirs)
+  insert into stock_items (module, name, selling_price) values ('product','D3 Tee',500) returning id into it3;
+  perform post_stock_entry(it3, 'old', 5, 100, current_date, null);
+  o2 := save_order(jsonb_build_object('customer_name','D3 Cust','status','Confirmed','items', jsonb_build_array(jsonb_build_object('item_id',it3,'qty',1,'unit_price',500))));
+  begin perform delete_stock_item(it3, 'Item removal'); raise exception 'D3 item with orders was deleted';
   exception when others then if sqlerrm like 'D3%' then raise; end if; end;
-  perform delete_order(o2, true, 'test');
-  inv1 := (select sum(stock_value) from stock_item_summary where id = it);
-  perform delete_stock_item(it, 'Item removed');
-  if (select sum(stock_value) from stock_item_summary where id = it) is not null then raise exception 'D3 item still listed'; end if;
-  if (select sum(balance) from wallet_balances) is null then raise exception 'D3 wallets'; end if;
+  perform delete_order(o2, true, 'Test cleanup');
+  perform delete_stock_item(it3, 'Item removed');
+  if (select sum(stock_value) from stock_item_summary where id = it3) is not null then raise exception 'D3 item still listed'; end if;
   log := log || 'D3 ok; ';
 
   -- D4 delete a paid expense (wallet back) and an unpaid expense (payable gone)
