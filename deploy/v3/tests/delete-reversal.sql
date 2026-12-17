@@ -18,7 +18,7 @@ begin
   o := save_order(jsonb_build_object('customer_name','D1 Cust','status','Delivered','delivery_charge',100,'commission_person_id',cp,
        'items', jsonb_build_array(jsonb_build_object('item_id',it,'qty',2,'unit_price',500)),
        'initial_payment', jsonb_build_object('wallet_id', w_cash, 'amount', 300)));
-  if (select receivable from order_summary where id=o) <> 700 then raise exception 'D1 setup receivable'; end if;
+  if (select receivable from order_summary where id=o) <> 800 then raise exception 'D1 setup receivable'; end if;
   if (select sum(remaining) from commission_summary where id=cp) <= 0 then raise exception 'D1 setup commission'; end if;
   perform delete_order(o, true, 'Customer cancelled');
   if (select sum(balance) from wallet_balances) <> bal0 - 300 then raise exception 'D1 wallet not reversed: %', (select sum(balance) from wallet_balances) - bal0; end if;
@@ -29,7 +29,6 @@ begin
 
   -- D2 delete a stock purchase paid in part: inventory, wallet and payable reverse
   bal0 := (select sum(balance) from wallet_balances); inv0 := (select sum(stock_value) from stock_item_summary);
-  select id into sup from suppliers limit 1;
   insert into suppliers (name) values ('D2 Supplier') returning id into sup;
   perform post_stock_entry(it, 'new', 10, 50, current_date, null, sup, null, w_bk, 200);
   if (select sum(balance) from wallet_balances) <> bal0 - 200 or (select sum(stock_value) from stock_item_summary) <> inv0 + 500 then raise exception 'D2 setup'; end if;
@@ -87,8 +86,6 @@ begin
   select id into op from investments where shareholder_id = sh and entry_type='opening' and voided_at is null;
   begin perform void_investment(op, 'x'); raise exception 'D7 opening investment voided';
   exception when others then if sqlerrm like 'D7%' then raise; end if; end;
-  begin perform delete_wallet_txn((select id from wallet_txns limit 1), 'x'); -- no investment wallet row exists for opening
-  exception when others then null; end;
   if (select sum(capital) from shareholder_summary) <> 90180 + (select coalesce(sum(amount),0) from investments where entry_type='new' and voided_at is null) then raise exception 'D7 capital before correction'; end if;
   perform correct_opening_investment(op, 21500, 'Confirmed to same amount, test');
   if (select count(*) from shareholders) <> 4 or (select sum(capital) from shareholder_summary where name like 'Shareholder%') <> 90180 then raise exception 'D7 shareholders changed'; end if;
