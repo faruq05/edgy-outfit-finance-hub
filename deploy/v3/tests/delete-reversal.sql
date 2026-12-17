@@ -40,7 +40,7 @@ begin
   -- D3 an item used on a live order cannot be deleted until the order is deleted
   perform post_stock_entry(it, 'old', 5, 100, current_date, null);
   o2 := save_order(jsonb_build_object('customer_name','D3 Cust','status','Confirmed','items', jsonb_build_array(jsonb_build_object('item_id',it,'qty',1,'unit_price',500))));
-  begin perform delete_stock_item(it, 'x'); raise exception 'D3 item with orders was deleted';
+  begin perform delete_stock_item(it, 'Test removal'); raise exception 'D3 item with orders was deleted';
   exception when others then if sqlerrm like 'D3%' then raise; end if; end;
   perform delete_order(o2, true, 'test');
   inv1 := (select sum(stock_value) from stock_item_summary where id = it);
@@ -58,7 +58,7 @@ begin
   perform post_expense(current_date, cat, 700, false, null, 'rent2', null, 'Landlord D4');
   select id into ex from expenses where note='rent2' order by created_at desc limit 1;
   if (select count(*) from payables_summary where ref_type='expense' and ref_id=ex and status<>'Void') <> 1 then raise exception 'D4 payable missing'; end if;
-  perform delete_wallet_txn((select id from wallet_txns where ref_type='expense' limit 1), 'x');
+  perform delete_wallet_txn((select id from wallet_txns where ref_type='expense' limit 1), 'Test removal');
   log := log || 'D4 paid ok; ';
   perform void_expense(ex, 'Delete test');
   if exists (select 1 from payables_summary where ref_type='expense' and ref_id=ex and status<>'Void') then raise exception 'D4 unpaid expense payable not removed'; end if;
@@ -84,7 +84,7 @@ begin
   -- D7 opening shareholder investment is protected; authorised correction keeps capital intact
   select id into sh from shareholders where name='Shareholder 1';
   select id into op from investments where shareholder_id = sh and entry_type='opening' and voided_at is null;
-  begin perform void_investment(op, 'x'); raise exception 'D7 opening investment voided';
+  begin perform void_investment(op, 'Test removal'); raise exception 'D7 opening investment voided';
   exception when others then if sqlerrm like 'D7%' then raise; end if; end;
   if (select sum(capital) from shareholder_summary) <> 90180 + (select coalesce(sum(amount),0) from investments where entry_type='new' and voided_at is null) then raise exception 'D7 capital before correction'; end if;
   perform correct_opening_investment(op, 21500, 'Confirmed to same amount, test');
