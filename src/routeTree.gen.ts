@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as AuthenticatedAccessoriesRouteImport } from './routes/_authenticated/accessories'
 import { Route as AuthenticatedAccountsRouteImport } from './routes/_authenticated/accounts'
 import { Route as AuthenticatedActivityRouteImport } from './routes/_authenticated/activity'
 import { Route as AuthenticatedArchiveRouteImport } from './routes/_authenticated/archive'
@@ -23,19 +24,12 @@ import { Route as AuthenticatedDocumentsRouteImport } from './routes/_authentica
 import { Route as AuthenticatedDtfRouteImport } from './routes/_authenticated/dtf'
 import { Route as AuthenticatedDuesRouteImport } from './routes/_authenticated/dues'
 import { Route as AuthenticatedExpensesRouteImport } from './routes/_authenticated/expenses'
-import { Route as AuthenticatedFormulasRouteImport } from './routes/_authenticated/formulas'
 import { Route as AuthenticatedImportRouteImport } from './routes/_authenticated/import'
 import { Route as AuthenticatedOrdersRouteImport } from './routes/_authenticated/orders'
 import { Route as AuthenticatedProductsRouteImport } from './routes/_authenticated/products'
-import { Route as AuthenticatedPurchasesRouteImport } from './routes/_authenticated/purchases'
 import { Route as AuthenticatedReportsRouteImport } from './routes/_authenticated/reports'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedShareholdersRouteImport } from './routes/_authenticated/shareholders'
-import { Route as AuthenticatedSuppliersRouteImport } from './routes/_authenticated/suppliers'
-import { Route as AuthenticatedSuppliesRouteImport } from './routes/_authenticated/supplies'
-import { Route as ApiPublicMonthlySnapshotRouteImport } from './routes/api/public/monthly-snapshot'
-import { Route as ApiPublicSendRemindersRouteImport } from './routes/api/public/send-reminders'
-import { Route as ApiWpV1ResourceRouteImport } from './routes/api/wp/v1/$resource'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -46,6 +40,12 @@ const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedAccessoriesRoute =
+  AuthenticatedAccessoriesRouteImport.update({
+    id: '/accessories',
+    path: '/accessories',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedAccountsRoute = AuthenticatedAccountsRouteImport.update({
   id: '/accounts',
   path: '/accounts',
@@ -106,11 +106,6 @@ const AuthenticatedExpensesRoute = AuthenticatedExpensesRouteImport.update({
   path: '/expenses',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedFormulasRoute = AuthenticatedFormulasRouteImport.update({
-  id: '/formulas',
-  path: '/formulas',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
 const AuthenticatedImportRoute = AuthenticatedImportRouteImport.update({
   id: '/import',
   path: '/import',
@@ -124,11 +119,6 @@ const AuthenticatedOrdersRoute = AuthenticatedOrdersRouteImport.update({
 const AuthenticatedProductsRoute = AuthenticatedProductsRouteImport.update({
   id: '/products',
   path: '/products',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedPurchasesRoute = AuthenticatedPurchasesRouteImport.update({
-  id: '/purchases',
-  path: '/purchases',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedReportsRoute = AuthenticatedReportsRouteImport.update({
@@ -147,35 +137,10 @@ const AuthenticatedShareholdersRoute =
     path: '/shareholders',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedSuppliersRoute = AuthenticatedSuppliersRouteImport.update({
-  id: '/suppliers',
-  path: '/suppliers',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedSuppliesRoute = AuthenticatedSuppliesRouteImport.update({
-  id: '/supplies',
-  path: '/supplies',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const ApiPublicMonthlySnapshotRoute =
-  ApiPublicMonthlySnapshotRouteImport.update({
-    id: '/api/public/monthly-snapshot',
-    path: '/api/public/monthly-snapshot',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicSendRemindersRoute = ApiPublicSendRemindersRouteImport.update({
-  id: '/api/public/send-reminders',
-  path: '/api/public/send-reminders',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiWpV1ResourceRoute = ApiWpV1ResourceRouteImport.update({
-  id: '/api/wp/v1/$resource',
-  path: '/api/wp/v1/$resource',
-  getParentRoute: () => rootRouteImport,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/accessories': typeof AuthenticatedAccessoriesRoute
   '/accounts': typeof AuthenticatedAccountsRoute
   '/activity': typeof AuthenticatedActivityRoute
   '/archive': typeof AuthenticatedArchiveRoute
@@ -188,22 +153,16 @@ export interface FileRoutesByFullPath {
   '/dtf': typeof AuthenticatedDtfRoute
   '/dues': typeof AuthenticatedDuesRoute
   '/expenses': typeof AuthenticatedExpensesRoute
-  '/formulas': typeof AuthenticatedFormulasRoute
   '/import': typeof AuthenticatedImportRoute
   '/orders': typeof AuthenticatedOrdersRoute
   '/products': typeof AuthenticatedProductsRoute
-  '/purchases': typeof AuthenticatedPurchasesRoute
   '/reports': typeof AuthenticatedReportsRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/shareholders': typeof AuthenticatedShareholdersRoute
-  '/suppliers': typeof AuthenticatedSuppliersRoute
-  '/supplies': typeof AuthenticatedSuppliesRoute
-  '/api/public/monthly-snapshot': typeof ApiPublicMonthlySnapshotRoute
-  '/api/public/send-reminders': typeof ApiPublicSendRemindersRoute
-  '/api/wp/v1/$resource': typeof ApiWpV1ResourceRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/accessories': typeof AuthenticatedAccessoriesRoute
   '/accounts': typeof AuthenticatedAccountsRoute
   '/activity': typeof AuthenticatedActivityRoute
   '/archive': typeof AuthenticatedArchiveRoute
@@ -216,24 +175,18 @@ export interface FileRoutesByTo {
   '/dtf': typeof AuthenticatedDtfRoute
   '/dues': typeof AuthenticatedDuesRoute
   '/expenses': typeof AuthenticatedExpensesRoute
-  '/formulas': typeof AuthenticatedFormulasRoute
   '/import': typeof AuthenticatedImportRoute
   '/orders': typeof AuthenticatedOrdersRoute
   '/products': typeof AuthenticatedProductsRoute
-  '/purchases': typeof AuthenticatedPurchasesRoute
   '/reports': typeof AuthenticatedReportsRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/shareholders': typeof AuthenticatedShareholdersRoute
-  '/suppliers': typeof AuthenticatedSuppliersRoute
-  '/supplies': typeof AuthenticatedSuppliesRoute
-  '/api/public/monthly-snapshot': typeof ApiPublicMonthlySnapshotRoute
-  '/api/public/send-reminders': typeof ApiPublicSendRemindersRoute
-  '/api/wp/v1/$resource': typeof ApiWpV1ResourceRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/_authenticated/accessories': typeof AuthenticatedAccessoriesRoute
   '/_authenticated/accounts': typeof AuthenticatedAccountsRoute
   '/_authenticated/activity': typeof AuthenticatedActivityRoute
   '/_authenticated/archive': typeof AuthenticatedArchiveRoute
@@ -246,24 +199,18 @@ export interface FileRoutesById {
   '/_authenticated/dtf': typeof AuthenticatedDtfRoute
   '/_authenticated/dues': typeof AuthenticatedDuesRoute
   '/_authenticated/expenses': typeof AuthenticatedExpensesRoute
-  '/_authenticated/formulas': typeof AuthenticatedFormulasRoute
   '/_authenticated/import': typeof AuthenticatedImportRoute
   '/_authenticated/orders': typeof AuthenticatedOrdersRoute
   '/_authenticated/products': typeof AuthenticatedProductsRoute
-  '/_authenticated/purchases': typeof AuthenticatedPurchasesRoute
   '/_authenticated/reports': typeof AuthenticatedReportsRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/shareholders': typeof AuthenticatedShareholdersRoute
-  '/_authenticated/suppliers': typeof AuthenticatedSuppliersRoute
-  '/_authenticated/supplies': typeof AuthenticatedSuppliesRoute
-  '/api/public/monthly-snapshot': typeof ApiPublicMonthlySnapshotRoute
-  '/api/public/send-reminders': typeof ApiPublicSendRemindersRoute
-  '/api/wp/v1/$resource': typeof ApiWpV1ResourceRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/accessories'
     | '/accounts'
     | '/activity'
     | '/archive'
@@ -276,22 +223,16 @@ export interface FileRouteTypes {
     | '/dtf'
     | '/dues'
     | '/expenses'
-    | '/formulas'
     | '/import'
     | '/orders'
     | '/products'
-    | '/purchases'
     | '/reports'
     | '/settings'
     | '/shareholders'
-    | '/suppliers'
-    | '/supplies'
-    | '/api/public/monthly-snapshot'
-    | '/api/public/send-reminders'
-    | '/api/wp/v1/$resource'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/accessories'
     | '/accounts'
     | '/activity'
     | '/archive'
@@ -304,23 +245,17 @@ export interface FileRouteTypes {
     | '/dtf'
     | '/dues'
     | '/expenses'
-    | '/formulas'
     | '/import'
     | '/orders'
     | '/products'
-    | '/purchases'
     | '/reports'
     | '/settings'
     | '/shareholders'
-    | '/suppliers'
-    | '/supplies'
-    | '/api/public/monthly-snapshot'
-    | '/api/public/send-reminders'
-    | '/api/wp/v1/$resource'
   id:
     | '__root__'
     | '/'
     | '/_authenticated'
+    | '/_authenticated/accessories'
     | '/_authenticated/accounts'
     | '/_authenticated/activity'
     | '/_authenticated/archive'
@@ -333,27 +268,17 @@ export interface FileRouteTypes {
     | '/_authenticated/dtf'
     | '/_authenticated/dues'
     | '/_authenticated/expenses'
-    | '/_authenticated/formulas'
     | '/_authenticated/import'
     | '/_authenticated/orders'
     | '/_authenticated/products'
-    | '/_authenticated/purchases'
     | '/_authenticated/reports'
     | '/_authenticated/settings'
     | '/_authenticated/shareholders'
-    | '/_authenticated/suppliers'
-    | '/_authenticated/supplies'
-    | '/api/public/monthly-snapshot'
-    | '/api/public/send-reminders'
-    | '/api/wp/v1/$resource'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
-  ApiPublicMonthlySnapshotRoute: typeof ApiPublicMonthlySnapshotRoute
-  ApiPublicSendRemindersRoute: typeof ApiPublicSendRemindersRoute
-  ApiWpV1ResourceRoute: typeof ApiWpV1ResourceRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -371,6 +296,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/'
       preLoaderRoute: typeof AuthenticatedRouteRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/accessories': {
+      id: '/_authenticated/accessories'
+      path: '/accessories'
+      fullPath: '/accessories'
+      preLoaderRoute: typeof AuthenticatedAccessoriesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/accounts': {
       id: '/_authenticated/accounts'
@@ -456,13 +388,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedExpensesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/formulas': {
-      id: '/_authenticated/formulas'
-      path: '/formulas'
-      fullPath: '/formulas'
-      preLoaderRoute: typeof AuthenticatedFormulasRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/import': {
       id: '/_authenticated/import'
       path: '/import'
@@ -482,13 +407,6 @@ declare module '@tanstack/react-router' {
       path: '/products'
       fullPath: '/products'
       preLoaderRoute: typeof AuthenticatedProductsRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/purchases': {
-      id: '/_authenticated/purchases'
-      path: '/purchases'
-      fullPath: '/purchases'
-      preLoaderRoute: typeof AuthenticatedPurchasesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/reports': {
@@ -512,45 +430,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedShareholdersRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/suppliers': {
-      id: '/_authenticated/suppliers'
-      path: '/suppliers'
-      fullPath: '/suppliers'
-      preLoaderRoute: typeof AuthenticatedSuppliersRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/supplies': {
-      id: '/_authenticated/supplies'
-      path: '/supplies'
-      fullPath: '/supplies'
-      preLoaderRoute: typeof AuthenticatedSuppliesRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/api/public/monthly-snapshot': {
-      id: '/api/public/monthly-snapshot'
-      path: '/api/public/monthly-snapshot'
-      fullPath: '/api/public/monthly-snapshot'
-      preLoaderRoute: typeof ApiPublicMonthlySnapshotRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/send-reminders': {
-      id: '/api/public/send-reminders'
-      path: '/api/public/send-reminders'
-      fullPath: '/api/public/send-reminders'
-      preLoaderRoute: typeof ApiPublicSendRemindersRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/wp/v1/$resource': {
-      id: '/api/wp/v1/$resource'
-      path: '/api/wp/v1/$resource'
-      fullPath: '/api/wp/v1/$resource'
-      preLoaderRoute: typeof ApiWpV1ResourceRouteImport
-      parentRoute: typeof rootRouteImport
-    }
   }
 }
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedAccessoriesRoute: typeof AuthenticatedAccessoriesRoute
   AuthenticatedAccountsRoute: typeof AuthenticatedAccountsRoute
   AuthenticatedActivityRoute: typeof AuthenticatedActivityRoute
   AuthenticatedArchiveRoute: typeof AuthenticatedArchiveRoute
@@ -563,19 +447,16 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDtfRoute: typeof AuthenticatedDtfRoute
   AuthenticatedDuesRoute: typeof AuthenticatedDuesRoute
   AuthenticatedExpensesRoute: typeof AuthenticatedExpensesRoute
-  AuthenticatedFormulasRoute: typeof AuthenticatedFormulasRoute
   AuthenticatedImportRoute: typeof AuthenticatedImportRoute
   AuthenticatedOrdersRoute: typeof AuthenticatedOrdersRoute
   AuthenticatedProductsRoute: typeof AuthenticatedProductsRoute
-  AuthenticatedPurchasesRoute: typeof AuthenticatedPurchasesRoute
   AuthenticatedReportsRoute: typeof AuthenticatedReportsRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedShareholdersRoute: typeof AuthenticatedShareholdersRoute
-  AuthenticatedSuppliersRoute: typeof AuthenticatedSuppliersRoute
-  AuthenticatedSuppliesRoute: typeof AuthenticatedSuppliesRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedAccessoriesRoute: AuthenticatedAccessoriesRoute,
   AuthenticatedAccountsRoute: AuthenticatedAccountsRoute,
   AuthenticatedActivityRoute: AuthenticatedActivityRoute,
   AuthenticatedArchiveRoute: AuthenticatedArchiveRoute,
@@ -588,16 +469,12 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDtfRoute: AuthenticatedDtfRoute,
   AuthenticatedDuesRoute: AuthenticatedDuesRoute,
   AuthenticatedExpensesRoute: AuthenticatedExpensesRoute,
-  AuthenticatedFormulasRoute: AuthenticatedFormulasRoute,
   AuthenticatedImportRoute: AuthenticatedImportRoute,
   AuthenticatedOrdersRoute: AuthenticatedOrdersRoute,
   AuthenticatedProductsRoute: AuthenticatedProductsRoute,
-  AuthenticatedPurchasesRoute: AuthenticatedPurchasesRoute,
   AuthenticatedReportsRoute: AuthenticatedReportsRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedShareholdersRoute: AuthenticatedShareholdersRoute,
-  AuthenticatedSuppliersRoute: AuthenticatedSuppliersRoute,
-  AuthenticatedSuppliesRoute: AuthenticatedSuppliesRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
@@ -606,9 +483,6 @@ const AuthenticatedRouteRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
-  ApiPublicMonthlySnapshotRoute: ApiPublicMonthlySnapshotRoute,
-  ApiPublicSendRemindersRoute: ApiPublicSendRemindersRoute,
-  ApiWpV1ResourceRoute: ApiWpV1ResourceRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

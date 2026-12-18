@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useSession } from "@/lib/auth";
 import { Input } from "@/components/ui/input";
 import { useMyRoles, useTable } from "@/lib/data";
-import { NativeSelect } from "./CrudPage";
+import { NativeSelect } from "@/components/v3/kit";
 
 const LABEL: Record<string, string> = { INSERT: "Added", UPDATE: "Changed", DELETE: "Deleted" };
 

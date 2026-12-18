@@ -1,14 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { SettingsPage } from "@/components/app/SettingsPage";
+import { SettingsPageV3 } from "@/components/v3/CompanyPages";
+
 export const Route = createFileRoute("/_authenticated/settings")({
-  head: () => ({ meta: [
-    { title: "Settings — Edgy Outfit" },
-    { name: "description", content: "Settings for Edgy Outfit financial management." },
-    { property: "og:title", content: "Settings — Edgy Outfit" },
-    { property: "og:description", content: "Settings for Edgy Outfit financial management." },
-    { property: "og:type", content: "website" },
-    { name: "twitter:card", content: "summary_large_image" },
-  ] }),
-  component: Page,
+  head: () => ({ meta: [{ title: "Settings — Edgy Outfit" }] }),
+  component: () => <SettingsPageV3 />,
 });
-function Page() { return <SettingsPage />; }
