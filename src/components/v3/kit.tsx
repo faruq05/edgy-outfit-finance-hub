@@ -1,4 +1,6 @@
 import { useState, type ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
+import type { LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -47,14 +49,19 @@ export function Section({ title, hint, actions, children }: { title: string; hin
   );
 }
 
-export function Stat({ label, value, hint, tone }: { label: string; value: ReactNode; hint?: string | undefined; tone?: "good" | "bad" | undefined }) {
-  return (
-    <div className="rounded-xl border border-border bg-card/60 p-4">
-      <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{label}</div>
+export function Stat({ label, value, hint, tone, icon: Icon, to }: { label: string; value: ReactNode; hint?: string | undefined; tone?: "good" | "bad" | undefined; icon?: LucideIcon; to?: string }) {
+  const body = (
+    <>
+      <div className="flex items-center justify-between gap-2">
+        <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{label}</div>
+        {Icon && <span className="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary"><Icon className="size-4" /></span>}
+      </div>
       <div className={cn("mt-1 text-xl font-semibold tabular-nums", tone === "good" && "text-success", tone === "bad" && "text-destructive")}>{value}</div>
       {hint && <div className="mt-0.5 text-xs text-muted-foreground">{hint}</div>}
-    </div>
+    </>
   );
+  const cls = "block rounded-xl border border-border bg-card/60 p-4";
+  return to ? <Link to={to as never} className={cn(cls, "transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-lg hover:shadow-primary/5")}>{body}</Link> : <div className={cls}>{body}</div>;
 }
 export const Stats = ({ children }: { children: ReactNode }) => <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{children}</div>;
 

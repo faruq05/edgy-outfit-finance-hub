@@ -148,12 +148,14 @@ function EntryDialog({ module, items, initial, onClose }: { module: StockModule;
         <F label="Date"><TextIn type="date" value={date} set={setDate} /></F>
       </Grid>
       <p className="text-sm">Total cost: <b>{money(total)}</b>{type === "new" && <> · Remaining payable: <b>{money(Math.max(unpaid, 0))}</b></>}</p>
-      {type === "new" && <Grid>
-        <F label="Supplier"><SupplierSelect value={supplier} set={setSupplier} /></F>
-        {!supplier && <F label="…or person owed (for the unpaid part)"><TextIn value={party} set={setParty} /></F>}
-        <F label="Paid from wallet"><WalletSelect value={wallet} set={setWallet} allowNone="No payment now" /></F>
-        <F label="Amount paid now" hint="Leave blank if nothing is paid now"><TextIn type="number" value={paid} set={setPaid} /></F>
-      </Grid>}
+      <div className={type === "old" ? "pointer-events-none opacity-60" : undefined} aria-disabled={type === "old"}>
+      <Grid>
+        <F label="Supplier" hint={type === "old" ? "Not used for OLD stock" : ""}><SupplierSelect value={supplier} set={setSupplier} /></F>
+        {!supplier && <F label="…or person owed (for the unpaid part)"><TextIn value={party} set={setParty} disabled={type === "old"} /></F>}
+        <F label="Paid from wallet" hint={type === "old" ? "OLD stock never moves cash" : ""}><WalletSelect value={wallet} set={setWallet} allowNone="No payment now" /></F>
+        <F label="Amount paid now" hint={type === "old" ? "OLD stock never moves cash" : "Leave blank if nothing is paid now"}><TextIn type="number" value={type === "old" ? "" : paid} set={setPaid} disabled={type === "old"} /></F>
+      </Grid>
+      </div>
       <F label="Note"><TextIn value={note} set={setNote} /></F>
       {problem && <p className="text-sm text-muted-foreground">{problem}</p>}
       {err && <p className="text-sm text-destructive">{err}</p>}
