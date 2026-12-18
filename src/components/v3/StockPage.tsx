@@ -77,7 +77,7 @@ function ItemDialog({ module, row, existing, onClose, onCreated }: { module: Sto
       <Grid>
         <F label="Name"><TextIn value={name} set={setName} autoFocus /></F>
         <F label="SKU (optional)"><TextIn value={sku} set={setSku} /></F>
-        <F label="Category"><TextIn value={cat} set={setCat} /></F>
+        <F label="Category *"><TextIn value={cat} set={setCat} /></F>
         <F label="Unit"><TextIn value={unit} set={setUnit} /></F>
         {module !== "dtf" && <F label="Selling price (BDT)"><TextIn type="number" value={price} set={setPrice} /></F>}
         <F label="Low-stock level" hint="Blank uses the default from Settings"><TextIn type="number" value={low} set={setLow} /></F>
@@ -96,7 +96,7 @@ function EntryDialog({ module, items, initial, onClose }: { module: StockModule;
   const chosen = items.find((i) => i.id === item);
   const [sku, setSku] = useState(""); const [cat, setCat] = useState(""); const [low, setLow] = useState("");
   const [qty, setQty] = useState(""); const [cost, setCost] = useState(""); const [date, setDate] = useState(today()); const [note, setNote] = useState("");
-  const [supplier, setSupplier] = useState(""); const [party, setParty] = useState(""); const [wallet, setWallet] = useState(""); const [paid, setPaid] = useState("");
+  const [supplier, setSupplier] = useState(""); const [party, setParty] = useState(""); const [wallet, setWallet] = useState(""); const [paid, setPaid] = useState("0");
   const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
   const name = (chosen?.name ?? query).trim();
   const matches = !chosen && query.trim().length >= 3 ? items.filter((i) => i.is_active && `${i.name} ${i.sku ?? ""}`.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 6) : [];
@@ -104,12 +104,19 @@ function EntryDialog({ module, items, initial, onClose }: { module: StockModule;
   const total = Math.round(Number(qty || 0) * Number(cost || 0) * 100) / 100;
   const paidN = type === "new" && paid !== "" ? Number(paid) : 0;
   const unpaid = Math.round((total - paidN) * 100) / 100;
-  const problem = !name ? "Choose an item or type a new name." : dupNew ? "An item with this name or SKU already exists. Choose it from the list."
-    : !(Number(qty) > 0) ? "Quantity must be more than zero."
-    : type === "new" && (paidN < 0 || paidN > total) ? "Amount paid now cannot be more than the total cost."
-    : type === "new" && paidN > 0 && !wallet ? "Choose the wallet the payment came from."
-    : type === "new" && unpaid > 0 && !supplier && !party.trim() ? "Name the supplier or person owed the unpaid amount."
-    : "";
+  // Mandatory rules (kept short on purpose): name, category for new items, quantity, cost; payment rules for NEW only.
+  const missing: string[] = [];
+  if (!chosen && !name) missing.push("Item name is mandatory.");
+  if (!chosen && !cat.trim()) missing.push("Category is mandatory for a new item.");
+  if (!(Number(qty) > 0)) missing.push("Quantity is mandatory and must be more than zero.");
+  if (cost === "" || Number(cost) < 0) missing.push("Cost per unit is mandatory.");
+  if (!date) missing.push("Date is mandatory.");
+  if (dupNew) missing.push("An item with this name or SKU already exists. Choose it from the list.");
+  if (type === "new" && paidN < 0) missing.push("Amount paid now cannot be negative.");
+  if (type === "new" && paidN > total) missing.push("Amount paid now cannot be more than the total cost.");
+  if (type === "new" && paidN > 0 && !wallet) missing.push("Paid from wallet is mandatory when an amount is paid now.");
+  if (type === "new" && unpaid > 0 && !supplier && !party.trim()) missing.push("Supplier / person owed is mandatory when an amount remains unpaid.");
+  const problem = missing.join(" ");
   const save = async () => {
     setBusy(true); setErr("");
     try {
@@ -128,11 +135,11 @@ function EntryDialog({ module, items, initial, onClose }: { module: StockModule;
   return (
     <Modal open onClose={busy ? () => undefined : onClose} title={`Add ${LABEL[module].one} stock`} description="OLD = stock you already had (no cash, no expense, no payable). NEW = a purchase you made (cash and payable are recorded)." footer={<>
       <Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button>
-      <Button disabled={busy || !!problem} onClick={save}>{busy ? "Saving…" : "Save entry"}</Button></>}>
+      <Button disabled={busy} onClick={() => { if (problem) { setErr(problem); return; } void save(); }}>{busy ? "Saving…" : "Save entry"}</Button></>}>
       <div className="flex gap-2">
         {(["old", "new"] as const).map((t) => <Button key={t} variant={type === t ? "default" : "outline"} onClick={() => setType(t)} disabled={busy}>{t === "old" ? "OLD (existing stock)" : "NEW (purchase)"}</Button>)}
       </div>
-      <F label="Item name or SKU" hint={chosen ? "" : "Type at least 3 letters to search. Type a name that is not listed to create the item here."}>
+      <F label={chosen ? "Item" : "Item name or SKU *"} hint={chosen ? "" : "Type at least 3 letters to search. Type a name that is not listed to create the item here."}>
         {chosen ? <div className="flex items-center justify-between rounded-md border px-3 py-2 text-sm"><span><b>{chosen.name}</b>{chosen.sku ? ` · ${chosen.sku}` : ""} · {num(chosen.qty_on_hand)} in stock</span><Button size="sm" variant="ghost" onClick={() => { setItem(""); setQuery(""); }} disabled={busy}>Change</Button></div>
           : <TextIn value={query} set={setQuery} placeholder="e.g. Basic T-shirt or TS001" />}
       </F>
@@ -140,20 +147,20 @@ function EntryDialog({ module, items, initial, onClose }: { module: StockModule;
       {!chosen && name && <Grid>
         <F label="SKU (optional)"><TextIn value={sku} set={setSku} /></F>
         <F label="Category"><TextIn value={cat} set={setCat} /></F>
-        <F label="Low stock threshold" hint="At or below this many pieces the item shows Low Stock"><TextIn type="number" value={low} set={setLow} placeholder="5" /></F>
+        <F label="Low stock threshold" hint="Optional. At or below this many pieces the item shows Low Stock"><TextIn type="number" value={low} set={setLow} placeholder="5" /></F>
       </Grid>}
       <Grid cols={3}>
-        <F label="Quantity"><TextIn type="number" value={qty} set={setQty} /></F>
-        <F label={type === "old" ? "Cost per unit (what you paid before)" : "Cost per unit"}><TextIn type="number" value={cost} set={setCost} /></F>
-        <F label="Date"><TextIn type="date" value={date} set={setDate} /></F>
+        <F label="Quantity *"><TextIn type="number" value={qty} set={setQty} /></F>
+        <F label={type === "old" ? "Cost per unit (what you paid before) *" : "Cost per unit *"}><TextIn type="number" value={cost} set={setCost} /></F>
+        <F label="Date *"><TextIn type="date" value={date} set={setDate} /></F>
       </Grid>
       <p className="text-sm">Total cost: <b>{money(total)}</b>{type === "new" && <> · Remaining payable: <b>{money(Math.max(unpaid, 0))}</b></>}</p>
       <div className={type === "old" ? "pointer-events-none opacity-60" : undefined} aria-disabled={type === "old"}>
       <Grid>
-        <F label="Supplier" hint={type === "old" ? "Not used for OLD stock" : ""}><SupplierSelect value={supplier} set={setSupplier} /></F>
+        <F label="Supplier / person owed" hint={type === "old" ? "Optional. Not used for OLD stock" : "Mandatory if an amount remains unpaid"}><SupplierSelect value={supplier} set={setSupplier} /></F>
         {!supplier && <F label="…or person owed (for the unpaid part)"><TextIn value={party} set={setParty} disabled={type === "old"} /></F>}
-        <F label="Paid from wallet" hint={type === "old" ? "OLD stock never moves cash" : ""}><WalletSelect value={wallet} set={setWallet} allowNone="No payment now" /></F>
-        <F label="Amount paid now" hint={type === "old" ? "OLD stock never moves cash" : "Leave blank if nothing is paid now"}><TextIn type="number" value={type === "old" ? "" : paid} set={setPaid} disabled={type === "old"} /></F>
+        <F label="Paid from wallet" hint={type === "old" ? "Optional. OLD stock never moves cash" : "Mandatory if an amount is paid now"}><WalletSelect value={wallet} set={setWallet} allowNone="No payment now" /></F>
+        <F label="Amount paid now" hint={type === "old" ? "Optional. OLD stock never moves cash" : "Default 0. Mandatory field"}><TextIn type="number" value={type === "old" ? "" : paid} set={setPaid} disabled={type === "old"} /></F>
       </Grid>
       </div>
       <F label="Note"><TextIn value={note} set={setNote} /></F>
