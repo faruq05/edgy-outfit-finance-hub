@@ -528,6 +528,7 @@ function OrderEditor({
         )
         .slice(0, 6)
     : [];
+  const isActiveProduct = (p: object) => (p as { is_active?: boolean }).is_active !== false;
   const addProduct = (name: string, price: number | null | undefined) => {
     const found = items.find((i) => i.product_name === name);
     if (found)
@@ -542,6 +543,7 @@ function OrderEditor({
   const q = search.trim().toLowerCase();
   const matches = q
     ? (products.data ?? [])
+        .filter(isActiveProduct)
         .filter((p) => p.name.toLowerCase().includes(q) || (p.sku ?? "").toLowerCase().includes(q))
         .slice(0, 6)
     : [];
@@ -713,8 +715,9 @@ function OrderEditor({
     }
   }
 
-  const priceFor = (name: string) => products.data?.find((p) => p.name === name)?.usual_price;
-  const productNames = (products.data ?? []).map((p) => p.name);
+  // The selling price is typed on each order; Products no longer holds a fixed price.
+  const priceFor = (_name: string): number | undefined => undefined;
+  const productNames = (products.data ?? []).filter(isActiveProduct).map((p) => p.name);
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -832,14 +835,11 @@ function OrderEditor({
                       <button
                         type="button"
                         className="flex w-full justify-between rounded px-2 py-1.5 text-left hover:bg-muted"
-                        onClick={() => addProduct(p.name, p.usual_price)}
+                        onClick={() => addProduct(p.name, undefined)}
                       >
                         <span>
                           {p.name}
                           {p.sku ? ` (${p.sku})` : ""}
-                        </span>
-                        <span className="text-muted-foreground">
-                          {money(Number(p.usual_price ?? 0))}
                         </span>
                       </button>
                     </li>
@@ -1161,14 +1161,17 @@ function OrderEditor({
                   onChange={(e) => set("courier_cost", e.target.value)}
                 />
               </L>
-              <L label="Other design cost (BDT, not DTF stock)">
-                <Input
-                  type="number"
-                  min={0}
-                  value={head.design_cost}
-                  onChange={(e) => set("design_cost", e.target.value)}
-                />
-              </L>
+              {/* Design and DTF printing are costed under DTF used and stock, so this input only shows on an old order that already has a value. */}
+              {Number(order?.design_cost ?? 0) > 0 ? (
+                <L label="Earlier design cost (BDT, old orders only)">
+                  <Input
+                    type="number"
+                    min={0}
+                    value={head.design_cost}
+                    onChange={(e) => set("design_cost", e.target.value)}
+                  />
+                </L>
+              ) : null}
               <L label="Boosting / ads cost (BDT)">
                 <Input
                   type="number"

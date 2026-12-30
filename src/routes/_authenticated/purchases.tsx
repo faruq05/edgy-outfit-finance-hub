@@ -30,8 +30,26 @@ const TABS: { key: Kind; label: string }[] = [
 ];
 
 const money = (n: unknown) => Math.round(Number(n || 0) * 100) / 100;
-/** Only real purchases are listed here; opening stock and adjustments never use cash. */
-const realPurchase = (r: Record<string, unknown>) => !r["kind"] || r["kind"] === "purchase";
+/**
+ * Listed here: new purchases and old stock added through this form (kind "increase"). Neither opening stock nor
+ * Adjust stock rows are listed; old stock never uses cash.
+ */
+const realPurchase = (r: Record<string, unknown>) =>
+  !r["kind"] || r["kind"] === "purchase" || r["kind"] === "increase";
+/** New = bought now (cash or credit). Old = already owned: added to stock, no cash, no payable. */
+const stockTypeField: Field = {
+  key: "kind",
+  label: "Stock type",
+  type: "select",
+  options: ["purchase", "increase"],
+  optionLabels: {
+    purchase: "New (bought now, uses cash or credit)",
+    increase: "Old (already owned, no cash effect)",
+  },
+  required: true,
+};
+const noCashForOld = (values: Record<string, unknown>) =>
+  values["kind"] === "increase" ? { ...values, paid_from: null } : values;
 const PAY_HELP = "Paid from (leave empty if bought on credit: it becomes a payable)";
 
 function Page() {
@@ -61,8 +79,8 @@ function InventoryPurchases() {
   const finance = useFinance();
 
   // A purchase for a SKU or name that is not in the list creates the product; a known SKU or name reuses it.
-  const beforeSave = async (values: Record<string, unknown>) => {
-    const { new_product_name, new_sku, ...rest } = values;
+  const beforeSave = async (input: Record<string, unknown>) => {
+    const { new_product_name, new_sku, ...rest } = noCashForOld(input);
     const name = String(new_product_name ?? "").trim();
     if (!name) return rest;
     const sku = String(new_sku ?? "").trim() || null;
@@ -122,7 +140,7 @@ function InventoryPurchases() {
     },
     { key: "paid_from", label: PAY_HELP, type: "text" },
     { key: "note", label: "Note", type: "text" },
-    { key: "kind", label: "Type", type: "text", hidden: true },
+    stockTypeField,
   ];
 
   return (
@@ -130,7 +148,7 @@ function InventoryPurchases() {
       table="inventory_purchases"
       warnings={["inventory", "credit", "deleting"]}
       title="Inventory purchases"
-      subtitle="Adds to Products at weighted average cost. Paid purchases reduce the wallet; unpaid purchases become a supplier payable. A SKU or name that already exists is reused, never duplicated."
+      subtitle="Adds to Products at weighted average cost. Choose Old for stock you already own: it adds to stock with no cash effect. New paid purchases reduce the wallet; unpaid purchases become a supplier payable. A SKU or name that already exists is reused, never duplicated."
       fields={fields}
       defaults={{ pieces: 0, amount: 0, kind: "purchase" }}
       totals={[{ key: "pieces" }, { key: "amount", label: "Total cost", money: true }]}
@@ -189,23 +207,27 @@ function qtyRateFields(itemLabel: string, itemKey: string, extra: Field[] = []):
     { key: "note", label: "Note", type: "text" },
   ];
 }
+const withStockType = (fields: Field[]): Field[] => [stockTypeField, ...fields];
 
 function AccessoryPurchases() {
   const stock = useSupplyStock();
   const known = (stock.data ?? []).map((s) => s.item);
-  const fields = qtyRateFields("Item (pick an existing item, or type a new name)", "item", []);
+  const fields = withStockType(
+    qtyRateFields("Item (pick an existing item, or type a new name)", "item", []),
+  );
   return (
     <RecordsPage
       table="accessory_purchases"
       warnings={["credit", "deleting"]}
       title="Accessories / supplies purchases"
-      subtitle={`Adds to Accessories at weighted average cost. Paid purchases reduce the wallet; unpaid purchases become a payable. Existing items: ${known.length ? known.join(", ") : "none yet"}.`}
+      subtitle={`Adds to Accessories at weighted average cost. Choose Old for items you already own: no cash effect. New paid purchases reduce the wallet; unpaid purchases become a payable. Existing items: ${known.length ? known.join(", ") : "none yet"}.`}
       fields={fields}
       defaults={{ qty: 0, rate: 0, kind: "purchase", total_cost: 0 }}
       dateKey="purchase_date"
       archive={{ dateKey: "purchase_date", label: "supply purchases" }}
       optionSources={{ paid_from: "wallets" }}
       rowFilter={realPurchase}
+      beforeSave={async (v) => noCashForOld(v)}
     />
   );
 }
@@ -216,7 +238,7 @@ function AssetPurchases() {
       table="asset_purchases"
       warnings={["credit", "deleting"]}
       title="Asset purchases"
-      subtitle="Each asset purchase creates a Fixed Asset record automatically (see Assets for depreciation). Paid purchases reduce the wallet; unpaid purchases become an asset payable. It is not an expense."
+      subtitle="For a NEW asset bought now. An asset you already own (Old) is added on the Assets page and uses no cash. Each asset purchase creates a Fixed Asset record automatically (see Assets for depreciation). Paid purchases reduce the wallet; unpaid purchases become an asset payable. It is not an expense."
       fields={qtyRateFields("Asset name", "item")}
       defaults={{ qty: 1, rate: 0, total_cost: 0 }}
       dateKey="purchase_date"

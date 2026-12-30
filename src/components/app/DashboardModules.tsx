@@ -152,7 +152,7 @@ function useModuleData(year: number) {
         legacyOrders,
         heatOrders,
       ] = await Promise.all([
-        table<{ id: string; name: string; sku: string | null }>("products", "id, name, sku"),
+        table<{ id: string; name: string; sku: string | null; is_active?: boolean | null; low_stock_level?: number | null }>("products", "*"),
         table<{ product_name: string; pieces: number; amount: number }>(
           "inventory_purchases",
           "product_name, pieces, amount",
@@ -243,8 +243,15 @@ function useModuleData(year: number) {
           stock.set(o.product_name, (stock.get(o.product_name) ?? 0) - n(o.qty));
       const stockValues = [...stock.values()];
       const piecesInStock = stockValues.reduce((s, v) => s + Math.max(v, 0), 0);
-      const lowStock = stockValues.filter((v) => v > 0 && v <= LOW_STOCK).length;
-      const activeProducts = products.filter((p) => n(stock.get(p.name)) > 0).length;
+      const defaultLow = n(
+        (await table<{ default_low_stock?: number | null }>("business_settings", "*").catch(() => []))[0]
+          ?.default_low_stock ?? LOW_STOCK,
+      );
+      const lowStock = products.filter((p) => {
+        const left = n(stock.get(p.name));
+        return p.is_active !== false && left > 0 && left <= n(p.low_stock_level ?? defaultLow);
+      }).length;
+      const activeProducts = products.filter((p) => p.is_active !== false).length;
 
       const orderCount = (s: string) => allOrders.filter((o) => o.status === s).length;
       const recent = new Date();
@@ -395,7 +402,7 @@ const TILES: {
     id: "products",
     group: "business",
     label: "Products",
-    hint: "Active = stock above zero",
+    hint: "Active = not hidden in Products",
     icon: Shirt,
     to: "/products",
     value: (d) =>

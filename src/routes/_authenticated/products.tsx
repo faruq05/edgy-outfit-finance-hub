@@ -8,7 +8,7 @@ import { useProductColumns } from "@/components/app/FinanceColumns";
 import { StockAdjustDialog } from "@/components/app/StockAdjust";
 import type { Computed, Field } from "@/components/app/CrudPage";
 import { useTable } from "@/lib/data";
-import { useProductStock } from "@/lib/stock";
+import { useDefaultLowStock, useProductStock } from "@/lib/stock";
 import { fmt } from "@/lib/finance";
 
 export const Route = createFileRoute("/_authenticated/products")({
@@ -49,7 +49,13 @@ const fields: Field[] = [
   { key: "design", label: "Design", type: "text" },
   { key: "size", label: "Size", type: "text" },
   { key: "color", label: "Color", type: "text" },
-  { key: "usual_price", label: "Selling price per piece (BDT)", type: "number" },
+  { key: "is_active", label: "Active (untick to hide instead of deleting)", type: "bool" },
+  {
+    key: "low_stock_level",
+    label: "Low stock level (pieces; empty = default from Settings)",
+    type: "number",
+    hideInTable: true,
+  },
   {
     key: "cost_per_piece",
     label: "Cost per piece (BDT)",
@@ -84,10 +90,18 @@ function Page() {
   const stock = useProductStock();
   const products = useTable("products");
   const [adjusting, setAdjusting] = useState(false);
+  const lowDefault = useDefaultLowStock();
 
   const computed: Computed<Row>[] = useMemo(() => {
     const get = (r: Row) => stock.data?.get(String(r["name"]));
+    const status = (r: Row) => {
+      if (r["is_active"] === false) return "Inactive";
+      const left = get(r)?.stock ?? 0;
+      const level = Number(r["low_stock_level"] ?? lowDefault);
+      return left <= 0 ? "Out of stock" : left <= level ? "Low stock" : "In stock";
+    };
     const cols: Computed<Row>[] = [
+      { label: "Status", value: status },
       { label: "Current stock", value: (r) => get(r)?.stock ?? 0 },
       { label: "Sold qty", value: (r) => get(r)?.sold ?? 0 },
       {
@@ -102,9 +116,11 @@ function Page() {
       },
     ];
     return [...cols, ...legacy.filter((c) => !REPLACED.has(c.label))];
-  }, [stock.data, legacy]);
+  }, [stock.data, legacy, lowDefault]);
 
-  const items = (products.data ?? []).map((p) => ({
+  const items = (products.data ?? [])
+    .filter((p) => (p as { is_active?: boolean }).is_active !== false)
+    .map((p) => ({
     id: p.id,
     name: p.name,
     stock: stock.data?.get(p.name)?.stock ?? 0,
@@ -132,6 +148,7 @@ function Page() {
           old_cost: 0,
           earlier_investment: 0,
           usual_price: 0,
+          is_active: true,
           cost_per_piece: 0,
           opening_quantity: 0,
           total_value: 0,

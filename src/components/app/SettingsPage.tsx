@@ -55,7 +55,10 @@ function BusinessForm({ settings }: { settings: Tables<"business_settings"> | nu
     reminder_days_ahead: settings?.reminder_days_ahead ?? 7,
     report_frequency: settings?.report_frequency ?? "monthly",
     report_day: settings?.report_day ?? 1,
+    default_low_stock: Number((settings as { default_low_stock?: number } | null)?.default_low_stock ?? 5),
   });
+  // Only saved once the database has the column (deploy/v2-client-review-setup.sql), so saving never breaks before it is run.
+  const hasLowStock = !!settings && "default_low_stock" in settings;
   const set = (key: keyof typeof form, value: string | number) => setForm((old) => ({ ...old, [key]: value }));
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -63,16 +66,22 @@ function BusinessForm({ settings }: { settings: Tables<"business_settings"> | nu
       toast.error("Reminder days must be between 0 and 365.");
       return;
     }
+    if (!(form.default_low_stock >= 0)) {
+      toast.error("Default low stock must be zero or more.");
+      return;
+    }
     if (form.report_day < 1 || form.report_day > 28) {
       toast.error("Report day must be between 1 and 28.");
       return;
     }
     setBusy(true);
+    const { default_low_stock, ...base } = form;
     const { error } = await supabase.from("business_settings").upsert({
       id: settings?.id ?? 1,
-      ...form,
+      ...base,
+      ...(hasLowStock ? { default_low_stock } : {}),
       updated_at: new Date().toISOString(),
-    });
+    } as never);
     setBusy(false);
     if (error) {
       toast.error(error.message);
@@ -86,6 +95,7 @@ function BusinessForm({ settings }: { settings: Tables<"business_settings"> | nu
       <div><h2 className="text-lg font-semibold">Business settings</h2><p className="text-sm text-muted-foreground">Tracker start month and reminders.</p></div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <label className="grid gap-1 text-sm"><span className="text-muted-foreground">Tracker start month</span><Input required type="date" value={form.start_month} onChange={(e) => set("start_month", e.target.value)} /></label>
+        {hasLowStock ? <label className="grid gap-1 text-sm"><span className="text-muted-foreground">Default low stock level (pieces)</span><Input type="number" min={0} value={form.default_low_stock} onChange={(e) => set("default_low_stock", Number(e.target.value))} /></label> : null}
         <label className="grid gap-1 text-sm"><span className="text-muted-foreground">Reminder notice (days ahead)</span><Input type="number" min={0} max={365} value={form.reminder_days_ahead} onChange={(e) => set("reminder_days_ahead", Number(e.target.value))} /></label>
       </div>
     </section>

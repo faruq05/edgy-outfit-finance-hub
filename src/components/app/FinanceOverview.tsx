@@ -146,7 +146,7 @@ function OverviewContent({
       ? monthlyTable(data, new Date(`${period.slice(0, 4)}-01-01T00:00:00Z`))
       : months.filter((month) => month.month.toISOString().slice(0, 7) === period.slice(0, 7));
 
-  const lowStock = useMemo(() => lowStockProducts(productLedger(data)), [data]);
+  const lowStock = useMemo(() => lowStockProducts(productLedger(data), Number((data.settings as { default_low_stock?: number } | null)?.default_low_stock ?? LOW_STOCK_LIMIT)), [data]);
 
   const deadlines = useMemo(() => {
     const today = new Date().toISOString().slice(0, 10);
@@ -514,7 +514,7 @@ function OverviewContent({
                 </Link>
               </div>
               <p className="mb-3 text-xs text-muted-foreground">
-                Products with {LOW_STOCK_LIMIT} or fewer pieces left, based on recorded purchases
+                Products at or below their low stock level (set per product, default in Settings), based on recorded purchases
                 and delivered orders.
               </p>
               <div className="flex flex-wrap gap-2">

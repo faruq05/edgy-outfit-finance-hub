@@ -128,7 +128,15 @@ export const LOW_STOCK_LIMIT = 3;
 
 /** Products that have recorded purchases and are running out (or have run out). Lowest stock first. */
 export function lowStockProducts(ledger: ProductLedger[], limit = LOW_STOCK_LIMIT): ProductLedger[] {
-  return ledger.filter((l) => l.purchaseQty > 0 && l.remainingStock <= limit).sort((a, b) => a.remainingStock - b.remainingStock);
+  // A product's own low stock level wins over the default; inactive products are never flagged.
+  const levelOf = (l: ProductLedger) => {
+    const own = (l.product as { low_stock_level?: number | null }).low_stock_level;
+    return own === null || own === undefined ? limit : Number(own);
+  };
+  return ledger
+    .filter((l) => (l.product as { is_active?: boolean }).is_active !== false)
+    .filter((l) => l.purchaseQty > 0 && l.remainingStock <= levelOf(l))
+    .sort((a, b) => a.remainingStock - b.remainingStock);
 }
 
 /**

@@ -108,3 +108,16 @@ export function useSupplyStock() {
     },
   });
 }
+
+/** Default low stock level from Settings; 5 until the setting exists. */
+export function useDefaultLowStock(): number {
+  const q = useQuery({
+    queryKey: ["table", "__default_low_stock"],
+    queryFn: async () => {
+      const { data } = await supabase.from("business_settings").select("*").limit(1);
+      const v = Number((data?.[0] as Record<string, unknown> | undefined)?.["default_low_stock"]);
+      return Number.isFinite(v) && v >= 0 ? v : 5;
+    },
+  });
+  return q.data ?? 5;
+}

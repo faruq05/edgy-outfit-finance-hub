@@ -23,7 +23,7 @@ const assetFields: Field[] = [
   { key: "depreciation_rate", label: "Rate (reducing balance, 0–1)", type: "number" },
   { key: "salvage_value", label: "Salvage value (BDT)", type: "number" },
   { key: "accumulated_depreciation", label: "Accumulated depreciation (BDT)", type: "number" },
-  { key: "status", label: "Status", type: "select", options: ["active", "disposed"], required: true },
+  { key: "status", label: "Status", type: "select", options: ["active", "inactive", "disposed"], required: true },
   { key: "disposed_on", label: "Disposed on", type: "date" },
   { key: "disposal_proceeds", label: "Disposal proceeds (BDT)", type: "number" },
   { key: "note", label: "Note", type: "text" },
@@ -51,6 +51,7 @@ function Page() {
         table="fixed_assets"
         warnings={["assetRegister", "deleting"]}
         title="Assets"
+        subtitle="Add an asset you already own (Old) here: it uses no cash. A new asset you buy now goes under Purchases > Asset Purchase. Set an asset to Inactive instead of deleting it."
         fields={assetFields}
         defaults={{ quantity: 1, salvage_value: 0, accumulated_depreciation: 0, depreciation_method: "straight_line", status: "active", is_opening: false }}
         dateKey="purchase_date"
