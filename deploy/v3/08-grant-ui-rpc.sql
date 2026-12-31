@@ -6,7 +6,7 @@
 do $$
 declare r record;
   names text[] := array[
-    'adjust_stock','archive_record','cancel_order','correct_opening_investment','correct_wallet','dashboard_summary',
+    'adjust_stock','archive_record','business_valuation','cancel_order','correct_opening_investment','correct_wallet','dashboard_summary',
     'delete_commission_person','delete_customer','delete_expense_category','delete_order','delete_stock_item',
     'delete_supplier','delete_wallet','delete_wallet_txn','import_opening','pay_commission','post_asset',
     'post_expense','post_investment','post_stock_entry','post_transfer','receive_payment','record_order_payment',
