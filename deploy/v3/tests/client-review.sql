@@ -42,7 +42,7 @@ begin
   if s.total_cod <> 700 or s.gross_profit <> 700-233-80-10 or s.commission_earned <> 37.7 or s.net_profit <> 377-37.7 then raise exception 'FAILED: C4 profit'; end if;
   if s.receivable <> 500 then raise exception 'FAILED: C4 receivable'; end if;
   -- C5 returned: stock back, no sale, no commission, no receivable, received money stays until refunded
-  perform return_order(o, true, null);
+  perform return_order(o, true, null, 200);
   select * into s from order_summary where id = o;
   if s.status <> 'Returned' or s.is_sale or s.receivable <> 0 or s.commission_earned <> 0 or s.received_total <> 200 then raise exception 'FAILED: C5 effects'; end if;
   if (select qty_on_hand from stock_item_summary where id=prod) <> 10 or (select qty_on_hand from stock_item_summary where id=d4) <> 200 then raise exception 'FAILED: C5 stock'; end if;
@@ -58,9 +58,9 @@ begin
   -- C6 courier order, partly settled, then returned without restocking: nothing stays held, stock stays used
   o2 := save_order(jsonb_build_object('customer_name','CR Cust 2','status','Delivered','collection_mode','courier','items', jsonb_build_array(jsonb_build_object('item_id',prod,'qty',1,'unit_price',600))));
   perform record_order_payment(o2, 'cod_settlement', w_bk, 150, current_date);
-  perform return_order(o2, false, 'damaged');
+  perform return_order(o2, false, 'damaged', 150);
   select * into s from order_summary where id = o2;
-  if s.cod_held <> 0 or s.received_total <> 150 or (select qty_on_hand from stock_item_summary where id=prod) <> 9 then raise exception 'FAILED: C6'; end if;
+  if s.cod_held <> 0 or s.received_total <> 150 or (select qty_on_hand from stock_item_summary where id=prod) <> 9 or s.lost_goods <> 200 then raise exception 'FAILED: C6'; end if;
   perform delete_order(o2, true, 'test cleanup');
   if (select balance from wallet_balances where wallet_id=w_bk) <> 10000 then raise exception 'FAILED: C6 delete returned order'; end if;
   log := log || 'orders and returns ok; ';
@@ -111,7 +111,7 @@ begin
   if (v->>'accepted')::int <> 1 then raise exception 'FAILED: C10 %', v; end if;
   log := log || 'import ok; ';
   -- C11 screens may call the new functions, nobody signed out may
-  if not has_function_privilege('authenticated','public.return_order(uuid,boolean,text)','execute') or has_function_privilege('anon','public.return_order(uuid,boolean,text)','execute')
+  if not has_function_privilege('authenticated','public.return_order(uuid,boolean,text,numeric,jsonb)','execute') or has_function_privilege('anon','public.return_order(uuid,boolean,text,numeric,jsonb)','execute')
      or has_function_privilege('anon','public.post_stock_batch(text,text,jsonb,date,text,uuid,text,uuid,numeric)','execute') then raise exception 'FAILED: C11 grants'; end if;
   raise exception 'RESULT: all passed: %', log;
 exception when others then return sqlerrm;

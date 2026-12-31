@@ -16,9 +16,9 @@ export function MonthlyAnalytics({ year }: { year: number }) {
       return { key: k, month: new Date(Date.UTC(year, i, 1)).toLocaleDateString("en", { month: "short", timeZone: "UTC" }), sales: 0, net: 0 };
     });
     for (const o of orders.data ?? []) {
-      if (!o.is_sale || !String(o.order_date).startsWith(String(year))) continue;
+      if (!(o.in_profit ?? o.is_sale) || !String(o.order_date).startsWith(String(year))) continue;
       const m = months[Number(String(o.order_date).slice(5, 7)) - 1];
-      if (m) { m.sales += Number(o.net_sales ?? o.total_cod) || 0; m.net += Number(o.net_profit) || 0; }
+      if (m) { if (o.is_sale) m.sales += Number(o.net_sales ?? o.total_cod) || 0; m.net += Number(o.net_profit) || 0; }
     }
     return months.map((m) => ({ ...m, sales: Math.round(m.sales * 100) / 100, net: Math.round(m.net * 100) / 100 }));
   }, [orders.data, year]);

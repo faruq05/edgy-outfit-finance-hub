@@ -35,3 +35,15 @@ Source: automatic transcript of the Bangla audio, checked against the screen at 
 ## Confirmed by Omor on 31 December
 - 29:42: "not needed" meant the courier COD section on Cash & Accounts. A courier's settlement is recorded from the order itself; the dashboard still shows the total held.
 - 39:46: the look he preferred is the V2 dashboard.
+
+## Rules approved on 31 December, and where each comes from
+| Rule | Source |
+|------|--------|
+| Heat press is internal; design and printing are part of DTF; Net = Gross − Commission; commission on a confirmed sale | Client requirement |
+| Four ways to settle courier and other costs, each counted once | Approved business rule |
+| Lost or damaged goods are a loss in the original order | Approved business rule |
+| The refundable amount is typed; money kept is income without commission | Approved business rule |
+| Ownership typed by hand, capital percentage separate | Approved business rule; the PDF asks for "the agreed share method", which was never agreed |
+| The list of assumptions in `docs/V3.md`, part 13 | Approved assumptions |
+
+Deploy order: run `13-order-costs-returns.sql` in the SQL editor, then deploy the screens.

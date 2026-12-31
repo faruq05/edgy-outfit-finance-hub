@@ -21,7 +21,7 @@ const GROUPS: { title: string; tiles: Tile[] }[] = [
     { id: "sales", label: "Sales This Year", hint: "Confirmed and delivered orders", icon: TrendingUp, to: "/reports", value: (d) => money(d.business.sales_this_year) },
     { id: "delivered", label: "Delivered Orders", hint: "Goods with the customer", icon: CheckCircle2, to: "/orders", value: (d) => num(d.business.delivered_orders) },
     { id: "pending", label: "Pending Orders", hint: "Draft and confirmed", icon: Clock, to: "/orders", value: (d) => num(d.business.pending_orders) },
-    { id: "returned", label: "Returned Orders", hint: "Not counted as sales", icon: Undo2, to: "/orders", value: (d) => num(d.business.returned_orders) },
+    { id: "returned", label: "Returned Orders", hint: "Not sales; losses are in profit", icon: Undo2, to: "/orders", value: (d) => num(d.business.returned_orders) },
   ] },
   { title: "02. Financial Overview", tiles: [
     { id: "cash", label: "Total Cash", hint: "Sum of all wallets", icon: Wallet, to: "/accounts", value: (d) => money(d.financial.settled_cash) },
@@ -29,7 +29,7 @@ const GROUPS: { title: string; tiles: Tile[] }[] = [
     { id: "payables", label: "Accounts Payable", hint: "Money you owe", icon: Banknote, to: "/dues", value: (d) => money(d.financial.payables) },
     { id: "cod", label: "COD Held by Couriers", hint: "Not cash until settled", icon: Truck, to: "/orders", value: (d) => money(d.financial.cod_held) },
     { id: "expenses", label: "Expenses This Year", hint: "Business expenses", icon: Receipt, to: "/expenses", value: (d) => money(d.financial.expenses_this_year) },
-    { id: "gross_profit", label: "Gross Profit", hint: "Selected year, before commission", icon: TrendingUp, to: "/reports", value: (d) => money(d.financial.gross_profit_this_year), tone: (d) => sign(d.financial.gross_profit_this_year) },
+    { id: "gross_profit", label: "Gross Profit", hint: "Selected year, with losses on returns", icon: TrendingUp, to: "/reports", value: (d) => money(d.financial.gross_profit_this_year), tone: (d) => sign(d.financial.gross_profit_this_year) },
     { id: "net_profit", label: "Net Profit", hint: "Selected year, after commission", icon: TrendingUp, to: "/reports", value: (d) => money(d.financial.net_profit_this_year), tone: (d) => sign(d.financial.net_profit_this_year) },
     { id: "alltime_net", label: "All-Time Net Profit", hint: "Since the first order", icon: TrendingUp, to: "/reports", value: (d) => money(d.financial.net_profit_all_time), tone: (d) => sign(d.financial.net_profit_all_time) },
     { id: "heat_press", label: "Heat Press", hint: "Total on orders, not an expense", icon: Flame, to: "/orders", value: (d) => money(d.heat_press.total) },
@@ -37,7 +37,7 @@ const GROUPS: { title: string; tiles: Tile[] }[] = [
   { title: "03. Assets & Liabilities", tiles: [
     { id: "total_assets", label: "Total Assets", hint: "Cash + stock (incl. undelivered) + assets + receivables", icon: Landmark, to: "/shareholders", value: (d) => money(d.assets_liabilities.total_assets) },
     { id: "assets", label: "Fixed Assets", hint: "Active assets only", icon: Landmark, to: "/assets", value: (d) => money(d.assets_liabilities.fixed_assets) },
-    { id: "total_liabilities", label: "Total Liabilities", hint: "Payables, loans, commission, customer money owed back", icon: Receipt, to: "/dues", value: (d) => money(d.assets_liabilities.total_liabilities) },
+    { id: "total_liabilities", label: "Total Liabilities", hint: "Payables, loans, commission, refunds and order costs due", icon: Receipt, to: "/dues", value: (d) => money(d.assets_liabilities.total_liabilities) },
     { id: "valuation", label: "Business Valuation", hint: "Total assets − total liabilities", icon: Users, to: "/shareholders", value: (d) => money(d.assets_liabilities.business_valuation) },
   ] },
   { title: "04. Inventory Overview", tiles: [

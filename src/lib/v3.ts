@@ -53,7 +53,7 @@ export function useRpc() {
   return useMutation({
     mutationFn: async ({ fn, args }: { fn: string; args?: Record<string, unknown> }) => {
       const { data, error } = await supabase.rpc(fn as never, (args ?? {}) as never);
-      if (error?.code === "PGRST202") throw new Error("The database update for this screen has not been run yet. Run deploy/v3/09-client-review.sql in the Supabase SQL editor.");
+      if (error?.code === "PGRST202") throw new Error("The database update for this screen has not been run yet. Run the newest file in deploy/v3 in the Supabase SQL editor.");
       if (error) throw new Error(error.message.replace(/^.*?(Not allowed|ERROR:)\s*/i, "$1"));
       return data;
     },
