@@ -1,7 +1,8 @@
-import { useState } from "react";
-import { Plus, ArrowRightLeft } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Plus, ArrowRightLeft, Wallet } from "lucide-react";
 import { Page, Section, Stats, Stat, DataTable, Modal, F, Grid, TextIn, WalletSelect, Pill, NativeSelect, Button, ConfirmButton, OldNew, PaymentFields } from "./kit";
 import { money, today, useIsAdmin, useRows, useRun, useSaveRow, type Row } from "@/lib/v3";
+import { walletHistory, type WalletOpening, type WalletTxn } from "@/lib/v3-calc";
 
 const nameOf = (rows: Row[] | undefined, id: string | null | undefined) => (rows ?? []).find((r) => r.id === id)?.name ?? "—";
 
@@ -9,7 +10,7 @@ const nameOf = (rows: Row[] | undefined, id: string | null | undefined) => (rows
 export function AssetsPage() {
   const isAdmin = useIsAdmin(); const run = useRun(); const assets = useRows<Row>("assets", { order: "created_at" }); const wallets = useRows<Row>("wallets");
   const [open, setOpen] = useState(false);
-  const all = (assets.data ?? []).filter((a) => !a.voided_at); const live = all.filter((a) => a.is_active); const off = all.filter((a) => !a.is_active); const sum = (l: Row[]) => l.reduce((s, a) => s + Number(a.value), 0);
+  const all = (assets.data ?? []).filter((a) => !a.voided_at); const live = all.filter((a) => a.is_active !== false); const off = all.filter((a) => a.is_active === false); const sum = (l: Row[]) => l.reduce((s, a) => s + Number(a.value), 0);
   return (
     <Page title="Assets" subtitle="Existing (Old) and newly purchased (New) fixed assets. No depreciation: the value stays as recorded. Lost, broken or sold? Make it inactive and the total asset value falls by its value; make it active again and it returns." actions={<Button onClick={() => setOpen(true)}><Plus className="size-4" /> Add asset</Button>}>
       <Stats><Stat label="Total asset value" value={money(sum(live))} hint={`${live.length} active`} /><Stat label="Old (existing)" value={money(sum(live.filter((a) => a.entry_type === "old")))} /><Stat label="New (purchased)" value={money(sum(live.filter((a) => a.entry_type === "new")))} /><Stat label="Inactive" value={money(sum(off))} hint={`${off.length} not counted in the total`} /></Stats>
@@ -82,43 +83,53 @@ function ExpenseDialog({ onClose }: { onClose: () => void }) {
 // ---------------- Cash & Accounts ----------------
 export function AccountsPage() {
   const isAdmin = useIsAdmin(); const run = useRun(); const bal = useRows<Row>("wallet_balances", {}); const tx = useRows<Row>("wallet_txns", { order: "created_at" });
-  const orders = useRows<Row>("order_summary", {}); const [transfer, setTransfer] = useState(false); const [correct, setCorrect] = useState(false); const [opening, setOpening] = useState<Row | "pick" | null>(null); const [sel, setSel] = useState("");
-  const total = (bal.data ?? []).reduce((s, b) => s + Number(b.balance), 0);
-  const held = (orders.data ?? []).filter((o) => o.status === "Delivered").reduce((s, o) => s + Number(o.cod_held), 0);
-  const w = (id: string) => nameOf(bal.data?.map((b) => ({ id: b.wallet_id, name: b.name })) as Row[], id);
-  const list = (tx.data ?? []).filter((t) => !sel || t.wallet_id === sel).slice(0, 300);
+  const wallets = useRows<Row>("wallets", { order: "sort", asc: true });
+  const [dlg, setDlg] = useState<"wallet" | "money" | "transfer" | "correct" | null>(null); const [sel, setSel] = useState(""); const [all, setAll] = useState(false);
+  const order = new Map((wallets.data ?? []).map((w, i) => [w.id, i])); const balances = [...(bal.data ?? [])].sort((a, b) => (order.get(a.wallet_id) ?? 99) - (order.get(b.wallet_id) ?? 99));
+  const total = balances.reduce((s, b) => s + Number(b.balance), 0);
+  const sums = useMemo(() => { const m = new Map<string, { in: number; out: number }>(); for (const t of tx.data ?? []) { const s = m.get(t.wallet_id) ?? { in: 0, out: 0 }; s[t.direction as "in" | "out"] += Number(t.amount); m.set(t.wallet_id, s); } return m; }, [tx.data]);
+  const history = useMemo(() => walletHistory((wallets.data ?? []) as WalletOpening[], (tx.data ?? []) as WalletTxn[]), [wallets.data, tx.data]);
+  const list = history.filter((t) => !sel || t.wallet_id === sel); const shown = all ? list : list.slice(0, 200);
   const reversed = new Set((tx.data ?? []).filter((t) => t.reverses).map((t) => t.reverses));
   return (
-    <Page title="Cash & Accounts" subtitle="One wallet ledger is the source of truth. Total cash is the sum of settled wallet balances. COD held by couriers is not cash until it is settled." actions={<><Button variant="outline" onClick={() => setTransfer(true)}><ArrowRightLeft className="size-4" /> Fund transfer</Button>{isAdmin && <Button variant="outline" onClick={() => setCorrect(true)}>Manual correction</Button>}{isAdmin && <Button onClick={() => setOpening("pick")}><Plus className="size-4" /> Add opening balance</Button>}</>}>
-      <Stats><Stat label="Total settled cash" value={money(total)} /><Stat label="COD held by couriers" value={money(held)} hint="Awaiting settlement, not in cash" />
-        {(bal.data ?? []).filter((b) => b.is_active).map((b) => <Stat key={b.wallet_id} label={b.name} value={money(b.balance)} hint={`in ${money(cashIn(b))} · out ${money(cashOut(b))}`} />)}</Stats>
-      <Section title="Accounts" hint="Balance = opening + in − out. Total cash is the sum of these balances.">
-        <DataTable rows={(bal.data ?? []).filter((b) => b.is_active || Number(b.balance) !== 0).map((b) => ({ ...b, id: b.wallet_id }))} loading={bal.isLoading} cols={[{ h: "Account", cell: (r) => <span className="font-medium">{r.name}</span> }, { h: "Opening", right: true, cell: (r) => money(r.opening_balance) }, { h: "In", right: true, cell: (r) => money(cashIn(r)) }, { h: "Out", right: true, cell: (r) => money(cashOut(r)) }, { h: "Corrections", right: true, cell: (r) => Number(r.corrections) ? money(r.corrections) : "—" }, { h: "Balance", right: true, cell: (r) => <b>{money(r.balance)}</b> },
-          { h: "", cell: (r) => isAdmin ? <Button size="sm" variant="ghost" onClick={() => setOpening(r)}>Opening balance</Button> : null }]} />
+    <Page title="Cash & Accounts" subtitle="Total cash is the sum of all wallets. Every movement is listed below with the wallet's balance after it." actions={<><Button variant="outline" onClick={() => setDlg("transfer")}><ArrowRightLeft className="size-4" /> Fund transfer</Button>{isAdmin && <><Button variant="outline" onClick={() => setDlg("correct")}>Manual correction</Button><Button variant="outline" onClick={() => setDlg("wallet")}><Plus className="size-4" /> Add wallet</Button><Button onClick={() => setDlg("money")}><Plus className="size-4" /> Add money</Button></>}</>}>
+      <Stats><Stat label="Total cash" value={money(total)} icon={Wallet} hint="All wallets" />
+        {balances.filter((b) => b.is_active || Number(b.balance) !== 0).map((b) => { const s = sums.get(b.wallet_id); return <Stat key={b.wallet_id} label={b.name} value={money(b.balance)} hint={`opening ${money(b.opening_balance)} · in ${money(s?.in)} · out ${money(s?.out)}`} />; })}</Stats>
+      <Section title="Wallet transaction history" actions={<NativeSelect aria-label="Wallet" value={sel} onChange={(e) => setSel(e.target.value)}><option value="">All wallets</option>{balances.map((b) => <option key={b.wallet_id} value={b.wallet_id}>{b.name}</option>)}</NativeSelect>}>
+        <DataTable rows={shown} loading={tx.isLoading || wallets.isLoading} cols={[{ h: "Txn", cell: (r) => <span className="whitespace-nowrap font-mono text-xs">{r.txn_no}</span> }, { h: "Date", cell: (r) => <span className="whitespace-nowrap">{r.txn_date}</span> }, { h: "Wallet", cell: (r) => nameOf(wallets.data, r.wallet_id) }, { h: "Type", cell: (r) => TXN_LABEL[r.kind] ?? r.kind.replaceAll("_", " ") },
+          { h: "In", right: true, cell: (r) => r.direction === "in" ? money(r.amount) : "" }, { h: "Out", right: true, cell: (r) => r.direction === "out" ? money(r.amount) : "" }, { h: "Balance", right: true, cell: (r) => <b>{money(r.balance)}</b> }, { h: "Note", cell: (r) => r.note ?? "" },
+          { h: "", hide: !isAdmin, cell: (r) => r.kind !== "reversal" && r.kind !== "opening" && !reversed.has(r.id) ? <ConfirmButton label="Delete" reason variant="destructive" onConfirm={async (w) => { await run("delete_wallet_txn", { _id: r.id, _reason: w }, "Deleted and reversed"); }}><p className="text-sm text-muted-foreground">Deletes the record this entry belongs to (order payment, expense, transfer, commission payment, investment, payable or receivable payment, stock purchase or asset) and reverses every effect it had on stock, wallets, receivables, payables and commission. Other rows are reversed by a new entry.</p></ConfirmButton> : null }]} />
+        {list.length > shown.length && <Button size="sm" variant="outline" onClick={() => setAll(true)}>Show all {list.length} entries</Button>}
       </Section>
-      <Section title="Courier COD awaiting settlement" hint="Open the order to record the courier's settlement into a wallet.">
-        <DataTable rows={(orders.data ?? []).filter((o) => Number(o.cod_held) > 0)} empty="No COD is being held." cols={[{ h: "Order", cell: (r) => r.order_no }, { h: "Customer", cell: (r) => r.customer_name }, { h: "COD held", right: true, cell: (r) => money(r.cod_held) }]} />
-      </Section>
-      <Section title="Wallet transaction history" actions={<NativeSelect value={sel} onChange={(e) => setSel(e.target.value)}><option value="">All wallets</option>{(bal.data ?? []).map((b) => <option key={b.wallet_id} value={b.wallet_id}>{b.name}</option>)}</NativeSelect>}>
-        <DataTable rows={list} loading={tx.isLoading} cols={[{ h: "Txn", cell: (r) => <span className="font-mono text-xs">{r.txn_no}</span> }, { h: "Date", cell: (r) => r.txn_date }, { h: "Wallet", cell: (r) => w(r.wallet_id) }, { h: "Type", cell: (r) => r.kind.replaceAll("_", " ") },
-          { h: "In", right: true, cell: (r) => r.direction === "in" ? money(r.amount) : "" }, { h: "Out", right: true, cell: (r) => r.direction === "out" ? money(r.amount) : "" }, { h: "Note", cell: (r) => r.note ?? "" },
-          { h: "", cell: (r) => isAdmin && r.kind !== "reversal" && !reversed.has(r.id) ? <ConfirmButton label="Delete" reason variant="destructive" onConfirm={async (w) => { await run("delete_wallet_txn", { _id: r.id, _reason: w }, "Deleted and reversed"); }}><p className="text-sm text-muted-foreground">Deletes the record this entry belongs to (order payment, expense, transfer, commission payment, investment, payable or receivable payment, stock purchase or asset) and reverses every effect it had on stock, wallets, receivables, payables and commission. Other rows are reversed by a new entry.</p></ConfirmButton> : null }]} />
-      </Section>
-      {transfer && <TransferDialog onClose={() => setTransfer(false)} />}
-      {opening && <OpeningDialog balances={bal.data ?? []} wallet={opening === "pick" ? "" : opening.wallet_id} onClose={() => setOpening(null)} />}
-      {correct && <CorrectionDialog onClose={() => setCorrect(false)} />}
+      {dlg === "wallet" && <WalletDialog count={wallets.data?.length ?? 0} onClose={() => setDlg(null)} />}
+      {dlg === "money" && <MoneyDialog wallets={wallets.data ?? []} balances={balances} onClose={() => setDlg(null)} />}
+      {dlg === "transfer" && <TransferDialog onClose={() => setDlg(null)} />}
+      {dlg === "correct" && <CorrectionDialog onClose={() => setDlg(null)} />}
     </Page>
   );
 }
-const cashIn = (b: Row) => Number(b.money_in) + Number(b.transfers_in);
-const cashOut = (b: Row) => Number(b.money_out) + Number(b.transfers_out);
-/** The money an account already held when the system started. It is a starting balance, not income. */
-function OpeningDialog({ balances, wallet, onClose }: { balances: Row[]; wallet: string; onClose: () => void }) {
-  const save = useSaveRow("wallets"); const [w, setW] = useState(wallet); const cur = balances.find((b) => b.wallet_id === w); const [a, setA] = useState(wallet ? String(cur?.opening_balance ?? "") : "");
-  const change = cur && a !== "" ? Number(a) - Number(cur.opening_balance) : 0;
-  return (<Modal open onClose={onClose} title="Opening balance" description="The money this account already had when you started using the system. It is not income or profit." footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button disabled={!w || a === "" || !(Number(a) >= 0)} onClick={async () => { if (await save(w, { opening_balance: Number(a) })) onClose(); }}>Save</Button></>}>
-    <Grid><F label="Account"><WalletSelect value={w} set={(v) => { setW(v); const o = Number(balances.find((b) => b.wallet_id === v)?.opening_balance ?? 0); setA(o ? String(o) : ""); }} /></F><F label="Opening balance (BDT)"><TextIn type="number" value={a} set={setA} /></F></Grid>
-    {cur && <p className="text-sm text-muted-foreground">Balance now {money(cur.balance)}, after saving <b className="text-foreground">{money(Number(cur.balance) + change)}</b>.{Number(cur.opening_balance) !== 0 && ` This replaces the opening balance of ${money(cur.opening_balance)}.`}</p>}</Modal>);
+const TXN_LABEL: Record<string, string> = { opening: "opening balance", correction: "money added / correction" };
+const WALLET_KINDS = ["Cash", "Mobile wallet", "Bank", "Card", "Other"];
+function WalletDialog({ count, onClose }: { count: number; onClose: () => void }) {
+  const save = useSaveRow("wallets"); const [n, setN] = useState(""); const [k, setK] = useState("Mobile wallet"); const [a, setA] = useState(""); const [busy, setBusy] = useState(false);
+  return (<Modal open onClose={onClose} title="Add wallet" description="A place where the business keeps money: cash, bKash, Nagad, a bank account." footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button disabled={busy || !n.trim() || Number(a) < 0} onClick={async () => { setBusy(true); const ok = await save(undefined, { name: n.trim(), kind: k, opening_balance: Number(a || 0), sort: count + 1 }); setBusy(false); if (ok) onClose(); }}>Save</Button></>}>
+    <Grid><F label="Wallet name *"><TextIn value={n} set={setN} placeholder="e.g. Rocket" /></F><F label="Type"><NativeSelect className="w-full" value={k} onChange={(e) => setK(e.target.value)}>{WALLET_KINDS.map((x) => <option key={x}>{x}</option>)}</NativeSelect></F><F label="Money already in it (BDT)" hint="Opening balance. Not income"><TextIn type="number" value={a} set={setA} placeholder="0" /></F></Grid></Modal>);
+}
+/** OLD = money that was already there when the system started. NEW = money put in today, written to the history with its reason. */
+function MoneyDialog({ wallets, balances, onClose }: { wallets: Row[]; balances: Row[]; onClose: () => void }) {
+  const save = useSaveRow("wallets"); const run = useRun(); const [type, setType] = useState<"old" | "new">("new"); const old = type === "old";
+  const [w, setW] = useState(""); const [a, setA] = useState(""); const [why, setWhy] = useState(""); const [busy, setBusy] = useState(false); const cur = balances.find((b) => b.wallet_id === w); const amt = Number(a || 0);
+  const go = async () => {
+    setBusy(true);
+    const ok = old ? await save(w, { opening_balance: Number(wallets.find((x) => x.id === w)?.opening_balance ?? 0) + amt }) : (await run("correct_wallet", { _wallet: w, _delta: amt, _reason: why.trim() }, "Money added")).ok;
+    setBusy(false); if (ok) onClose();
+  };
+  return (<Modal open onClose={onClose} title="Add money" description="OLD = money the wallet already had before you started the system. NEW = money you put in today. Neither is counted as sales or profit." footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button disabled={busy || !w || !(amt > 0) || (!old && why.trim().length < 3)} onClick={() => void go()}>Save</Button></>}>
+    <OldNew value={type} set={setType} oldText="OLD (opening balance)" newText="NEW (money put in now)" />
+    <Grid><F label="Wallet *"><WalletSelect value={w} set={setW} /></F><F label="Amount (BDT) *"><TextIn type="number" value={a} set={setA} /></F></Grid>
+    <fieldset disabled={old} className={old ? "opacity-60" : ""}><F label={old ? "Where it came from" : "Where it came from *"} hint={old ? "Not needed for OLD" : "Shown in the Note column"}><TextIn value={old ? "" : why} set={setWhy} /></F></fieldset>
+    {cur && <p className="text-sm text-muted-foreground">Balance now {money(cur.balance)}, after saving <b className="text-foreground">{money(Number(cur.balance) + amt)}</b>.</p>}
+    {!old && <p className="text-xs text-muted-foreground">From a shareholder? Use Shareholders, New investment. A loan? Use Receivables & Payables, Add liability. Those keep track of who gave it.</p>}</Modal>);
 }
 function TransferDialog({ onClose }: { onClose: () => void }) {
   const run = useRun(); const [f, setF] = useState(""); const [t, setT] = useState(""); const [a, setA] = useState(""); const [d, setD] = useState(today()); const [n, setN] = useState("");

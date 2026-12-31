@@ -25,13 +25,13 @@ Source: automatic transcript of the Bangla audio, checked against the screen at 
 | 17 | 25:46-28:32 | Asset lost or broken: make it inactive and the total asset value falls; active again restores it. No depreciation. | **New** | Assets |
 | 18 | 28:00 | Active / inactive instead of delete. | Built already for items, people and wallets; new for assets | Item edit, Assets |
 | 19 | 28:37 | Expense: choose a category; no Old/New. | Built already | Expenses |
-| 20 | 29:12-30:15 | Add the opening balance in Cash & Accounts. Show in, out and balance per account; total cash is their sum. | **New** on that page | Cash & Accounts |
+| 20 | 29:12-30:15 | Cash & Accounts keeps only the wallet cards and the transaction history: Txn, Date, Wallet, Type, In, Out, Balance, Note. No courier COD section. The admin adds wallets and money here, opening balance included. Total cash is the sum of the wallets. | **New:** Add wallet, Add money (Old = opening balance, New = put in now), running Balance. **Removed:** courier COD section. | Cash & Accounts |
 | 21 | 30:34-35:42 | Unpaid part of an order becomes a receivable by itself. Money lent out: wallet falls, receivable appears. Loan taken: wallet rises, liability appears. No due date. A **Settle** button, full or part. | **New:** money lent out, one Old/New form, Settle. **Removed:** due date. The first sentence was built already. | Receivables & Payables |
 | 22 | 36:12 | Commission earned, paid and remaining per person. | Built already | Commission |
 | 23 | 37:14-38:34 | Shareholder with ownership % and investment. Valuation = all assets − liabilities. | **Changed:** % and investment are entered together, Old or New. Valuation was built already. | Shareholders |
-| 24 | 39:35-40:30 | Dashboard: clear cards for expenses, gross, net and all-time profit; the year list needs 2027. | **Changed:** every business and money card has an icon and opens its page; the list offers next year | Dashboard |
+| 24 | 39:35-40:30 | Dashboard in the V2 look: icon cards, graphs, and a settings button to show or hide each card. The year list needs 2027. | **Changed:** V2 groups and cards, two graphs, low stock list; every card, graph and list can be hidden; next year is in the list. | Dashboard |
 | 25 | 41:34 | Settings: wallets, expense categories, default low stock. | Built already | Settings |
 
-## Not certain from the recording
-- 29:42-30:00: he says something on the Cash & Accounts page "is not needed", but the audio does not say what. Nothing was removed there.
-- 39:46: he preferred an earlier dashboard look. The recording does not say which; the cards now follow the V2 style.
+## Confirmed by Omor on 31 December
+- 29:42: "not needed" meant the courier COD section on Cash & Accounts. A courier's settlement is recorded from the order itself; the dashboard still shows the total held.
+- 39:46: the look he preferred is the V2 dashboard.

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { PackagePlus, SlidersHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
-import { Page, Section, Stats, Stat, DataTable, Modal, F, Grid, TextIn, Pill, Button, Input, ConfirmButton, OldNew, PaymentFields } from "./kit";
+import { Page, Stats, Stat, DataTable, Modal, F, Grid, TextIn, Pill, Button, Input, ConfirmButton, OldNew, PaymentFields } from "./kit";
 import { money, num, today, useIsAdmin, useRows, useRun, useSaveRow, type Row } from "@/lib/v3";
 import { costToSave, entryTotal, fillCost, type CostEntry } from "@/lib/v3-calc";
 

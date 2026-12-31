@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { Link } from "@tanstack/react-router";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { CalendarDays, Plus, Receipt, Wallet, PackagePlus, ShoppingBag, HandCoins } from "lucide-react";
-import { money, useRows, type Row } from "@/lib/v3";
+import { money, num, useRows, type Row } from "@/lib/v3";
 
 const tip = { contentStyle: { background: "var(--card)", border: "1px solid var(--border)", color: "var(--foreground)" } };
 
@@ -23,7 +23,6 @@ export function MonthlyAnalytics({ year }: { year: number }) {
     return months.map((m) => ({ ...m, sales: Math.round(m.sales * 100) / 100, net: Math.round(m.net * 100) / 100 }));
   }, [orders.data, year]);
   return (
-    <section className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
       <div className="min-w-0 rounded-xl border border-border bg-card p-4">
         <h2 className="mb-4 font-semibold">Sales and net profit by month</h2>
         <div className="h-72" aria-label="Monthly sales and net profit chart">
@@ -39,16 +38,14 @@ export function MonthlyAnalytics({ year }: { year: number }) {
           </ResponsiveContainer>
         </div>
       </div>
-      <CashByAccount />
-    </section>
   );
 }
 
-function CashByAccount() {
+export function CashByAccount() {
   const wallets = useRows<Row>("wallet_balances", {});
-  const rows = (wallets.data ?? []).map((w) => ({ name: w.name, balance: Number(w.balance) || 0 }));
+  const rows = (wallets.data ?? []).filter((w) => w.is_active || Number(w.balance) !== 0).map((w) => ({ name: w.name, balance: Number(w.balance) || 0 }));
   return (
-    <div className="rounded-xl border border-border bg-card p-4">
+    <div className="min-w-0 rounded-xl border border-border bg-card p-4">
       <h2 className="mb-4 font-semibold">Cash by account</h2>
       <div className="h-72" aria-label="Cash by account chart">
         <ResponsiveContainer width="100%" height="100%">
@@ -62,6 +59,21 @@ function CashByAccount() {
         </ResponsiveContainer>
       </div>
     </div>
+  );
+}
+
+export function LowStock() {
+  const stock = useRows<Row>("stock_item_summary", { order: "name", asc: true });
+  const list = (stock.data ?? []).filter((i) => i.is_low && i.is_active && !i.archived_at).sort((a, b) => Number(a.qty_on_hand) - Number(b.qty_on_hand)).slice(0, 8);
+  const to = { product: "/products", accessory: "/accessories", dtf: "/dtf" } as Record<string, string>;
+  return (
+    <section>
+      <h2 className="mb-3 text-lg font-semibold">Low stock</h2>
+      <div className="divide-y divide-border rounded-xl border border-border bg-card px-4">
+        {list.map((i) => <Link key={i.id} to={to[i.module] as never} className="flex items-center justify-between gap-3 py-3 text-sm"><span className="truncate font-medium">{i.name}</span><span className="text-destructive">{num(i.qty_on_hand)} left</span></Link>)}
+        {!list.length && <p className="py-8 text-center text-sm text-muted-foreground">Nothing is low on stock.</p>}
+      </div>
+    </section>
   );
 }
 
@@ -110,8 +122,8 @@ const QUICK = [
 export function QuickActions() {
   return (
     <section>
-      <h2 className="mb-3 text-lg font-semibold">Quick actions</h2>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <h2 className="mb-3 text-lg font-semibold">07. Quick Actions</h2>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {QUICK.map((q) => (
           <Link key={q.label} to={q.to} className="group flex items-center gap-3 rounded-xl border border-border bg-card p-3 transition-all hover:-translate-y-0.5 hover:border-primary/50">
             <span className="grid size-9 place-items-center rounded-lg bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground"><q.icon className="size-4" /></span>
@@ -121,16 +133,5 @@ export function QuickActions() {
         ))}
       </div>
     </section>
-  );
-}
-
-export function DashboardExtrasSection({ year, show }: { year: number; show: { analytics: boolean; deadlines: boolean; quick: boolean } }) {
-  return (
-    <div className="space-y-6">
-      {show.analytics && <MonthlyAnalytics year={year} />}
-      {(show.deadlines || show.quick) && (
-        <div className="grid gap-6 lg:grid-cols-2">{show.deadlines && <Deadlines />}{show.quick && <QuickActions />}</div>
-      )}
-    </div>
   );
 }

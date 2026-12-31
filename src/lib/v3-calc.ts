@@ -31,3 +31,24 @@ export function orderProfit(f: OrderFigures) {
 
 /** Years offered on the dashboard: next year (so the new year can be opened early) back to three years ago. */
 export const yearChoices = (now: number) => [1, 0, -1, -2, -3].map((i) => now + i);
+
+export interface WalletOpening { id: string; opening_balance: number | string; created_at: string }
+export interface WalletTxn { id: string; txn_no: string; wallet_id: string; txn_date: string; created_at: string; kind: string; direction: string; amount: number | string; note: string | null; reverses?: string | null }
+/**
+ * Wallet history, newest first, each row with its wallet's balance after it. Opening balances are the first rows.
+ * Rows are ordered by date, then by when they were saved, so the newest row always shows the wallet's current balance.
+ */
+export function walletHistory(wallets: WalletOpening[], txns: WalletTxn[]): (WalletTxn & { balance: number })[] {
+  const bal = new Map<string, number>(); const first = new Map<string, string>();
+  const sorted = [...txns].sort((a, b) => a.txn_date.localeCompare(b.txn_date) || a.created_at.localeCompare(b.created_at) || a.txn_no.localeCompare(b.txn_no));
+  for (const t of sorted) if (!first.has(t.wallet_id)) first.set(t.wallet_id, t.txn_date);
+  const rows: (WalletTxn & { balance: number })[] = [];
+  for (const w of wallets) {
+    const v = Number(w.opening_balance); bal.set(w.id, v); if (!v) continue;
+    const made = w.created_at.slice(0, 10); const f = first.get(w.id);
+    rows.push({ id: `opening-${w.id}`, txn_no: "Opening", wallet_id: w.id, txn_date: f && f < made ? f : made, created_at: "", kind: "opening", direction: v < 0 ? "out" : "in", amount: Math.abs(v), note: "Money already there at the start", balance: v });
+  }
+  for (const t of sorted) { const b = r((bal.get(t.wallet_id) ?? 0) + (t.direction === "in" ? 1 : -1) * Number(t.amount), 2); bal.set(t.wallet_id, b); rows.push({ ...t, balance: b }); }
+  // sort is stable and each wallet's rows are already in order, so balances stay consistent
+  return rows.map((x, i) => ({ x, i })).sort((a, b) => a.x.txn_date.localeCompare(b.x.txn_date) || a.i - b.i).map((o) => o.x).reverse();
+}

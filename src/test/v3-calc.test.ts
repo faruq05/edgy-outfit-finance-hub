@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { costToSave, entryTotal, fillCost, orderProfit, yearChoices } from "@/lib/v3-calc";
+import { costToSave, entryTotal, fillCost, orderProfit, walletHistory, yearChoices } from "@/lib/v3-calc";
 
 describe("cost per unit or total cost", () => {
   it("works out the total from the unit cost", () => {
@@ -31,3 +31,12 @@ describe("order profit", () => {
 });
 
 it("offers next year on the dashboard", () => expect(yearChoices(2026)).toEqual([2027, 2026, 2025, 2024, 2023]));
+
+describe("wallet history balance", () => {
+  const t = (id: string, wallet_id: string, txn_date: string, created_at: string, direction: string, amount: number) => ({ id, txn_no: id, wallet_id, txn_date, created_at, direction, amount, kind: "expense", note: null });
+  it("shows the balance after every row, opening first, newest on top", () => {
+    const h = walletHistory([{ id: "a", opening_balance: 1000, created_at: "2026-12-10T00:00:00Z" }, { id: "b", opening_balance: 0, created_at: "2026-12-10T00:00:00Z" }],
+      [t("3", "a", "2026-12-12", "2026-12-12T01:00:00Z", "out", 300), t("2", "b", "2026-12-11", "2026-12-12T02:00:00Z", "in", 50), t("1", "a", "2026-12-05", "2026-12-12T03:00:00Z", "in", 200)]);
+    expect(h.map((x) => [x.txn_no, x.balance])).toEqual([["3", 900], ["2", 50], ["1", 1200], ["Opening", 1000]]);
+  });
+});

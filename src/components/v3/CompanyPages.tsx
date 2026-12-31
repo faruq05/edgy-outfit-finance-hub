@@ -1,14 +1,10 @@
 import { useMemo, useState } from "react";
-import { Plus, Download, Settings, ShoppingBag, Wallet, Boxes, Receipt, HandCoins, Percent, Flame, Users, TrendingUp, Landmark, PieChart } from "lucide-react";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Switch } from "@/components/ui/switch";
+import { Plus, Download } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Page, Section, Stats, Stat, DataTable, Modal, F, Grid, TextIn, WalletSelect, Pill, NativeSelect, Button, Input, ConfirmButton, OldNew } from "./kit";
 import { money, num, today, useIsAdmin, useRows, useRpcQuery, useRun, useSaveRow, type Row } from "@/lib/v3";
-import { yearChoices } from "@/lib/v3-calc";
 import { TeamMembers } from "@/components/app/TeamMembers";
 import { toCSV, download } from "@/lib/export";
-import { DashboardExtrasSection } from "./DashboardExtras";
 
 // ---------------- Customers ----------------
 export function CustomersPage() {
@@ -84,53 +80,6 @@ function InvestDialog({ shareholders, onClose }: { shareholders: Row[]; onClose:
     <Grid><F label="Shareholder"><NativeSelect className="w-full" value={s} onChange={(e) => setS(e.target.value)}><option value="">Choose…</option>{shareholders.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</NativeSelect></F><F label="Receiving wallet"><WalletSelect value={w} set={setW} /></F><F label="Amount"><TextIn type="number" value={a} set={setA} /></F><F label="Date"><TextIn type="date" value={d} set={setD} /></F></Grid></Modal>);
 }
 
-// ---------------- Dashboard ----------------
-const DASH_KEY = "edgy-v3-dashboard-sections-v1";
-const DASH_SECTIONS = [
-  { id: "overview", title: "Business overview" },
-  { id: "financial", title: "Financial overview" },
-  { id: "assets", title: "Assets and liabilities" },
-  { id: "inventory", title: "Inventory" },
-  { id: "commission", title: "Commission and special tracking" },
-  { id: "analytics", title: "Business analytics (monthly sales, net profit, cash by account)" },
-  { id: "deadlines", title: "Upcoming deadlines" },
-  { id: "quick", title: "Quick actions" },
-] as const;
-type DashId = (typeof DASH_SECTIONS)[number]["id"];
-function useDashSections() {
-  const [prefs, setPrefs] = useState<Record<string, boolean>>(() => { try { return JSON.parse(localStorage.getItem(DASH_KEY) ?? "{}"); } catch { return {}; } });
-  const isOn = (id: DashId) => prefs[id] !== false;
-  const setOn = (id: DashId, on: boolean) => { const next = { ...prefs, [id]: on }; setPrefs(next); try { localStorage.setItem(DASH_KEY, JSON.stringify(next)); } catch { /* this visit only */ } };
-  return { isOn, setOn };
-}
-function DashboardCards() {
-  const [year, setYear] = useState(new Date().getFullYear()); const d = useRpcQuery<any>("dashboard_summary", { _year: year });
-  const { isOn, setOn } = useDashSections();
-  const x = d.data; const b = x?.business ?? {}; const f = x?.financial ?? {}; const al = x?.assets_liabilities ?? {}; const inv = x?.inventory ?? {}; const c = x?.commission ?? {}; const h = x?.heat_press ?? {};
-  return (
-    <Page title="Dashboard" subtitle="Every figure is calculated from saved records. Nothing here is typed in by hand." actions={
-      <div className="flex items-center gap-2">
-        <NativeSelect value={year} onChange={(e) => setYear(Number(e.target.value))}>{yearChoices(new Date().getFullYear()).map((y) => <option key={y}>{y}</option>)}</NativeSelect>
-        <Dialog>
-          <DialogTrigger asChild><Button variant="outline" size="icon" aria-label="Customise dashboard sections" title="Customise dashboard sections"><Settings className="h-4 w-4" /></Button></DialogTrigger>
-          <DialogContent>
-            <DialogHeader><DialogTitle>Dashboard sections</DialogTitle><DialogDescription>Choose which sections appear. Hiding a section does not change any record.</DialogDescription></DialogHeader>
-            <ul className="space-y-2">{DASH_SECTIONS.map((m) => <li key={m.id} className="flex items-center justify-between gap-3"><span className="text-sm">{m.title}</span><Switch checked={isOn(m.id)} onCheckedChange={(v) => setOn(m.id, v)} aria-label={`Show ${m.title}`} /></li>)}</ul>
-          </DialogContent>
-        </Dialog>
-      </div>}>
-      {d.isLoading && <p className="text-muted-foreground">Loading…</p>}
-      {isOn("overview") && <Section title="Business overview"><Stats><Stat label="Active products" value={b.active_products ?? 0} hint={`${b.inactive_products ?? 0} inactive`} icon={Boxes} to="/products" /><Stat label="Customers" value={b.customers ?? 0} icon={Users} to="/customers" /><Stat label="Total orders" value={b.total_orders ?? 0} icon={ShoppingBag} to="/orders" /><Stat label={`Sales ${x?.year ?? ""}`} value={money(b.sales_this_year)} icon={TrendingUp} to="/orders" /><Stat label="Delivered orders" value={b.delivered_orders ?? 0} icon={ShoppingBag} to="/orders" /><Stat label="Pending orders" value={b.pending_orders ?? 0} hint={`${b.returned_orders ?? 0} returned`} icon={ShoppingBag} to="/orders" /></Stats></Section>}
-      {isOn("financial") && <Section title="Financial overview"><Stats><Stat label="Settled cash" value={money(f.settled_cash)} icon={Wallet} to="/accounts" /><Stat label="Receivables" value={money(f.receivables)} icon={HandCoins} to="/dues" /><Stat label="COD held by couriers" value={money(f.cod_held)} icon={Wallet} to="/accounts" /><Stat label="Payables" value={money(f.payables)} icon={HandCoins} to="/dues" /><Stat label={`Expenses ${x?.year ?? ""}`} value={money(f.expenses_this_year)} icon={Receipt} to="/expenses" /><Stat label={`Gross Profit ${x?.year ?? ""}`} value={money(f.gross_profit_this_year)} icon={TrendingUp} to="/reports" /><Stat label={`Net Profit ${x?.year ?? ""}`} value={money(f.net_profit_this_year)} icon={PieChart} to="/reports" tone={Number(f.net_profit_this_year) < 0 ? "bad" : "good"} /><Stat label="All-time Net Profit" value={money(f.net_profit_all_time)} icon={PieChart} to="/reports" /></Stats></Section>}
-      {isOn("assets") && <Section title="Assets and liabilities"><Stats><Stat label="Total assets" value={money(al.total_assets)} icon={Landmark} to="/reports" /><Stat label="Fixed asset value" value={money(al.fixed_assets)} icon={Landmark} to="/assets" /><Stat label="Total liabilities" value={money(al.total_liabilities)} icon={HandCoins} to="/dues" /><Stat label="Estimated business valuation" value={money(al.business_valuation)} hint="Estimate from recorded assets and liabilities" icon={Landmark} to="/shareholders" /></Stats></Section>}
-      {isOn("inventory") && <Section title="Inventory"><Stats>{(["product", "dtf", "accessory"] as const).map((m) => <Stat key={m} label={`${m === "product" ? "Product" : m === "dtf" ? "DTF" : "Accessories"} inventory`} value={money(inv[m]?.value)} hint={`${num(inv[m]?.qty)} in stock`} icon={Boxes} to={m === "product" ? "/products" : m === "dtf" ? "/dtf" : "/accessories"} />)}</Stats></Section>}
-      {isOn("commission") && <Section title="Commission and special tracking"><Stats><Stat label="Commission earned" value={money(c.earned)} icon={Percent} to="/commission" /><Stat label="Commission paid" value={money(c.paid)} icon={Percent} to="/commission" /><Stat label="Commission outstanding" value={money(c.outstanding)} icon={Percent} to="/commission" /><Stat label="Heat press total" value={money(h.total)} hint={`${h.orders ?? 0} orders, separate from expenses`} icon={Flame} to="/orders" /></Stats></Section>}
-      <DashboardExtrasSection year={year} show={{ analytics: isOn("analytics"), deadlines: isOn("deadlines"), quick: isOn("quick") }} />
-    </Page>
-  );
-}
-export function DashboardPage() { return <DashboardCards />; }
-
 // ---------------- Reports ----------------
 const bucket = (d: string, g: string) => g === "year" ? d.slice(0, 4) : g === "month" ? d.slice(0, 7) : d;
 export function ReportsPage() {
@@ -148,7 +97,7 @@ export function ReportsPage() {
         <TabsContent value="sales" className="space-y-3">
           <div className="flex gap-2">{["day", "month", "year"].map((x) => <Button key={x} size="sm" variant={g === x ? "default" : "outline"} onClick={() => setG(x)}>By {x}</Button>)}<Button size="sm" variant="ghost" onClick={() => download("sales-report.csv", toCSV(["Period", "Orders", "Total COD", "Gross profit", "Commission", "Net profit", "Heat press"], byPeriod.map(([k, r]) => [k, r.n, r.cod, r.gross, r.comm, r.net, r.heat])), "text/csv")}><Download className="size-4" /> CSV</Button></div>
           <DataTable rows={byPeriod.map(([k, r]) => ({ id: k, k, ...r }))} cols={[{ h: "Period", cell: (r) => r.k }, { h: "Orders", right: true, cell: (r) => r.n }, { h: "Total COD", right: true, cell: (r) => money(r.cod) }, { h: "Gross profit", right: true, cell: (r) => money(r.gross) }, { h: "Commission", right: true, cell: (r) => money(r.comm) }, { h: "Net profit", right: true, cell: (r) => money(r.net) }, { h: "Heat press", right: true, cell: (r) => money(r.heat) }]} />
-          <Section title="Order-level profit"><DataTable rows={sales} cols={[{ h: "Order", cell: (r) => r.order_no }, { h: "Date", cell: (r) => r.order_date }, { h: "Customer", cell: (r) => r.customer_name }, { h: "COD", right: true, cell: (r) => money(r.total_cod) }, { h: "Product cost", right: true, cell: (r) => money(r.goods_cost) }, { h: "Accessories", right: true, cell: (r) => money(r.accessory_cost) }, { h: "DTF", right: true, cell: (r) => money(r.dtf_cost) }, { h: "Courier", right: true, cell: (r) => money(r.courier_cost) }, { h: "Design / printing (old)", right: true, hide: !sales.some((o) => Number(o.design_cost) + Number(o.printing_cost) > 0), cell: (r) => money(Number(r.design_cost) + Number(r.printing_cost)) }, { h: "Heat press", right: true, cell: (r) => money(r.heat_press_amount) }, { h: "Other", right: true, cell: (r) => money(r.other_costs) }, { h: "Gross", right: true, cell: (r) => money(r.gross_profit) }, { h: "Commission", right: true, cell: (r) => money(r.commission_earned) }, { h: "Net", right: true, cell: (r) => money(r.net_profit) }]} /></Section>
+          <Section title="Order-level profit"><DataTable rows={sales} cols={[{ h: "Order", cell: (r) => r.order_no }, { h: "Date", cell: (r) => r.order_date }, { h: "Customer", cell: (r) => r.customer_name }, { h: "COD", right: true, cell: (r) => money(r.total_cod) }, { h: "Product cost", right: true, cell: (r) => money(r.goods_cost ?? r.product_cost) }, { h: "Accessories", right: true, cell: (r) => money(r.accessory_cost) }, { h: "DTF", right: true, cell: (r) => money(r.dtf_cost) }, { h: "Courier", right: true, cell: (r) => money(r.courier_cost) }, { h: "Design / printing (old)", right: true, hide: !sales.some((o) => Number(o.design_cost) + Number(o.printing_cost) > 0), cell: (r) => money(Number(r.design_cost) + Number(r.printing_cost)) }, { h: "Heat press", right: true, cell: (r) => money(r.heat_press_amount) }, { h: "Other", right: true, cell: (r) => money(r.other_costs) }, { h: "Gross", right: true, cell: (r) => money(r.gross_profit) }, { h: "Commission", right: true, cell: (r) => money(r.commission_earned) }, { h: "Net", right: true, cell: (r) => money(r.net_profit) }]} /></Section>
         </TabsContent>
         <TabsContent value="cash" className="space-y-3"><DataTable rows={(bal.data ?? []).map((b) => ({ ...b, id: b.wallet_id }))} cols={[{ h: "Wallet", cell: (r) => r.name }, { h: "Opening", right: true, cell: (r) => money(r.opening_balance) }, { h: "Received", right: true, cell: (r) => money(r.money_in) }, { h: "Paid", right: true, cell: (r) => money(r.money_out) }, { h: "Transfers in", right: true, cell: (r) => money(r.transfers_in) }, { h: "Transfers out", right: true, cell: (r) => money(r.transfers_out) }, { h: "Corrections / reversals", right: true, cell: (r) => money(r.corrections) }, { h: "Closing", right: true, cell: (r) => money(r.balance) }]} />
           <Section title="Wallet transactions"><DataTable rows={(tx.data ?? []).filter((t) => inR(t.txn_date)).reverse().slice(0, 500)} cols={[{ h: "Date", cell: (r) => r.txn_date }, { h: "Txn", cell: (r) => r.txn_no }, { h: "Wallet", cell: (r) => wName(r.wallet_id) }, { h: "Type", cell: (r) => r.kind.replaceAll("_", " ") }, { h: "In", right: true, cell: (r) => r.direction === "in" ? money(r.amount) : "" }, { h: "Out", right: true, cell: (r) => r.direction === "out" ? money(r.amount) : "" }, { h: "Note", cell: (r) => r.note ?? "" }]} /></Section></TabsContent>

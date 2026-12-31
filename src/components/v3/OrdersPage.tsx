@@ -281,7 +281,7 @@ function OrderDetail({ id, onClose, onEdit }: { id: string; onClose: () => void;
           <div className="mb-1 font-medium">Income</div>
           {row("Product sales", money(o.product_amount))}{row("Delivery charge collected", money(o.delivery_charge))}{row("Total income (COD)", money(o.total_cod), true)}
           <div className="mb-1 mt-2 font-medium">Cost</div>
-          {row("Product cost", money(o.goods_cost))}{row("Accessories cost", money(o.accessory_cost))}{row("DTF cost", money(o.dtf_cost))}{row("Courier cost", money(o.courier_cost))}{row("Heat press", money(o.heat_press_amount))}
+          {row("Product cost", money(o.goods_cost ?? o.product_cost))}{row("Accessories cost", money(o.accessory_cost))}{row("DTF cost", money(o.dtf_cost))}{row("Courier cost", money(o.courier_cost))}{row("Heat press", money(o.heat_press_amount))}
           {Number(o.design_cost) > 0 && row("Design cost (older order)", money(o.design_cost))}{Number(o.printing_cost) > 0 && row("Printing cost (older order)", money(o.printing_cost))}
           {(others.data ?? []).map((x) => <div key={x.id}>{row(`Other: ${x.label}`, money(x.amount))}</div>)}
           {row("Gross profit", money(o.gross_profit), true)}{row(`Commission${o.commission_person_name ? ` (${o.commission_person_name}, ${o.commission_pct}%)` : ""}`, money(o.commission_earned))}{row("Net profit", money(o.net_profit), true)}
