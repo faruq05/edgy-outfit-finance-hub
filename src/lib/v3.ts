@@ -10,7 +10,8 @@ export const money = (v: unknown) => {
   return (n < 0 ? "-৳" : "৳") + Math.abs(Math.round(n * 100) / 100).toLocaleString("en-US", { maximumFractionDigits: 2 });
 };
 export const num = (v: unknown) => Number(v ?? 0).toLocaleString("en-US", { maximumFractionDigits: 2 });
-export const today = () => new Date().toISOString().slice(0, 10);
+/** Today in Dhaka, so the date changes at midnight there and not at 6 AM. */
+export const today = (now = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(now);
 export type Row = any;
 
 type Q = { order?: string; asc?: boolean; eq?: Record<string, unknown>; select?: string };

@@ -4,7 +4,7 @@ import { Banknote, Boxes, CheckCircle2, Clock, Contact, Flame, HandCoins, Landma
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { Button, NativeSelect, Stat } from "./kit";
-import { money, num, useRpcQuery } from "@/lib/v3";
+import { money, num, useRpcQuery, today } from "@/lib/v3";
 import { yearChoices } from "@/lib/v3-calc";
 import { CashByAccount, Deadlines, LowStock, MonthlyAnalytics, QuickActions } from "./DashboardExtras";
 
@@ -35,9 +35,9 @@ const GROUPS: { title: string; tiles: Tile[] }[] = [
     { id: "heat_press", label: "Heat Press", hint: "Total on orders, not an expense", icon: Flame, to: "/orders", value: (d) => money(d.heat_press.total) },
   ] },
   { title: "03. Assets & Liabilities", tiles: [
-    { id: "total_assets", label: "Total Assets", hint: "Cash + stock + assets + receivables", icon: Landmark, to: "/shareholders", value: (d) => money(d.assets_liabilities.total_assets) },
+    { id: "total_assets", label: "Total Assets", hint: "Cash + stock (incl. undelivered) + assets + receivables", icon: Landmark, to: "/shareholders", value: (d) => money(d.assets_liabilities.total_assets) },
     { id: "assets", label: "Fixed Assets", hint: "Active assets only", icon: Landmark, to: "/assets", value: (d) => money(d.assets_liabilities.fixed_assets) },
-    { id: "total_liabilities", label: "Total Liabilities", hint: "Payables, loans, unpaid commission", icon: Receipt, to: "/dues", value: (d) => money(d.assets_liabilities.total_liabilities) },
+    { id: "total_liabilities", label: "Total Liabilities", hint: "Payables, loans, commission, customer money owed back", icon: Receipt, to: "/dues", value: (d) => money(d.assets_liabilities.total_liabilities) },
     { id: "valuation", label: "Business Valuation", hint: "Total assets − total liabilities", icon: Users, to: "/shareholders", value: (d) => money(d.assets_liabilities.business_valuation) },
   ] },
   { title: "04. Inventory Overview", tiles: [
@@ -83,7 +83,7 @@ function Customise({ isOn, setOn }: ReturnType<typeof useVisible>) {
 }
 
 export function DashboardPage() {
-  const now = new Date(); const [year, setYear] = useState(now.getFullYear());
+  const now = new Date(); const [year, setYear] = useState(Number(today().slice(0, 4)));
   const q = useRpcQuery<D>("dashboard_summary", { _year: year }); const vis = useVisible(); const { isOn } = vis;
   const hour = now.getHours(); const greet = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   const cash = isOn("chart_cash"); const sales = isOn("chart_sales"); const lists = [isOn("low_stock"), isOn("deadlines")].filter(Boolean).length;

@@ -24,7 +24,7 @@ export function OrdersPage() {
   return (
     <Page title="Orders" subtitle="One saved order updates stock, profit, commission, COD and receivables. Profit = product sales and delivery charge − product, accessories, DTF, courier, heat press and other costs." actions={<Button onClick={() => setForm({})}><Plus className="size-4" /> New order</Button>}>
       <Stats>
-        <Stat label="Sales (Total COD)" value={money(sum("total_cod"))} hint="Confirmed and delivered orders" />
+        <Stat label="Sales (Total COD)" value={money(sum("net_sales"))} hint="Confirmed and delivered orders, less refunds" />
         <Stat label="Order Gross Profit" value={money(sum("gross_profit"))} />
         <Stat label="Commission earned" value={money(sum("commission_earned"))} />
         <Stat label="Net Profit" value={money(sum("net_profit"))} tone={sum("net_profit") < 0 ? "bad" : "good"} />
@@ -41,7 +41,7 @@ export function OrdersPage() {
         { h: "Total COD", right: true, cell: (r) => money(r.total_cod) },
         { h: "Gross profit", right: true, cell: (r) => closed(r) ? "—" : money(r.gross_profit) },
         { h: "Net profit", right: true, cell: (r) => r.is_sale ? money(r.net_profit) : "—" },
-        { h: "Payment", cell: (r) => closed(r) ? (Number(r.received_total) > 0 ? <Pill tone="warning">Refund due?</Pill> : "—") : <Pill tone={tone(r.payment_status)}>{r.payment_status}</Pill> },
+        { h: "Payment", cell: (r) => closed(r) ? (Number(r.refund_due) > 0 ? <Pill tone="warning">Refund due {money(r.refund_due)}</Pill> : "—") : <Pill tone={tone(r.payment_status)}>{r.payment_status}</Pill> },
         { h: "COD held", right: true, cell: (r) => Number(r.cod_held) > 0 ? money(r.cod_held) : "—" },
         { h: "", cell: (r) => (r.status === "Draft" || isAdmin) ? <ConfirmButton label="Delete" reason variant="destructive" onConfirm={async (w) => { await run("delete_order", { _id: r.id, _restock: true, _reason: w }, "Order deleted"); }}>
           <DeleteImpact>Customer payments on this order return to their wallets. Stock used is returned to inventory. Commission earned is cancelled. The receivable and COD held disappear. The record is kept in the activity log.</DeleteImpact></ConfirmButton> : null },
@@ -280,6 +280,8 @@ function OrderDetail({ id, onClose, onEdit }: { id: string; onClose: () => void;
         <div className="rounded-lg border border-border p-3 text-sm">
           <div className="mb-1 font-medium">Income</div>
           {row("Product sales", money(o.product_amount))}{row("Delivery charge collected", money(o.delivery_charge))}{row("Total income (COD)", money(o.total_cod), true)}
+          {Number(o.price_refunds) > 0 && o.is_sale && <>{row("Refunded after delivery", money(-o.price_refunds))}{row("Sales after refunds", money(o.net_sales), true)}</>}
+          {Number(o.refund_due) > 0 && row("Still to refund to the customer", money(o.refund_due), true)}
           <div className="mb-1 mt-2 font-medium">Cost</div>
           {row("Product cost", money(o.goods_cost ?? o.product_cost))}{row("Accessories cost", money(o.accessory_cost))}{row("DTF cost", money(o.dtf_cost))}{row("Courier cost", money(o.courier_cost))}{row("Heat press", money(o.heat_press_amount))}
           {Number(o.design_cost) > 0 && row("Design cost (older order)", money(o.design_cost))}{Number(o.printing_cost) > 0 && row("Printing cost (older order)", money(o.printing_cost))}
@@ -294,7 +296,7 @@ function OrderDetail({ id, onClose, onEdit }: { id: string; onClose: () => void;
         </div>
       </div>
       {(!cancelled || Number(o.received_total) > 0) && <div className="flex flex-wrap gap-2">
-        {!cancelled && <><Button size="sm" onClick={() => setPay("receipt")} disabled={o.total_cod - o.receipts - o.cod_courier_amount <= 0}>Record customer payment</Button>
+        {!cancelled && <><Button size="sm" onClick={() => setPay("receipt")} disabled={o.total_cod - o.receipts + Number(o.advance_refunds ?? 0) - o.cod_courier_amount <= 0}>Record customer payment</Button>
         <Button size="sm" variant="outline" onClick={() => setPay("cod_settlement")} disabled={Number(o.cod_held) <= 0}>Courier settled COD</Button></>}
         {isAdmin && <Button size="sm" variant="outline" onClick={() => setPay("refund")} disabled={Number(o.received_total) <= 0}>Refund customer</Button>}
       </div>}
@@ -319,7 +321,7 @@ function ChoiceButton({ label, title, text, onPick }: { label: string; title: st
 }
 
 function PayDialog({ order, kind, onClose }: { order: Row; kind: "receipt" | "cod_settlement" | "refund"; onClose: () => void }) {
-  const run = useRun(); const max = kind === "receipt" ? order.total_cod - order.receipts - order.cod_courier_amount : kind === "cod_settlement" ? order.cod_held : order.received_total;
+  const run = useRun(); const max = kind === "receipt" ? order.total_cod - order.receipts + Number(order.advance_refunds ?? 0) - order.cod_courier_amount : kind === "cod_settlement" ? order.cod_held : order.received_total;
   const [w, setW] = useState(""); const [a, setA] = useState(String(max)); const [date, setDate] = useState(today());
   return (
     <Modal open onClose={onClose} title={kind === "receipt" ? "Record customer payment" : kind === "cod_settlement" ? "Courier settled COD" : "Refund customer"} description={`Up to ${money(max)}. The selected wallet ${kind === "refund" ? "decreases" : "increases"}.`} footer={<>

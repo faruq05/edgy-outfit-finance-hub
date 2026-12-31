@@ -50,7 +50,7 @@ function AssetDialog({ onClose }: { onClose: () => void }) {
 // ---------------- Expenses ----------------
 export function ExpensesPage() {
   const isAdmin = useIsAdmin(); const run = useRun(); const ex = useRows<Row>("expenses", { order: "created_at" }); const wallets = useRows<Row>("wallets");
-  const [open, setOpen] = useState(false); const year = String(new Date().getFullYear());
+  const [open, setOpen] = useState(false); const year = today().slice(0, 4);
   const live = (ex.data ?? []).filter((e) => !e.voided_at && !e.archived_at);
   return (
     <Page title="Expenses" subtitle="Normal business expenses only. Stock, assets and commission payments are recorded in their own modules, and heat press is tracked on orders." actions={<Button onClick={() => setOpen(true)}><Plus className="size-4" /> Add expense</Button>}>
@@ -146,10 +146,14 @@ function CorrectionDialog({ onClose }: { onClose: () => void }) {
 export function DuesPage() {
   const isAdmin = useIsAdmin(); const run = useRun(); const rec = useRows<Row>("receivables_all", {}); const pay = useRows<Row>("payables_summary", { order: "created_at" }); const sup = useRows<Row>("suppliers", { order: "name", asc: true });
   const [recv, setRecv] = useState<Row | null>(null); const [rp, setRp] = useState<Row | null>(null); const [dlg, setDlg] = useState<"receivable" | "payable" | "supplier" | null>(null);
-  const tr = (rec.data ?? []).reduce((s, r) => s + Number(r.remaining), 0); const live = (pay.data ?? []).filter((p) => !p.voided_at); const tp = live.reduce((s, p) => s + Number(p.remaining), 0);
+  const tr = (rec.data ?? []).reduce((s, r) => s + Number(r.remaining), 0); const live = (pay.data ?? []).filter((p) => !p.voided_at); const orders = useRows<Row>("order_summary", {});
+  const owedBack = (orders.data ?? []).filter((o) => Number(o.refund_due) > 0); const tb = owedBack.reduce((s, o) => s + Number(o.refund_due), 0);
+  const tp = live.reduce((s, p) => s + Number(p.remaining), 0) + tb;
   return (
     <Page title="Receivables & Payables" subtitle="Receivables: money others owe the business, from orders or lent out. Payables: money the business owes suppliers or people, including loans taken. Settle moves the cash, in full or in part.">
       <Stats><Stat label="Total receivables" value={money(tr)} /><Stat label="Total payables" value={money(tp)} /><Stat label="Loans to repay" value={money(live.filter((p) => p.kind === "loan").reduce((s, p) => s + Number(p.remaining), 0))} /></Stats>
+      {owedBack.length > 0 && <Section title="Refunds owed to customers" hint="Money received for returned or cancelled orders. Record the refund from the order.">
+        <DataTable rows={owedBack} cols={[{ h: "Order", cell: (r) => r.order_no }, { h: "Customer", cell: (r) => r.customer_name }, { h: "Status", cell: (r) => r.status }, { h: "To refund", right: true, cell: (r) => money(r.refund_due) }]} /></Section>}
       <Section title="Receivables" hint="An order delivered with an unpaid amount appears here by itself." actions={isAdmin ? <Button size="sm" onClick={() => setDlg("receivable")}><Plus className="size-4" /> Add receivable</Button> : undefined}>
         <DataTable rows={(rec.data ?? []).map((r) => ({ ...r, id: r.ref_id })).sort((a, b) => b.entry_date.localeCompare(a.entry_date))} loading={rec.isLoading} cols={[{ h: "Name", cell: (r) => <div><div className="font-medium">{r.customer_name}</div><div className="text-xs text-muted-foreground">{r.phone}</div></div> }, { h: "Date", cell: (r) => r.entry_date }, { h: "From", cell: (r) => r.source === "order" ? `Order ${r.reference}` : <><Pill tone={r.entry_type === "new" ? "success" : "info"}>{r.entry_type === "new" ? "NEW" : "OLD"}</Pill> <span className="font-mono text-xs">{r.reference}</span></> }, { h: "Reason", cell: (r) => r.note ?? "" }, { h: "Total due", right: true, cell: (r) => money(r.total_due) }, { h: "Received", right: true, cell: (r) => money(r.received) }, { h: "Remaining", right: true, cell: (r) => money(r.remaining) },
           { h: "Status", cell: (r) => <Pill tone={r.status === "Paid" ? "success" : r.status === "Part-paid" ? "warning" : "danger"}>{r.status}</Pill> }, { h: "", cell: (r) => <div className="flex justify-end gap-1">{Number(r.remaining) > 0 && <Button size="sm" onClick={() => setRecv(r)}>Settle</Button>}{isAdmin && <ConfirmButton label="Delete" reason variant="destructive" onConfirm={async (w) => { await run(r.source === "order" ? "delete_order" : "delete_opening_receivable", r.source === "order" ? { _id: r.ref_id, _restock: true, _reason: w } : { _id: r.ref_id, _reason: w }, "Receivable deleted"); }}><p className="text-sm text-muted-foreground">{r.source === "order" ? "Deletes the order: its payments return to wallets, its stock returns to inventory and its commission is cancelled." : "Deletes this receivable. Money lent out returns to its wallet, and settlements already received are taken back out."}</p></ConfirmButton>}</div> }]} />
