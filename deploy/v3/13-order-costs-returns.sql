@@ -8,6 +8,9 @@
 --   2. A returned or cancelled order keeps its own result: money kept - costs spent - goods lost. No commission.
 --   3. The administrator types the refundable amount. Only what is still to refund is a liability.
 --   4. Ownership is the percentage typed by the administrator. The capital percentage is separate and never replaces it.
+--   5. A supplier due, a commission or a customer due can no longer be paid twice by two people pressing Save together.
+--   6. Two indexes, so pages stay quick with thousands of orders.
+-- After this script, 10-permissions-and-check.sql lists the old return_order and cancel_order as missing: that is expected.
 
 begin;
 
@@ -531,6 +534,118 @@ select c.id, c.name, c.shares, c.ownership_pct as recorded_pct, c.capital,
   case when t.sh > 0 and c.shares is not null then round(c.shares / t.sh * 100, 4) end as share_pct,
   c.ownership_pct as ownership_pct
 from c cross join t;
+
+-- ---------- speed ----------
+-- With 3,000 orders the dashboard read every order line once per order. These let it go straight to an order's own rows.
+create index if not exists order_items_order_idx on public.order_items (order_id);
+create index if not exists order_other_costs_order_idx on public.order_other_costs (order_id);
+
+-- ---------- one payment at a time ----------
+-- Found by the simultaneous-save test: two people pressing Pay at the same instant could both pay the same supplier due,
+-- commission or receivable. Each of these now takes the record first, so the second one sees what the first one paid.
+CREATE OR REPLACE FUNCTION public.repay_payable(_payable uuid, _wallet uuid, _amount numeric, _date date, _note text DEFAULT NULL::text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+ SET "TimeZone" TO 'Asia/Dhaka'
+AS $function$
+declare p record; _id uuid := gen_random_uuid(); _rem numeric;
+begin
+  perform public.require_member();
+  perform 1 from public.payables where id = _payable for update;
+  select * into p from public.payables_summary where id = _payable;
+  if not found or p.voided_at is not null then raise exception 'Payable not found'; end if;
+  if _amount is null or _amount <= 0 then raise exception 'Amount must be more than zero'; end if;
+  if _amount > p.remaining then raise exception 'Repayment (%) is more than the remaining payable (%)', _amount, p.remaining; end if;
+  insert into public.payable_payments (id, txn_no, payable_id, wallet_id, amount, pay_date, note)
+  values (_id, public.next_txn_id('PPY'), _payable, _wallet, _amount, coalesce(_date,current_date), _note);
+  perform public.wt_post(_wallet, 'out', _amount, 'payable_repayment', _date, coalesce(_note, 'Repayment to ' || p.party_name), 'payable_payment', _id);
+  return _id;
+end $function$
+;
+CREATE OR REPLACE FUNCTION public.pay_commission(_person uuid, _wallet uuid, _amount numeric, _date date, _note text DEFAULT NULL::text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+ SET "TimeZone" TO 'Asia/Dhaka'
+AS $function$
+declare _id uuid := gen_random_uuid(); s record;
+begin
+  perform public.require_admin();
+  perform 1 from public.commission_people where id = _person for update;
+  select * into s from public.commission_summary where id = _person;
+  if not found then raise exception 'Commission person not found'; end if;
+  if _amount is null or _amount <= 0 then raise exception 'Amount must be more than zero'; end if;
+  if round(_amount,2) > round(s.remaining,2) then raise exception 'Payment (%) is more than the outstanding commission (%)', _amount, s.remaining; end if;
+  insert into public.commission_payments (id, txn_no, person_id, wallet_id, amount, pay_date, note)
+  values (_id, public.next_txn_id('CPY'), _person, _wallet, _amount, coalesce(_date,current_date), _note);
+  perform public.wt_post(_wallet, 'out', _amount, 'commission_payment', _date, coalesce(_note,'Commission paid to ' || s.name), 'commission_payment', _id);
+  return _id;
+end $function$
+;
+CREATE OR REPLACE FUNCTION public.receive_payment(_source text, _ref uuid, _wallet uuid, _amount numeric, _date date, _note text DEFAULT NULL::text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+ SET "TimeZone" TO 'Asia/Dhaka'
+AS $function$
+declare _id uuid := gen_random_uuid(); r record;
+begin
+  perform public.require_member();
+  if _source = 'order' then return public.record_order_payment(_ref, 'receipt', _wallet, _amount, _date, _note); end if;
+  perform 1 from public.opening_receivables where id = _ref for update;
+  select * into r from public.receivables_all where source = 'opening' and ref_id = _ref;
+  if not found then raise exception 'Receivable not found'; end if;
+  if _amount is null or _amount <= 0 then raise exception 'Amount must be more than zero'; end if;
+  if _amount > r.remaining then raise exception 'Payment (%) is more than the amount still owed (%)', _amount, r.remaining; end if;
+  insert into public.receivable_payments (id, txn_no, opening_receivable_id, wallet_id, amount, pay_date, note)
+  values (_id, public.next_txn_id('RPY'), _ref, _wallet, _amount, coalesce(_date,current_date), _note);
+  perform public.wt_post(_wallet, 'in', _amount, case when r.entry_type = 'new' then 'loan_returned' else 'customer_receipt' end, _date, coalesce(_note, 'Receipt from ' || r.customer_name), 'receivable_payment', _id);
+  return _id;
+end $function$
+;
+CREATE OR REPLACE FUNCTION public.void_payable(_id uuid, _reason text DEFAULT NULL::text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+ SET "TimeZone" TO 'Asia/Dhaka'
+AS $function$
+declare p record;
+begin
+  perform public.require_admin();
+  perform 1 from public.payables where id = _id for update;
+  select * into p from public.payables where id = _id and voided_at is null;
+  if not found then raise exception 'Payable not found or already void'; end if;
+  if p.kind in ('purchase','expense') then raise exception 'Void the purchase or expense that created this payable instead'; end if;
+  if exists (select 1 from public.payable_payments where payable_id = _id and voided_at is null) then raise exception 'Void its repayments first'; end if;
+  if p.kind = 'loan' then perform public.wt_reverse_ref('loan', _id, _reason); end if;
+  update public.payables set voided_at = now() where id = _id;
+end $function$
+;
+CREATE OR REPLACE FUNCTION public.delete_opening_receivable(_id uuid, _reason text DEFAULT NULL::text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+ SET "TimeZone" TO 'Asia/Dhaka'
+AS $function$
+declare p record; why text := coalesce(nullif(trim(coalesce(_reason,'')),''), 'Receivable deleted');
+begin
+  perform public.require_admin();
+  perform 1 from public.opening_receivables where id = _id for update;
+  if not exists (select 1 from public.opening_receivables where id = _id and voided_at is null) then raise exception 'Receivable not found or already deleted'; end if;
+  for p in select * from public.receivable_payments where opening_receivable_id = _id and voided_at is null loop
+    perform public.wt_reverse_ref('receivable_payment', p.id, why);
+    update public.receivable_payments set voided_at = now() where id = p.id;
+  end loop;
+  perform public.wt_reverse_ref('receivable', _id, why);  -- money given out returns to its wallet
+  update public.opening_receivables set voided_at = now() where id = _id;
+end $function$
+;
 
 -- ---------- privileges ----------
 do $$
