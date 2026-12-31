@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { costToSave, entryTotal, fillCost, orderProfit, walletHistory, yearChoices } from "@/lib/v3-calc";
+import { costToSave, entryTotal, fillCost, heatPress, orderProfit, walletHistory, yearChoices } from "@/lib/v3-calc";
 
 describe("cost per unit or total cost", () => {
   it("works out the total from the unit cost", () => {
@@ -38,5 +38,23 @@ describe("wallet history balance", () => {
     const h = walletHistory([{ id: "a", opening_balance: 1000, created_at: "2026-12-10T00:00:00Z" }, { id: "b", opening_balance: 0, created_at: "2026-12-10T00:00:00Z" }],
       [t("3", "a", "2026-12-12", "2026-12-12T01:00:00Z", "out", 300), t("2", "b", "2026-12-11", "2026-12-12T02:00:00Z", "in", 50), t("1", "a", "2026-12-05", "2026-12-12T03:00:00Z", "in", 200)]);
     expect(h.map((x) => [x.txn_no, x.balance])).toEqual([["3", 900], ["2", 50], ["1", 1200], ["Opening", 1000]]);
+  });
+});
+
+describe("heat press report", () => {
+  const o = (id: string, date: string, heat: number, is_sale = true, status = "Delivered") => ({ id, order_no: `ORD-${id}`, order_date: date, customer_name: `Buyer ${id}`, status, is_sale, heat_press_amount: heat });
+  const orders = [o("1", "2026-12-30", 30), o("2", "2027-01-01", 45.5, true, "Confirmed"), o("3", "2027-01-01", 0), o("4", "2027-01-02", 99, false, "Returned"), o("5", "2027-01-02", 99, false, "Draft")];
+  const lines = [{ order_id: "1", qty: 2, module: "product" }, { order_id: "1", qty: 5, module: "accessory" }, { order_id: "2", qty: 3, module: "product" }, { order_id: "2", qty: 1, module: "product" }, { order_id: "4", qty: 9, module: "product" }];
+  it("counts confirmed and delivered orders with heat press, and only product pieces", () => {
+    const h = heatPress(orders, lines);
+    expect([h.total, h.orders, h.pieces]).toEqual([75.5, 2, 6]);
+    expect(h.rows.map((x) => x.id)).toEqual(["2", "1"]);
+  });
+  it("filters by date and by order or customer", () => {
+    expect(heatPress(orders, lines, { from: "2027-01-01" }).total).toBe(45.5);
+    expect(heatPress(orders, lines, { to: "2026-12-31" }).orders).toBe(1);
+    expect(heatPress(orders, lines, { q: " ord-1 " }).pieces).toBe(2);
+    expect(heatPress(orders, lines, { q: "buyer 2" }).orders).toBe(1);
+    expect(heatPress(orders, lines, { q: "none" })).toMatchObject({ total: 0, orders: 0, pieces: 0 });
   });
 });

@@ -29,6 +29,17 @@ export function orderProfit(f: OrderFigures) {
   return { income, cost, gross, commission, net: r(gross - commission, 2) };
 }
 
+/** Orders with heat press work, newest first, and their totals. Counts the same orders as the dashboard: confirmed and delivered. */
+export interface HeatOrder { id: string; order_no: string; order_date: string; customer_name: string; status: string; is_sale: boolean; heat_press_amount: number | string }
+export interface OrderLine { order_id: string; qty: number | string; module?: string | undefined }
+export function heatPress<T extends HeatOrder>(orders: T[], lines: OrderLine[], f: { from?: string; to?: string; q?: string } = {}) {
+  const pieces = new Map<string, number>(); for (const l of lines) if (l.module === "product") pieces.set(l.order_id, (pieces.get(l.order_id) ?? 0) + Number(l.qty));
+  const q = (f.q ?? "").trim().toLowerCase();
+  const rows = orders.filter((o) => o.is_sale && Number(o.heat_press_amount) > 0 && (!f.from || o.order_date >= f.from) && (!f.to || o.order_date <= f.to) && (!q || `${o.order_no} ${o.customer_name}`.toLowerCase().includes(q)))
+    .map((o) => ({ ...o, pieces: pieces.get(o.id) ?? 0 })).sort((a, b) => b.order_date.localeCompare(a.order_date) || b.order_no.localeCompare(a.order_no));
+  return { rows, total: r(rows.reduce((s, o) => s + Number(o.heat_press_amount), 0), 2), orders: rows.length, pieces: rows.reduce((s, o) => s + o.pieces, 0) };
+}
+
 /** Years offered on the dashboard: next year (so the new year can be opened early) back to three years ago. */
 export const yearChoices = (now: number) => [1, 0, -1, -2, -3].map((i) => now + i);
 

@@ -49,7 +49,7 @@ export function Section({ title, hint, actions, children }: { title: string; hin
   );
 }
 
-export function Stat({ label, value, hint, tone, icon: Icon, to }: { label: string; value: ReactNode; hint?: string | undefined; tone?: "good" | "bad" | undefined; icon?: LucideIcon; to?: string }) {
+export function Stat({ label, value, hint, tone, icon: Icon, to, hash }: { label: string; value: ReactNode; hint?: string | undefined; tone?: "good" | "bad" | undefined; icon?: LucideIcon; to?: string; hash?: string | undefined }) {
   const body = (
     <>
       <div className="flex items-center justify-between gap-2">
@@ -61,7 +61,7 @@ export function Stat({ label, value, hint, tone, icon: Icon, to }: { label: stri
     </>
   );
   const cls = "block rounded-xl border border-border bg-card/60 p-4";
-  return to ? <Link to={to as never} className={cn(cls, "transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-lg hover:shadow-primary/5")}>{body}</Link> : <div className={cls}>{body}</div>;
+  return to ? <Link to={to as never} {...(hash ? { hash } : {})} className={cn(cls, "transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-lg hover:shadow-primary/5")}>{body}</Link> : <div className={cls}>{body}</div>;
 }
 export const Stats = ({ children }: { children: ReactNode }) => <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{children}</div>;
 

@@ -9,7 +9,7 @@ import { yearChoices } from "@/lib/v3-calc";
 import { CashByAccount, Deadlines, LowStock, MonthlyAnalytics, QuickActions } from "./DashboardExtras";
 
 type D = any;
-interface Tile { id: string; label: string; hint: string; icon: LucideIcon; to: string; value: (d: D) => string; tone?: (d: D) => "good" | "bad" | undefined }
+interface Tile { id: string; label: string; hint: string | ((d: D) => string); icon: LucideIcon; to: string; hash?: string; value: (d: D) => string; tone?: (d: D) => "good" | "bad" | undefined }
 const inv = (d: D, m: string) => d.inventory?.[m] ?? { value: 0, qty: 0 };
 const sign = (v: unknown) => (Number(v) < 0 ? "bad" as const : Number(v) > 0 ? "good" as const : undefined);
 
@@ -32,7 +32,7 @@ const GROUPS: { title: string; tiles: Tile[] }[] = [
     { id: "gross_profit", label: "Gross Profit", hint: "Selected year, with losses on returns", icon: TrendingUp, to: "/reports", value: (d) => money(d.financial.gross_profit_this_year), tone: (d) => sign(d.financial.gross_profit_this_year) },
     { id: "net_profit", label: "Net Profit", hint: "Selected year, after commission", icon: TrendingUp, to: "/reports", value: (d) => money(d.financial.net_profit_this_year), tone: (d) => sign(d.financial.net_profit_this_year) },
     { id: "alltime_net", label: "All-Time Net Profit", hint: "Since the first order", icon: TrendingUp, to: "/reports", value: (d) => money(d.financial.net_profit_all_time), tone: (d) => sign(d.financial.net_profit_all_time) },
-    { id: "heat_press", label: "Heat Press", hint: "Total on orders, not an expense", icon: Flame, to: "/orders", value: (d) => money(d.heat_press.total) },
+    { id: "heat_press", label: "Heat Press", hint: (d) => `${num(d.heat_press.orders)} ${Number(d.heat_press.orders) === 1 ? "order" : "orders"} · not an expense`, icon: Flame, to: "/reports", hash: "heat", value: (d) => money(d.heat_press.total) },
   ] },
   { title: "03. Assets & Liabilities", tiles: [
     { id: "total_assets", label: "Total Assets", hint: "Cash + stock (incl. undelivered) + assets + receivables", icon: Landmark, to: "/shareholders", value: (d) => money(d.assets_liabilities.total_assets) },
@@ -101,7 +101,7 @@ export function DashboardPage() {
       {GROUPS.map((g) => {
         const tiles = g.tiles.filter((t) => isOn(t.id)); if (!tiles.length) return null;
         return <section key={g.title} className="space-y-3"><h2 className="text-lg font-semibold">{g.title}</h2>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{tiles.map((t) => <Stat key={t.id} label={t.label} hint={t.hint} icon={t.icon} to={t.to} value={q.data ? t.value(q.data) : "…"} tone={q.data ? t.tone?.(q.data) : undefined} />)}</div></section>;
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{tiles.map((t) => <Stat key={t.id} label={t.label} hint={typeof t.hint === "string" ? t.hint : q.data ? t.hint(q.data) : "…"} icon={t.icon} to={t.to} hash={t.hash} value={q.data ? t.value(q.data) : "…"} tone={q.data ? t.tone?.(q.data) : undefined} />)}</div></section>;
       })}
       {(sales || cash) && <section className="space-y-3"><h2 className="text-lg font-semibold">06. Business Analytics</h2>
         <div className={sales && cash ? "grid gap-4 xl:grid-cols-[1.6fr_1fr]" : "grid gap-4"}>{sales && <MonthlyAnalytics year={year} />}{cash && <CashByAccount />}</div></section>}

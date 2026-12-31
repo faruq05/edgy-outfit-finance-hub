@@ -1,5 +1,12 @@
 import { useMemo, useState } from "react";
-import { Plus, ArrowRightLeft, Wallet } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { Plus, ArrowRightLeft, Paperclip, Wallet } from "lucide-react";
+import { toast } from "sonner";
+import { useDocumentView } from "@/components/app/DocumentView";
+import { useTable } from "@/lib/data";
+import { validateDocument } from "@/lib/documents";
+import { uploadDocumentFn } from "@/lib/documents.functions";
 import { Page, Section, Stats, Stat, DataTable, Modal, F, Grid, TextIn, WalletSelect, Pill, NativeSelect, Button, ConfirmButton, OldNew, PaymentFields } from "./kit";
 import { money, today, useIsAdmin, useRows, useRun, useSaveRow, type Row } from "@/lib/v3";
 import { walletHistory, type WalletOpening, type WalletTxn } from "@/lib/v3-calc";
@@ -48,9 +55,24 @@ function AssetDialog({ onClose }: { onClose: () => void }) {
 }
 
 // ---------------- Expenses ----------------
+/** Saves a file as a document linked to the expense, so it shows here and on the Documents page. */
+function useAttach() {
+  const upload = useServerFn(uploadDocumentFn); const qc = useQueryClient();
+  return async (expenseId: string, file: File) => {
+    const f = new FormData(); f.set("file", file); f.set("category", "Expense"); f.set("linked_type", "expenses"); f.set("linked_ref", expenseId);
+    await upload({ data: f }); await qc.invalidateQueries({ queryKey: ["table", "documents"] });
+  };
+}
+const FILE_TYPES = ".pdf,.png,.jpg,.jpeg,.xlsx";
+function AttachButton({ id, label }: { id: string; label: string }) {
+  const attach = useAttach(); const [busy, setBusy] = useState(false);
+  return <label className={"inline-flex cursor-pointer items-center gap-1 text-xs text-muted-foreground focus-within:underline hover:text-foreground" + (busy ? " pointer-events-none opacity-60" : "")}><Paperclip className="size-3.5" />{busy ? "Attaching…" : "Attach"}
+    <input type="file" className="sr-only" aria-label={`Attach a file to ${label}`} accept={FILE_TYPES} disabled={busy} onChange={async (e) => { const input = e.currentTarget; const f = input.files?.[0]; if (!f) return; setBusy(true); try { await validateDocument(f); await attach(id, f); toast.success("File attached."); } catch (x) { toast.error((x as Error).message); } finally { setBusy(false); input.value = ""; } }} /></label>;
+}
 export function ExpensesPage() {
   const isAdmin = useIsAdmin(); const run = useRun(); const ex = useRows<Row>("expenses", { order: "created_at" }); const wallets = useRows<Row>("wallets");
   const [open, setOpen] = useState(false); const year = today().slice(0, 4);
+  const docs = useTable("documents"); const view = useDocumentView(); const files = (id: string) => (docs.data ?? []).filter((d) => d.linked_type === "expenses" && d.linked_ref === id);
   const live = (ex.data ?? []).filter((e) => !e.voided_at && !e.archived_at);
   return (
     <Page title="Expenses" subtitle="Normal business expenses only. Stock, assets and commission payments are recorded in their own modules, and heat press is tracked on orders." actions={<Button onClick={() => setOpen(true)}><Plus className="size-4" /> Add expense</Button>}>
@@ -58,17 +80,31 @@ export function ExpensesPage() {
       <DataTable rows={ex.data ?? []} loading={ex.isLoading} cols={[
         { h: "Txn", cell: (r) => <span className="font-mono text-xs">{r.txn_no}</span> }, { h: "Date", cell: (r) => r.expense_date }, { h: "Category", cell: (r) => r.category }, { h: "Note", cell: (r) => r.note ?? r.payee ?? "" },
         { h: "Amount", right: true, cell: (r) => money(r.amount) }, { h: "Paid from", cell: (r) => r.paid ? nameOf(wallets.data, r.wallet_id) : <Pill tone="warning">Unpaid</Pill> },
+        { h: "Attachment", cell: (r) => <div className="flex flex-col items-start gap-1">{files(r.id).map((d) => <button key={d.id} type="button" className="max-w-40 truncate text-left text-sm text-primary underline-offset-2 hover:underline" title={d.name} onClick={() => void view.open(d)}>{d.name}</button>)}{!r.voided_at && <AttachButton id={r.id} label={r.txn_no} />}</div> },
         { h: "", cell: (r) => isAdmin && !r.voided_at ? <ConfirmButton label="Delete" reason variant="destructive" onConfirm={async (w) => { await run("void_expense", { _id: r.id, _reason: w }, "Expense voided"); }} /> : r.voided_at ? <Pill tone="danger">Void</Pill> : null },
       ]} />
       {open && <ExpenseDialog onClose={() => setOpen(false)} />}
+      {view.dialog}
     </Page>
   );
 }
 function ExpenseDialog({ onClose }: { onClose: () => void }) {
   const run = useRun(); const cats = useRows<Row>("expense_categories", { order: "sort", asc: true });
   const [date, setDate] = useState(today()); const [cat, setCat] = useState(""); const [amount, setAmount] = useState(""); const [paid, setPaid] = useState(true); const [wallet, setWallet] = useState(""); const [note, setNote] = useState(""); const [payee, setPayee] = useState("");
+  const attach = useAttach(); const [file, setFile] = useState<File | null>(null); const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    try {
+      // The file is checked before anything is saved, so a wrong file never leaves a half-finished expense.
+      if (file) { try { await validateDocument(file); } catch (e) { toast.error((e as Error).message); return; } }
+      const r = await run("post_expense", { _date: date, _category: cat, _amount: Number(amount), _paid: paid, _wallet: paid ? wallet : null, _note: note || null, _payee: payee || null }, "Expense saved");
+      if (!r.ok) return;
+      if (file) { try { await attach(r.data as unknown as string, file); } catch (e) { toast.error(`The expense is saved, but the file was not attached: ${(e as Error).message} Use Attach on the expense to try again.`); } }
+      onClose();
+    } finally { setBusy(false); }
+  };
   return (
-    <Modal open onClose={onClose} title="Add expense" footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button disabled={!cat || !(Number(amount) > 0) || (paid && !wallet)} onClick={async () => { const r = await run("post_expense", { _date: date, _category: cat, _amount: Number(amount), _paid: paid, _wallet: paid ? wallet : null, _note: note || null, _payee: payee || null }, "Expense saved"); if (r.ok) onClose(); }}>Save</Button></>}>
+    <Modal open onClose={onClose} title="Add expense" footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button disabled={busy || !cat || !(Number(amount) > 0) || (paid && !wallet)} onClick={() => void save()}>{busy ? "Saving…" : "Save"}</Button></>}>
       <Grid><F label="Date"><TextIn type="date" value={date} set={setDate} /></F>
         <F label="Category"><NativeSelect className="w-full" value={cat} onChange={(e) => setCat(e.target.value)}><option value="">Choose…</option>{(cats.data ?? []).filter((c) => c.is_active).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</NativeSelect></F>
         <F label="Amount (BDT)"><TextIn type="number" value={amount} set={setAmount} /></F>
@@ -76,6 +112,7 @@ function ExpenseDialog({ onClose }: { onClose: () => void }) {
         {paid ? <F label="Paid from wallet"><WalletSelect value={wallet} set={setWallet} /></F> : <F label="Who is owed"><TextIn value={payee} set={setPayee} /></F>}
       </Grid>
       <F label="Note"><TextIn value={note} set={setNote} /></F>
+      <F label="Attachment (optional)" hint="Receipt or bill. PDF, PNG, JPEG or XLSX, up to 20 MB"><input type="file" accept={FILE_TYPES} onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="block w-full text-xs text-muted-foreground file:mr-2 file:rounded-md file:border-0 file:bg-secondary file:p-2 file:text-foreground" /></F>
     </Modal>
   );
 }
