@@ -132,6 +132,25 @@ export function SupplierSelect({ value, set }: { value: string; set: (v: string)
   );
 }
 
+/** The OLD / NEW switch, the same on stock, assets, receivables, liabilities and shareholders. */
+export function OldNew({ value, set, oldText, newText, disabled }: { value: "old" | "new"; set: (v: "old" | "new") => void; oldText: string; newText: string; disabled?: boolean }) {
+  return <div className="flex flex-wrap gap-2">{(["old", "new"] as const).map((t) => <Button key={t} type="button" aria-pressed={value === t} variant={value === t ? "default" : "outline"} onClick={() => set(t)} disabled={disabled}>{t === "old" ? oldText : newText}</Button>)}</div>;
+}
+
+/** Who sold it, which wallet pays and how much now. Always shown; greyed out for OLD, which never moves cash. */
+export function PaymentFields({ old, supplier, setSupplier, party, setParty, wallet, setWallet, paid, setPaid, total }: { old: boolean; supplier: string; setSupplier: (v: string) => void; party: string; setParty: (v: string) => void; wallet: string; setWallet: (v: string) => void; paid: string; setPaid: (v: string) => void; total: number }) {
+  return (
+    <fieldset disabled={old} className={cn("min-w-0", old && "opacity-60")}>
+      <Grid>
+        <F label="Bought from (supplier)"><SupplierSelect value={supplier} set={setSupplier} /></F>
+        <F label="…or person's name" hint={supplier ? "Supplier chosen" : ""}><TextIn value={supplier ? "" : party} set={setParty} disabled={!!supplier} /></F>
+        <F label="Paid from wallet" hint={old ? "OLD never moves cash" : ""}><WalletSelect value={wallet} set={setWallet} allowNone="No payment now" /></F>
+        <F label={old ? "Amount paid now" : "Amount paid now *"} hint={old ? "OLD never moves cash" : "Default 0. The rest becomes payable"}><div className="flex gap-2"><TextIn type="number" value={old ? "" : paid} set={setPaid} /><Button type="button" variant="outline" onClick={(e) => { e.preventDefault(); setPaid(String(total)); }}>Full</Button></div></F>
+      </Grid>
+    </fieldset>
+  );
+}
+
 export function statusTone(s: string) { return s; }
 export function Money({ v }: { v: unknown }) { return <>{money(v)}</>; }
 
