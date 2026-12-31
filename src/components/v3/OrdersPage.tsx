@@ -21,13 +21,15 @@ export function OrdersPage() {
   const list = (orders.data ?? []).filter((o) => !o.archived_at && (!status || o.status === status) && `${o.order_no} ${o.customer_name} ${o.phone ?? ""}`.toLowerCase().includes(q.toLowerCase()));
   const sales = (orders.data ?? []).filter((o) => o.is_sale);
   const sum = (k: string) => sales.reduce((s, o) => s + Number(o[k] ?? 0), 0);
+  // Returned and cancelled orders are not sales, but what they cost or left behind is part of profit.
+  const profit = (k: string) => (orders.data ?? []).filter((o) => o.in_profit).reduce((s, o) => s + Number(o[k] ?? 0), 0);
   return (
     <Page title="Orders" subtitle="One saved order updates stock, profit, commission, COD and receivables. Profit = product sales and delivery charge − product, accessories, DTF, courier, heat press and other costs." actions={<Button onClick={() => setForm({})}><Plus className="size-4" /> New order</Button>}>
       <Stats>
         <Stat label="Sales (Total COD)" value={money(sum("net_sales"))} hint="Confirmed and delivered orders, less refunds" />
-        <Stat label="Order Gross Profit" value={money(sum("gross_profit"))} />
+        <Stat label="Order Gross Profit" value={money(profit("gross_profit"))} hint="Including losses on returned orders" />
         <Stat label="Commission earned" value={money(sum("commission_earned"))} />
-        <Stat label="Net Profit" value={money(sum("net_profit"))} tone={sum("net_profit") < 0 ? "bad" : "good"} />
+        <Stat label="Net Profit" value={money(profit("net_profit"))} tone={profit("net_profit") < 0 ? "bad" : "good"} hint="Gross profit − commission" />
       </Stats>
       <div className="flex flex-wrap items-center gap-2">
         <Input placeholder="Search order, customer, phone…" className="max-w-xs" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -39,12 +41,12 @@ export function OrdersPage() {
         { h: "Customer", cell: (r) => <div><div className="font-medium">{r.customer_name}</div><div className="text-xs text-muted-foreground">{r.phone}</div></div> },
         { h: "Status", cell: (r) => <Pill tone={tone(r.status)}>{r.status}</Pill> },
         { h: "Total COD", right: true, cell: (r) => money(r.total_cod) },
-        { h: "Gross profit", right: true, cell: (r) => closed(r) ? "—" : money(r.gross_profit) },
-        { h: "Net profit", right: true, cell: (r) => r.is_sale ? money(r.net_profit) : "—" },
+        { h: "Gross profit", right: true, cell: (r) => closed(r) && !r.in_profit ? "—" : money(r.gross_profit) },
+        { h: "Net profit", right: true, cell: (r) => r.in_profit ? money(r.net_profit) : "—" },
         { h: "Payment", cell: (r) => closed(r) ? (Number(r.refund_due) > 0 ? <Pill tone="warning">Refund due {money(r.refund_due)}</Pill> : "—") : <Pill tone={tone(r.payment_status)}>{r.payment_status}</Pill> },
         { h: "COD held", right: true, cell: (r) => Number(r.cod_held) > 0 ? money(r.cod_held) : "—" },
         { h: "", cell: (r) => (r.status === "Draft" || isAdmin) ? <ConfirmButton label="Delete" reason variant="destructive" onConfirm={async (w) => { await run("delete_order", { _id: r.id, _restock: true, _reason: w }, "Order deleted"); }}>
-          <DeleteImpact>Customer payments on this order return to their wallets. Stock used is returned to inventory. Commission earned is cancelled. The receivable and COD held disappear. The record is kept in the activity log.</DeleteImpact></ConfirmButton> : null },
+          <DeleteImpact>Customer payments and costs paid on this order return to their wallets. Stock used is returned to inventory. Commission earned is cancelled. The receivable and COD held disappear. The record is kept in the activity log.</DeleteImpact></ConfirmButton> : null },
       ]} />
       {form && <OrderForm order={form.order} onClose={() => setForm(null)} />}
       {view && <OrderDetail id={view} onClose={() => setView(null)} onEdit={(o) => { setView(null); setForm({ order: o }); }} />}
@@ -56,6 +58,18 @@ type Line = { item_id: string; query: string; qty: string; unit_price: string };
 type Kind = "product" | "accessory" | "dtf";
 const blank = (): Line => ({ item_id: "", query: "", qty: "1", unit_price: "" });
 const n = (v: unknown) => Number(v || 0);
+type Settle = "" | "wallet" | "unpaid" | "cod" | "elsewhere";
+type Other = { id?: string; label: string; amount: string; settle: Settle; wallet: string; old?: boolean };
+const SETTLE: Record<Exclude<Settle, "">, string> = { wallet: "Paid from a wallet", unpaid: "Not paid yet", cod: "Kept by the courier from the COD", elsewhere: "Already recorded elsewhere" };
+const SETTLE_HINT: Record<Exclude<Settle, "">, string> = { wallet: "The wallet goes down once.", unpaid: "Money you owe from delivery until you pay it.", cod: "The courier sends you the COD minus this cost.", elsewhere: "For example in a monthly courier bill. Lowers profit only." };
+
+/** How one order cost is settled, so it is counted exactly once. */
+function SettleFields({ name, value, wallet, set, setWallet, courier, old }: { name: string; value: Settle; wallet: string; set: (v: Settle) => void; setWallet: (v: string) => void; courier: boolean; old?: boolean | undefined }) {
+  return <Grid>
+    <F label={`How is the ${name} paid? *`} hint={value ? SETTLE_HINT[value] : old ? "This older order never said. Leave it, or choose now." : ""}><NativeSelect className="w-full" value={value} onChange={(e) => set(e.target.value as Settle)}><option value="">{old ? "Not stated (older order)" : "Choose…"}</option>{(Object.keys(SETTLE) as (keyof typeof SETTLE)[]).filter((k) => k !== "cod" || courier || value === "cod").map((k) => <option key={k} value={k}>{SETTLE[k]}</option>)}</NativeSelect></F>
+    {value === "wallet" && <F label={`Wallet that pays the ${name} *`}><WalletSelect value={wallet} set={setWallet} /></F>}
+  </Grid>;
+}
 
 function OrderForm({ order, onClose }: { order?: Row; onClose: () => void }) {
   const run = useRun();
@@ -67,9 +81,10 @@ function OrderForm({ order, onClose }: { order?: Row; onClose: () => void }) {
     status: order?.status ?? "Confirmed", delivery_charge: String(order?.delivery_charge ?? 0), courier_cost: String(order?.courier_cost ?? 0),
     heat_press_amount: String(order?.heat_press_amount ?? 0), commission_person_id: order?.commission_person_id ?? "",
     collection_mode: order?.collection_mode ?? "direct", note: order?.note ?? "", pay_wallet: "", pay_amount: "",
+    courier_settle: (order?.courier_settle ?? "") as string, courier_wallet: order?.courier_wallet_id ?? "",
   });
   const [lines, setLines] = useState<Record<Kind, Line[]>>({ product: [blank()], accessory: [], dtf: [] });
-  const [others, setOthers] = useState<{ label: string; amount: string }[]>([]);
+  const [others, setOthers] = useState<Other[]>([]);
   const [saved, setSaved] = useState<Row[] | null>(order ? null : []);
   const [busy, setBusy] = useState(false);
   const byId = useMemo(() => new Map((items.data ?? []).map((i) => [i.id, i])), [items.data]);
@@ -83,7 +98,7 @@ function OrderForm({ order, onClose }: { order?: Row; onClose: () => void }) {
       const rows = (i.data ?? []) as Row[];
       const of = (m: Kind) => rows.filter((x) => x.stock_items?.module === m).map((x) => ({ item_id: x.item_id, query: "", qty: String(x.qty), unit_price: String(x.unit_price) }));
       setLines({ product: of("product"), accessory: of("accessory"), dtf: of("dtf") });
-      setOthers((o.data ?? []).map((x) => ({ label: x.label, amount: String(x.amount) })));
+      setOthers(((o.data ?? []) as Row[]).map((x) => ({ id: x.id, label: x.label, amount: String(x.amount), settle: x.settle ?? "", wallet: x.wallet_id ?? "", old: !x.settle })));
       setSaved(rows);
     })();
     return () => { alive = false; };
@@ -121,13 +136,20 @@ function OrderForm({ order, onClose }: { order?: Row; onClose: () => void }) {
   if (sale) for (const id of new Set(all.map((l) => l.item_id).filter(Boolean))) if (wanted(id) > free(id)) problems.push(`Only ${num(free(id))} of ${byId.get(id)?.name} in stock.`);
   if (!order && n(d.pay_amount) > 0 && !d.pay_wallet) problems.push("Choose the wallet that received the payment.");
   if (!order && n(d.pay_amount) > f.income) problems.push("The payment received is more than the order total.");
+  const oldCourier = !!order && n(order.courier_cost) > 0 && !order.courier_settle;
+  const costs = [{ name: "courier cost", amount: d.courier_cost, settle: d.courier_settle, wallet: d.courier_wallet, old: oldCourier }, ...others.map((o) => ({ name: o.label.trim() || "other cost", amount: o.amount, settle: o.settle as string, wallet: o.wallet, old: o.old }))].filter((c) => n(c.amount) > 0);
+  for (const c of costs) {
+    if (!c.settle && !c.old) problems.push(`Say how the ${c.name} is paid.`);
+    if (c.settle === "wallet" && !c.wallet) problems.push(`Choose the wallet that pays the ${c.name}.`);
+    if (c.settle === "cod" && d.collection_mode !== "courier") problems.push(`The courier can keep the ${c.name} only when the courier collects the COD.`);
+  }
   const [tried, setTried] = useState(false);
   const save = async () => {
     setTried(true); if (problems.length || busy) return;
     const payload: any = { id: order?.id ?? null, customer_id: d.customer_id || null, customer_name: d.customer_name, phone: d.phone, address: d.address, order_date: d.order_date, status: d.status,
       delivery_charge: n(d.delivery_charge), courier_cost: n(d.courier_cost), design_cost: n(order?.design_cost), printing_cost: n(order?.printing_cost), heat_press_amount: n(d.heat_press_amount),
-      commission_person_id: d.commission_person_id || null, collection_mode: d.collection_mode, note: d.note,
-      items: all.filter((l) => l.item_id).map((l) => ({ item_id: l.item_id, qty: n(l.qty), unit_price: n(l.unit_price) })), other_costs: others.filter((o) => n(o.amount) > 0).map((o) => ({ label: o.label, amount: n(o.amount) })) };
+      commission_person_id: d.commission_person_id || null, collection_mode: d.collection_mode, note: d.note, courier_settle: d.courier_settle, courier_wallet_id: d.courier_settle === "wallet" ? d.courier_wallet : null, courier_paid_on: order?.courier_wallet_id === d.courier_wallet ? order?.courier_paid_on ?? null : null,
+      items: all.filter((l) => l.item_id).map((l) => ({ item_id: l.item_id, qty: n(l.qty), unit_price: n(l.unit_price) })), other_costs: others.filter((o) => n(o.amount) > 0).map((o) => ({ id: o.id ?? null, label: o.label, amount: n(o.amount), settle: o.settle, wallet_id: o.settle === "wallet" ? o.wallet : null })) };
     if (!order && n(d.pay_amount) > 0) payload.initial_payment = { wallet_id: d.pay_wallet, amount: n(d.pay_amount), date: d.order_date };
     setBusy(true); const r = await run("save_order", { _p: payload }, "Order saved"); setBusy(false);
     if (r.ok) onClose();
@@ -163,15 +185,17 @@ function OrderForm({ order, onClose }: { order?: Row; onClose: () => void }) {
         <PickSection kind="dtf" title="DTF" add="Add DTF size" empty="Choose the print size…" lines={lines.dtf} setLines={setKind("dtf")} items={items.data ?? []} free={free} unitCost={unitCost} total={costOf("dtf")} />
         <Grid>
           <F label="Courier cost (what the courier charges you)" hint={`Collected ${money(d.delivery_charge)}: ${n(d.delivery_charge) >= n(d.courier_cost) ? "adds" : "takes"} ${money(Math.abs(n(d.delivery_charge) - n(d.courier_cost)))} ${n(d.delivery_charge) >= n(d.courier_cost) ? "to" : "from"} profit`}><TextIn type="number" value={d.courier_cost} set={set("courier_cost")} /></F>
-          <F label="Heat press" hint="Reduces profit; not a cash expense"><TextIn type="number" value={d.heat_press_amount} set={set("heat_press_amount")} /></F>
+          <F label="Heat press" hint="Internal: reduces profit, never a wallet or an expense"><TextIn type="number" value={d.heat_press_amount} set={set("heat_press_amount")} /></F>
         </Grid>
+        {n(d.courier_cost) > 0 && <SettleFields name="courier cost" value={d.courier_settle as Settle} wallet={d.courier_wallet} set={set("courier_settle")} setWallet={set("courier_wallet")} courier={d.collection_mode === "courier"} old={oldCourier} />}
         {others.map((o, i) => (
-          <div key={i} className="grid gap-2 sm:grid-cols-[1fr_140px_auto]">
+          <div key={i} className="space-y-2"><div className="grid gap-2 sm:grid-cols-[1fr_140px_auto]">
             <TextIn value={o.label} set={(v) => setOthers((p) => p.map((x, j) => j === i ? { ...x, label: v } : x))} placeholder="Other cost name" />
             <TextIn type="number" value={o.amount} set={(v) => setOthers((p) => p.map((x, j) => j === i ? { ...x, amount: v } : x))} placeholder="Amount" />
-            <Button size="icon" variant="ghost" aria-label="Remove cost" onClick={() => setOthers((p) => p.filter((_, j) => j !== i))}><Trash2 className="size-4" /></Button>
+            <Button size="icon" variant="ghost" aria-label="Remove cost" onClick={() => setOthers((p) => p.filter((_, j) => j !== i))}><Trash2 className="size-4" /></Button></div>
+            {n(o.amount) > 0 && <SettleFields name={o.label.trim() || "other cost"} value={o.settle} wallet={o.wallet} set={(v) => setOthers((p) => p.map((x, j) => j === i ? { ...x, settle: v } : x))} setWallet={(v) => setOthers((p) => p.map((x, j) => j === i ? { ...x, wallet: v } : x))} courier={d.collection_mode === "courier"} old={o.old} />}
           </div>))}
-        <Button size="sm" variant="outline" onClick={() => setOthers((p) => [...p, { label: "", amount: "" }])}><Plus className="size-4" /> Other cost</Button>
+        <Button size="sm" variant="outline" onClick={() => setOthers((p) => [...p, { label: "", amount: "", settle: "", wallet: "" }])}><Plus className="size-4" /> Other cost</Button>
         {oldDesign > 0 && sum("Design and printing cost kept from this older order", oldDesign)}
         {sum("Total cost", f.cost, true)}
       </Part>
@@ -253,29 +277,32 @@ function OrderDetail({ id, onClose, onEdit }: { id: string; onClose: () => void;
   const orders = useRows<Row>("order_summary", {}); const pays = useRows<Row>("order_payments", { eq: { order_id: id }, order: "created_at" });
   const lines = useRows<Row>("order_items", { eq: { order_id: id } }); const items = useRows<Row>("stock_items", {});
   const others = useRows<Row>("order_other_costs", { eq: { order_id: id } }); const wallets = useRows<Row>("wallets", {});
+  const costPays = useRows<Row>("order_cost_payments", { eq: { order_id: id }, order: "created_at" });
   const [pay, setPay] = useState<"receipt" | "cod_settlement" | "refund" | null>(null);
+  const [closing, setClosing] = useState<"Returned" | "Cancelled" | null>(null); const [payCost, setPayCost] = useState<{ id: string | null; label: string; amount: number } | null>(null); const [fix, setFix] = useState(false);
   const o = (orders.data ?? []).find((x) => x.id === id);
   if (!o) return null;
   const nm = (i: string) => (items.data ?? []).find((x) => x.id === i)?.name ?? "—"; const wn = (i: string) => (wallets.data ?? []).find((x) => x.id === i)?.name ?? "—";
   const cancelled = closed(o);
   const deliver = async () => {
     const p = { id: o.id, customer_id: o.customer_id, customer_name: o.customer_name, phone: o.phone, address: o.address, order_date: o.order_date, status: "Delivered", delivery_charge: o.delivery_charge, courier_cost: o.courier_cost, design_cost: o.design_cost, printing_cost: o.printing_cost, heat_press_amount: o.heat_press_amount, commission_person_id: o.commission_person_id, collection_mode: o.collection_mode, note: o.note,
-      items: (lines.data ?? []).map((l) => ({ item_id: l.item_id, qty: l.qty, unit_price: l.unit_price })), other_costs: (others.data ?? []).map((x) => ({ label: x.label, amount: x.amount })) };
+      items: (lines.data ?? []).map((l) => ({ item_id: l.item_id, qty: l.qty, unit_price: l.unit_price })), other_costs: (others.data ?? []).map((x) => ({ id: x.id, label: x.label, amount: x.amount })) };
     await run("save_order", { _p: p }, "Marked delivered");
   };
-  const close = async (fn: "return_order" | "cancel_order", restock: boolean, word: string) => { const r = await run(fn, { _order: o.id, _restock: restock, _reason: `${word}, goods ${restock ? "returned to stock" : "not restocked"}` }, `Order ${word.toLowerCase()}, stock ${restock ? "restored" : "not restored"}`); if (r.ok) onClose(); };
   const mod = (i: string) => (items.data ?? []).find((x) => x.id === i)?.module;
   const group = (title: string, m: Kind) => { const g = (lines.data ?? []).filter((l) => mod(l.item_id) === m); return g.length ? <><div className="mb-1 mt-2 font-medium first:mt-0">{title}</div>{g.map((l) => <div key={l.id}>{row(`${nm(l.item_id)} × ${num(l.qty)}`, m === "product" ? money(l.qty * l.unit_price) : `cost ${money(l.qty * l.unit_cost)}`)}</div>)}</> : null; };
+  const how = (s: string | null, w: string | null) => s === "wallet" ? `paid from ${wn(w ?? "")}` : s === "unpaid" ? (Number(o.cost_due) > 0 ? "not paid yet" : "not paid") : s === "cod" ? "kept by the courier" : s === "elsewhere" ? "recorded elsewhere" : "payment not stated";
+  const costRow = (cid: string | null, label: string, amount: number, s: string | null, w: string | null) => <div key={cid ?? "courier"} className="flex justify-between gap-4 py-0.5"><span className="text-muted-foreground">{label}{Number(amount) > 0 && ` (${how(s, w)})`}{s === "unpaid" && Number(amount) > 0 && Number(o.cost_due) > 0 && <button type="button" className="ml-2 text-xs text-primary" onClick={() => setPayCost({ id: cid, label, amount: Number(amount) })}>Pay {label.toLowerCase()}</button>}</span><span className="tabular-nums">{money(amount)}</span></div>;
   const row = (l: string, v: React.ReactNode, strong = false) => <div className={"flex justify-between gap-4 py-0.5 " + (strong ? "border-t border-border pt-1.5 font-semibold" : "")}><span className="text-muted-foreground">{l}</span><span className="tabular-nums">{v}</span></div>;
   return (
     <Modal wide open onClose={onClose} title={`${o.order_no} · ${o.customer_name}`} description={`${o.order_date} · ${o.phone ?? ""} ${o.address ?? ""}`} footer={!cancelled && <>
       <Button variant="outline" onClick={() => onEdit(o)}><Pencil className="size-4" /> Edit</Button>
       {o.status === "Confirmed" && <Button variant="outline" disabled={!lines.data || !others.data} onClick={() => void deliver()}>Mark delivered</Button>}
-      {o.is_sale && <ChoiceButton label="Returned" title="Order returned" text="The goods came back. The sale, its commission and anything still owed are cancelled. Money already received stays in the wallet until you record a refund." onPick={(r) => close("return_order", r, "Returned")} />}
+      {o.is_sale && <Button variant="outline" disabled={!lines.data} onClick={() => setClosing("Returned")}>Returned</Button>}
       {isAdminOrDraft(o, isAdmin) && <ConfirmButton label="Delete order" reason variant="destructive" onConfirm={async (w) => { const r = await run("delete_order", { _id: o.id, _restock: true, _reason: w }, "Order deleted"); if (r.ok) onClose(); }}>
         <DeleteImpact>Reverses every payment (wallets), the stock used (goods returned), commission, receivable and COD held. Customer payments return to their wallets.</DeleteImpact></ConfirmButton>}
-      <ChoiceButton label="Cancel order" title="Cancel order" text="The order is cancelled with its commission and anything still owed. Money already received stays in the wallet until you record a refund." onPick={(r) => close("cancel_order", r, "Cancelled")} /></>}>
-      <div className="flex flex-wrap gap-2"><Pill tone={tone(o.status)}>{o.status}</Pill>{!cancelled && <Pill tone={tone(o.payment_status)}>{o.payment_status}</Pill>}{o.restocked === false && <Pill tone="warning">Goods not restocked</Pill>}</div>
+      <Button variant="outline" disabled={!lines.data} onClick={() => setClosing("Cancelled")}>Cancel order</Button></>}>
+      <div className="flex flex-wrap gap-2"><Pill tone={tone(o.status)}>{o.status}</Pill>{!cancelled && <Pill tone={tone(o.payment_status)}>{o.payment_status}</Pill>}{o.restocked === false && <Pill tone="warning">Goods not restocked</Pill>}{o.restocked && Number(o.lost_goods) > 0 && <Pill tone="warning">Part of the goods lost</Pill>}</div>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="rounded-lg border border-border p-3 text-sm">
           <div className="mb-1 font-medium">Income</div>
@@ -283,22 +310,25 @@ function OrderDetail({ id, onClose, onEdit }: { id: string; onClose: () => void;
           {Number(o.price_refunds) > 0 && o.is_sale && <>{row("Refunded after delivery", money(-o.price_refunds))}{row("Sales after refunds", money(o.net_sales), true)}</>}
           {Number(o.refund_due) > 0 && row("Still to refund to the customer", money(o.refund_due), true)}
           <div className="mb-1 mt-2 font-medium">Cost</div>
-          {row("Product cost", money(o.goods_cost ?? o.product_cost))}{row("Accessories cost", money(o.accessory_cost))}{row("DTF cost", money(o.dtf_cost))}{row("Courier cost", money(o.courier_cost))}{row("Heat press", money(o.heat_press_amount))}
+          {row("Product cost", money(o.goods_cost ?? o.product_cost))}{row("Accessories cost", money(o.accessory_cost))}{row("DTF cost", money(o.dtf_cost))}{costRow(null, "Courier cost", o.courier_cost, o.courier_settle, o.courier_wallet_id)}{row("Heat press", money(o.heat_press_amount))}
           {Number(o.design_cost) > 0 && row("Design cost (older order)", money(o.design_cost))}{Number(o.printing_cost) > 0 && row("Printing cost (older order)", money(o.printing_cost))}
-          {(others.data ?? []).map((x) => <div key={x.id}>{row(`Other: ${x.label}`, money(x.amount))}</div>)}
-          {row("Gross profit", money(o.gross_profit), true)}{row(`Commission${o.commission_person_name ? ` (${o.commission_person_name}, ${o.commission_pct}%)` : ""}`, money(o.commission_earned))}{row("Net profit", money(o.net_profit), true)}
-          {cancelled && <p className="mt-2 text-xs text-muted-foreground">{o.status} orders are not counted in sales or profit.</p>}
+          {((others.data ?? []) as Row[]).map((x) => costRow(x.id, x.label, x.amount, x.settle, x.wallet_id))}
+          {o.closed_from && <><div className="mb-1 mt-2 font-medium">Result of this {o.status.toLowerCase()} order</div>
+            {row("Money kept (no commission)", money(o.retained))}{row("Order costs spent", money(-o.cost_spent))}{row("Goods lost or damaged", money(-o.lost_goods))}</>}
+          {(!cancelled || o.in_profit) && <>{row("Gross profit", money(o.gross_profit), true)}{row(`Commission${o.commission_person_name ? ` (${o.commission_person_name}, ${o.commission_pct}%)` : ""}`, money(o.commission_earned))}{row("Net profit", money(o.net_profit), true)}</>}
+          {cancelled && <p className="mt-2 text-xs text-muted-foreground">{o.in_profit ? `${o.status} orders are not sales. The income and costs above show the order as it was; only the result counts in profit.` : `This order was ${o.status.toLowerCase()} before the return rules existed, so it is not counted in sales or profit.`}</p>}
         </div>
         <div className="rounded-lg border border-border p-3 text-sm">
           {group("Product", "product")}{group("Accessories", "accessory")}{group("DTF", "dtf")}
           <div className="mb-1 mt-3 font-medium">Money</div>
-          {row("Received into wallets", money(o.receipts + o.settlements - o.refunds))}{row("COD held by courier", money(o.cod_held))}{row("Customer still owes (receivable)", money(o.receivable))}
+          {row("Received into wallets", money(o.receipts + o.settlements - o.refunds))}{Number(o.cost_kept) > 0 && row("Costs kept by the courier", money(o.cost_kept))}{Number(o.cost_due) > 0 && row("Order costs you still owe", money(o.cost_due))}{o.closed_from && row("Refundable amount agreed", money(o.refund_agreed))}{row("COD held by courier", money(o.cod_held))}{row("Customer still owes (receivable)", money(o.receivable))}
         </div>
       </div>
-      {(!cancelled || Number(o.received_total) > 0) && <div className="flex flex-wrap gap-2">
+      {(!cancelled || Number(o.received_total) > 0 || Number(o.customer_paid) > 0) && <div className="flex flex-wrap gap-2">
         {!cancelled && <><Button size="sm" onClick={() => setPay("receipt")} disabled={o.total_cod - o.receipts + Number(o.advance_refunds ?? 0) - o.cod_courier_amount <= 0}>Record customer payment</Button>
         <Button size="sm" variant="outline" onClick={() => setPay("cod_settlement")} disabled={Number(o.cod_held) <= 0}>Courier settled COD</Button></>}
-        {isAdmin && <Button size="sm" variant="outline" onClick={() => setPay("refund")} disabled={Number(o.received_total) <= 0}>Refund customer</Button>}
+        {isAdmin && <Button size="sm" variant="outline" onClick={() => setPay("refund")} disabled={(o.closed_from ? Number(o.refund_due) : Number(o.customer_paid)) <= 0}>Refund customer</Button>}
+        {isAdmin && o.closed_from && <Button size="sm" variant="outline" onClick={() => setFix(true)}>Change refundable amount</Button>}
       </div>}
       <DataTable rows={pays.data ?? []} empty="No payments yet." cols={[
         { h: "Txn", cell: (r) => <span className="font-mono text-xs">{r.txn_no}</span> }, { h: "Date", cell: (r) => r.pay_date },
@@ -306,22 +336,62 @@ function OrderDetail({ id, onClose, onEdit }: { id: string; onClose: () => void;
         { h: "Wallet", cell: (r) => wn(r.wallet_id) }, { h: "Amount", right: true, cell: (r) => money(r.amount) },
         { h: "", cell: (r) => isAdmin && !r.voided_at ? <ConfirmButton label="Delete" reason variant="destructive" onConfirm={async (w) => { await run("void_order_payment", { _id: r.id, _reason: w }, "Payment voided"); }} /> : null },
       ]} />
+      {(costPays.data ?? []).length > 0 && <DataTable rows={costPays.data ?? []} cols={[
+        { h: "Txn", cell: (r) => <span className="font-mono text-xs">{r.txn_no}</span> }, { h: "Date", cell: (r) => r.pay_date }, { h: "Cost paid", cell: (r) => <>{r.label} {r.voided_at && <Pill tone="danger">Void</Pill>}</> },
+        { h: "Wallet", cell: (r) => wn(r.wallet_id) }, { h: "Amount", right: true, cell: (r) => money(r.amount) },
+        { h: "", cell: (r) => isAdmin && !r.voided_at ? <ConfirmButton label="Delete" reason variant="destructive" onConfirm={async (w) => { await run("void_order_cost_payment", { _id: r.id, _reason: w }, "Cost payment deleted"); }}><DeleteImpact>The wallet gets this money back and the cost is not paid yet again.</DeleteImpact></ConfirmButton> : null },
+      ]} />}
+      {closing && <CloseDialog order={o} status={closing} lines={lines.data ?? []} name={nm} isAdmin={isAdmin} onClose={() => setClosing(null)} onDone={onClose} />}
+      {payCost && <PayCostDialog order={o} cost={payCost} onClose={() => setPayCost(null)} />}
+      {fix && <RefundableDialog order={o} onClose={() => setFix(false)} />}
       {pay && <PayDialog order={o} kind={pay} onClose={() => setPay(null)} />}
     </Modal>
   );
 }
 
-/** A button that asks what happened to the goods before the order is returned or cancelled. */
-function ChoiceButton({ label, title, text, onPick }: { label: string; title: string; text: string; onPick: (restock: boolean) => Promise<void> }) {
-  const [open, setOpen] = useState(false); const [busy, setBusy] = useState(false);
-  const pick = async (r: boolean) => { setBusy(true); await onPick(r); setBusy(false); setOpen(false); };
-  return <><Button variant="outline" onClick={() => setOpen(true)}>{label}</Button>
-    <Modal open={open} onClose={() => setOpen(false)} title={title} footer={<><Button variant="ghost" onClick={() => setOpen(false)}>Back</Button><Button variant="outline" disabled={busy} onClick={() => void pick(false)}>Goods lost or damaged</Button><Button disabled={busy} onClick={() => void pick(true)}>Goods back in stock</Button></>}>
-      <p className="text-sm">{text}</p><p className="text-sm text-muted-foreground">Choose what happened to the goods.</p></Modal></>;
+/** What came back, and how much the customer gets back. Nothing is assumed: both are typed. */
+function CloseDialog({ order, status, lines, name, isAdmin, onClose, onDone }: { order: Row; status: "Returned" | "Cancelled"; lines: Row[]; name: (id: string) => string; isAdmin: boolean; onClose: () => void; onDone: () => void }) {
+  const run = useRun(); const [goods, setGoods] = useState(""); const [back, setBack] = useState<Record<string, string>>({}); const [amount, setAmount] = useState(""); const [busy, setBusy] = useState(false);
+  const paid = Number(order.customer_paid ?? order.received_total); const took = !!order.is_sale;
+  const qty = (l: Row) => goods === "all" ? Number(l.qty) : goods === "none" ? 0 : n(back[l.id]);
+  const lost = took && goods ? lines.reduce((s, l) => s + (Number(l.qty) - qty(l)) * Number(l.unit_cost), 0) : 0;
+  const badQty = goods === "some" && lines.some((l) => n(back[l.id]) < 0 || n(back[l.id]) > Number(l.qty));
+  const badAmount = paid > 0 && (amount === "" || Number(amount) < 0 || Number(amount) > paid);
+  const blocked = paid > 0 && !isAdmin;
+  const word = status === "Returned" ? "return" : "cancellation";
+  const save = async () => {
+    setBusy(true);
+    const r = await run(status === "Returned" ? "return_order" : "cancel_order", { _order: order.id, _restock: goods === "all", _reason: `${status}, ${!took ? "no goods had left" : goods === "all" ? "goods returned to stock" : goods === "none" ? "goods lost or damaged" : "part of the goods returned to stock"}`,
+      _refundable: paid > 0 ? Number(amount) : 0, _back: took && goods === "some" ? lines.map((l) => ({ id: l.id, qty: n(back[l.id]) })) : null }, `Order ${status.toLowerCase()}`);
+    setBusy(false); if (r.ok) onDone();
+  };
+  return (
+    <Modal open onClose={onClose} title={status === "Returned" ? "Order returned" : "Cancel order"} description="The sale, its commission and anything the customer still owed are cancelled." footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button disabled={busy || blocked || (took && !goods) || badQty || badAmount} onClick={() => void save()}>Save {word}</Button></>}>
+      {blocked && <p role="alert" className="text-sm text-destructive">The customer paid {money(paid)}, so an administrator has to enter the refundable amount.</p>}
+      {took && <F label="What happened to the goods? *" hint="Only goods that can be sold again go back to stock, at their original cost."><NativeSelect className="w-full" value={goods} onChange={(e) => setGoods(e.target.value)}><option value="">Choose…</option><option value="all">All can be sold again</option><option value="none">All lost or damaged</option><option value="some">Some can be sold again</option></NativeSelect></F>}
+      {goods === "some" && <Grid>{lines.map((l) => <F key={l.id} label={`${name(l.item_id)}: how many of ${num(l.qty)} can be sold again`}><TextIn type="number" value={back[l.id] ?? ""} set={(v) => setBack((p) => ({ ...p, [l.id]: v }))} placeholder="0" /></F>)}</Grid>}
+      {paid > 0 && !blocked && <F label="Refundable amount *" hint={`The customer paid ${money(paid)}. Delivery charge on this order: ${money(order.delivery_charge)}. Type what goes back to the customer, 0 if nothing.`}><TextIn type="number" value={amount} set={setAmount} /></F>}
+      {(lost > 0 || (paid > 0 && !badAmount)) && <div className="space-y-1 rounded-lg bg-secondary/40 p-3 text-sm">
+        {paid > 0 && !badAmount && <><div className="flex justify-between"><span className="text-muted-foreground">Owed to the customer until you refund it</span><span>{money(amount)}</span></div><div className="flex justify-between"><span className="text-muted-foreground">Kept as income, without commission</span><span>{money(paid - Number(amount))}</span></div></>}
+        {lost > 0 && <div className="flex justify-between"><span className="text-muted-foreground">Goods lost, at cost (loss on this order)</span><span>{money(-lost)}</span></div>}</div>}
+    </Modal>
+  );
+}
+
+function PayCostDialog({ order, cost, onClose }: { order: Row; cost: { id: string | null; label: string; amount: number }; onClose: () => void }) {
+  const run = useRun(); const [w, setW] = useState(""); const [d, setD] = useState(today());
+  return <Modal open onClose={onClose} title={`Pay: ${cost.label}`} description={`${money(cost.amount)} for ${order.order_no}. The wallet and what you owe go down together. Profit does not change.`} footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button disabled={!w} onClick={async () => { const r = await run("pay_order_cost", { _order: order.id, _cost: cost.id, _wallet: w, _date: d }, "Cost paid"); if (r.ok) onClose(); }}>Save</Button></>}>
+    <Grid><F label="Wallet"><WalletSelect value={w} set={setW} /></F><F label="Date"><TextIn type="date" value={d} set={setD} /></F></Grid></Modal>;
+}
+
+function RefundableDialog({ order, onClose }: { order: Row; onClose: () => void }) {
+  const run = useRun(); const [a, setA] = useState(String(order.refund_agreed)); const [why, setWhy] = useState(""); const max = Number(order.customer_paid) + Number(order.return_refunds);
+  return <Modal open onClose={onClose} title="Change the refundable amount" description={`Already refunded ${money(order.return_refunds)}. The customer paid ${money(max)}. The change stays in the activity log.`} footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button disabled={a === "" || Number(a) < Number(order.return_refunds) || Number(a) > max || why.trim().length < 3} onClick={async () => { const r = await run("set_refundable", { _order: order.id, _amount: Number(a), _reason: why }, "Refundable amount changed"); if (r.ok) onClose(); }}>Save</Button></>}>
+    <Grid><F label="Refundable amount"><TextIn type="number" value={a} set={setA} /></F><F label="Reason (required)"><TextIn value={why} set={setWhy} /></F></Grid></Modal>;
 }
 
 function PayDialog({ order, kind, onClose }: { order: Row; kind: "receipt" | "cod_settlement" | "refund"; onClose: () => void }) {
-  const run = useRun(); const max = kind === "receipt" ? order.total_cod - order.receipts + Number(order.advance_refunds ?? 0) - order.cod_courier_amount : kind === "cod_settlement" ? order.cod_held : order.received_total;
+  const run = useRun(); const max = kind === "receipt" ? order.total_cod - order.receipts + Number(order.advance_refunds ?? 0) - order.cod_courier_amount : kind === "cod_settlement" ? order.cod_held : order.closed_from ? order.refund_due : order.customer_paid;
   const [w, setW] = useState(""); const [a, setA] = useState(String(max)); const [date, setDate] = useState(today());
   return (
     <Modal open onClose={onClose} title={kind === "receipt" ? "Record customer payment" : kind === "cod_settlement" ? "Courier settled COD" : "Refund customer"} description={`Up to ${money(max)}. The selected wallet ${kind === "refund" ? "decreases" : "increases"}.`} footer={<>
