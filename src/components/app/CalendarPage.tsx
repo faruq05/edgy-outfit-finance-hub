@@ -79,7 +79,7 @@ export function CalendarPage() {
 
   const events: CalendarEvent[] = expandReminders(rows, range);
 
-  for (const order of finance.data?.orders ?? []) {
+  for (const order of (finance.data?.orders ?? []).filter((o) => !o.voided_at)) {
     events.push({
       key: `order:${order.id}`,
       sourceId: order.id,
@@ -468,12 +468,12 @@ export function CalendarPage() {
                   )}
                 >
                   <div className="mb-2 flex items-center justify-between gap-1">
-                    <Button
+                    <button
                       type="button"
                       aria-label={`View ${formatDate(date)}`}
                       aria-current={date === today ? "date" : undefined}
                       className={cn(
-                        "rounded-md px-2 py-1 text-sm font-medium hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        "cursor-pointer rounded-md px-2 py-1 text-sm font-medium text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         date === today && "bg-primary text-primary-foreground hover:bg-primary/90",
                         outsideMonth && "text-muted-foreground",
                       )}
@@ -485,7 +485,7 @@ export function CalendarPage() {
                       {view === "month"
                         ? Number(date.slice(-2))
                         : formatDate(date, { weekday: "short", month: "short", day: "numeric" })}
-                    </Button>
+                    </button>
 
                     <Button
                       variant="ghost"
@@ -503,12 +503,12 @@ export function CalendarPage() {
                       const currentStatus = eventStatus(event, today);
 
                       return (
-                        <Button
+                        <button
                           key={event.key}
                           type="button"
                           onClick={() => openEvent(event)}
                           className={cn(
-                            "block w-full rounded-md border border-border bg-background p-2 text-left text-xs transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                            "block w-full cursor-pointer whitespace-normal rounded-md border border-border bg-background p-2 text-left text-xs text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                             currentStatus === "overdue" && "border-destructive/40 bg-destructive/5",
                             currentStatus === "upcoming" && "border-primary/30",
                             event.done && "bg-muted text-muted-foreground",
@@ -530,7 +530,7 @@ export function CalendarPage() {
                                 ? "Recurring reminder"
                                 : "Reminder"}
                           </span>
-                        </Button>
+                        </button>
                       );
                     })}
 

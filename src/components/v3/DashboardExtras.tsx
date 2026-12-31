@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { Link } from "@tanstack/react-router";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { CalendarDays, Plus, Receipt, Wallet, PackagePlus, ShoppingBag, HandCoins } from "lucide-react";
-import { money, num, useRows, type Row } from "@/lib/v3";
+import { money, num, useRows, type Row, today } from "@/lib/v3";
 
 const tip = { contentStyle: { background: "var(--card)", border: "1px solid var(--border)", color: "var(--foreground)" } };
 
@@ -18,7 +18,7 @@ export function MonthlyAnalytics({ year }: { year: number }) {
     for (const o of orders.data ?? []) {
       if (!o.is_sale || !String(o.order_date).startsWith(String(year))) continue;
       const m = months[Number(String(o.order_date).slice(5, 7)) - 1];
-      if (m) { m.sales += Number(o.total_cod) || 0; m.net += Number(o.net_profit) || 0; }
+      if (m) { m.sales += Number(o.net_sales ?? o.total_cod) || 0; m.net += Number(o.net_profit) || 0; }
     }
     return months.map((m) => ({ ...m, sales: Math.round(m.sales * 100) / 100, net: Math.round(m.net * 100) / 100 }));
   }, [orders.data, year]);
@@ -82,7 +82,7 @@ export function Deadlines() {
   const payables = useRows<Row>("payables_summary", {});
   const receivables = useRows<Row>("receivables_all", {});
   const items = useMemo(() => {
-    const t = new Date().toISOString().slice(0, 10);
+    const t = today();
     const r = (reminders.data ?? []).filter((x) => !x.done).map((x) => ({ id: `r${x.id}`, date: x.remind_date as string, title: x.title as string, detail: x.category as string, to: "/calendar" as const }));
     const p = (payables.data ?? []).filter((x) => !x.voided_at && Number(x.remaining) > 0 && x.due_date).map((x) => ({ id: `p${x.id}`, date: x.due_date as string, title: x.party_name as string, detail: `${x.kind} · ${money(x.remaining)}`, to: "/dues" as const }));
     const c = (receivables.data ?? []).filter((x) => Number(x.remaining) > 0 && x.due_date).map((x) => ({ id: `c${x.ref_id ?? x.reference}`, date: x.due_date as string, title: x.customer_name ?? "Customer", detail: `Receivable · ${money(x.remaining)}`, to: "/dues" as const }));

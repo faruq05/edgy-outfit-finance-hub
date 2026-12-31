@@ -11,9 +11,9 @@ export function GlobalSearch() {
   const items = useRows<any>("stock_items", { order: "name", asc: true });
   const customers = useRows<any>("customers", { order: "name", asc: true });
   const hit = (...v: (string | null | undefined)[]) => v.some((x) => x?.toLowerCase().includes(needle));
-  const o = needle ? (orders.data ?? []).filter((r: any) => !r.archived_at && hit(r.order_no, r.customer_name, r.phone)).slice(0, 5) : [];
-  const p = needle ? (items.data ?? []).filter((r: any) => hit(r.name, r.sku)).slice(0, 5) : [];
-  const c = needle ? (customers.data ?? []).filter((r: any) => hit(r.name, r.phone)).slice(0, 4) : [];
+  const o = needle ? (orders.data ?? []).filter((r: any) => !r.archived_at && !r.voided_at && hit(r.order_no, r.customer_name, r.phone)).slice(0, 5) : [];
+  const p = needle ? (items.data ?? []).filter((r: any) => !r.voided_at && hit(r.name, r.sku)).slice(0, 5) : [];
+  const c = needle ? (customers.data ?? []).filter((r: any) => !r.voided_at && hit(r.name, r.phone)).slice(0, 4) : [];
   const route = (m: string) => (m === "accessory" ? "/accessories" : m === "dtf" ? "/dtf" : "/products");
   return (
     <div className="relative max-w-md">

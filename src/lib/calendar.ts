@@ -46,11 +46,7 @@ export function dateKey(date: Date): string {
 }
 
 export function localToday(date = new Date()): string {
-  return [
-    date.getFullYear(),
-    String(date.getMonth() + 1).padStart(2, "0"),
-    String(date.getDate()).padStart(2, "0"),
-  ].join("-");
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(date);
 }
 
 export function addDays(value: string, days: number): string {

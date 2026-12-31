@@ -4,7 +4,7 @@ import { Upload, Download } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Page, Section, Stats, Stat, DataTable, Pill, Button, ConfirmButton } from "./kit";
 import { download } from "@/lib/export";
-import { money, useIsAdmin, useRows, useRun, type Row } from "@/lib/v3";
+import { money, useIsAdmin, useRows, useRun, type Row, today } from "@/lib/v3";
 
 // ---------------- Excel import (opening balances) ----------------
 const SHEETS: Record<string, { key: string; module?: string; cols: [string, string][] }> = {
@@ -22,8 +22,10 @@ const SHEETS: Record<string, { key: string; module?: string; cols: [string, stri
   "Order lines": { key: "order_items", cols: [["order_ref", "Order ref"], ["module", "Module"], ["item_name", "Item name"], ["qty", "Quantity"], ["unit_price", "Price per piece"]] },
   "Commission payments": { key: "commission_payments", cols: [["ref", "Ref"], ["date", "Date"], ["person", "Commission person"], ["amount", "Amount"], ["wallet", "Wallet"], ["note", "Note"]] },
 };
+// Excel dates arrive as (almost) local midnight; reading them as UTC moved them one day back in Dhaka.
+const sheetDate = (v: Date) => { const d = new Date(v.getTime() + 12 * 36e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
-const cell = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : v === undefined || v === null ? "" : typeof v === "number" ? v : String(v).trim());
+const cell = (v: unknown) => (v instanceof Date ? sheetDate(v) : v === undefined || v === null ? "" : typeof v === "number" ? v : String(v).trim());
 
 export function ImportPage() {
   const isAdmin = useIsAdmin(); const run = useRun(); const ref = useRef<HTMLInputElement>(null); const logs = useRows<Row>("import_logs", { order: "created_at" });
@@ -46,11 +48,11 @@ export function ImportPage() {
       {!isAdmin && <p className="text-sm text-muted-foreground">Only administrators can import.</p>}
       <input ref={ref} type="file" accept=".xlsx,.xls" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(f); e.target.value = ""; }} />
       <Button disabled={!isAdmin} onClick={() => ref.current?.click()}><Upload className="size-4" /> Choose Excel file</Button>
-      {preview && payload && <Section title={`Preview: ${file}`} hint="Nothing is saved until you confirm. Rows with problems are skipped.">
+      {preview && <Section title={`Preview: ${file}`} hint="Nothing is saved until you confirm. Rows with problems are skipped.">
         <Stats><Stat label="Rows accepted" value={preview.accepted} tone="good" /><Stat label="Rows rejected" value={preview.rejected} tone={preview.rejected ? "bad" : undefined} /></Stats>
         {preview.accepted_by_sheet && Object.keys(preview.accepted_by_sheet).length > 0 && <DataTable rows={Object.entries(preview.accepted_by_sheet).map(([k, v]) => ({ id: k, k, v }))} cols={[{ h: "Sheet", cell: (r) => r.k }, { h: "Rows that will be saved", right: true, cell: (r) => r.v }]} />}
         {preview.issues.length > 0 && <DataTable rows={preview.issues.map((x, i) => ({ id: String(i), ...x }))} cols={[{ h: "Sheet", cell: (r) => r.sheet }, { h: "Row", right: true, cell: (r) => r.row }, { h: "Problem", cell: (r) => r.error }]} />}
-        <Button disabled={busy || preview.accepted === 0} onClick={async () => { setBusy(true); const r = await run("import_opening", { _payload: payload, _file_name: file, _commit: true }, "Import saved"); setBusy(false); if (r.ok) { setPayload(null); setPreview(null); } }}>{busy ? "Importing…" : `Import ${preview.accepted} rows`}</Button></Section>}
+        <Button disabled={busy || preview.accepted === 0} onClick={async () => { setBusy(true); const r = await run("import_opening", { _payload: payload!, _file_name: file, _commit: true }, "Import saved"); setBusy(false); if (r.ok) { setPayload(null); setPreview(null); } }}>{busy ? "Importing…" : `Import ${preview.accepted} rows`}</Button></Section>}
       <Section title="Import log" hint="Each imported record is deleted from its own module with Delete, which reverses its effects. Removing a log line here does not change any record."><DataTable rows={logs.data ?? []} cols={[{ h: "When", cell: (r) => r.created_at.slice(0, 16).replace("T", " ") }, { h: "File", cell: (r) => r.file_name }, { h: "Accepted", right: true, cell: (r) => r.inserted }, { h: "Rejected", right: true, cell: (r) => r.skipped }, { h: "Issues", cell: (r) => (r.issues ?? []).slice(0, 3).map((i: any) => `${i.sheet} #${i.row}: ${i.error}`).join("; ") }, { h: "", cell: (r) => isAdmin ? <ConfirmButton label="Delete" variant="destructive" onConfirm={async () => { await supabase.from("import_logs").delete().eq("id", r.id); await logs.refetch(); }}><p className="text-sm text-muted-foreground">Removes this log line only. The imported records stay, and are deleted from their own modules.</p></ConfirmButton> : null }]} /></Section>
     </Page>
   );
@@ -65,7 +67,7 @@ const ARCH: { table: string; label: string; name: (r: Row) => string; date: (r: 
 export function ArchivePageV3() {
   const isAdmin = useIsAdmin(); const run = useRun();
   const o = useRows<Row>("orders", {}); const e = useRows<Row>("expenses", {}); const c = useRows<Row>("customers", {}); const data: Record<string, Row[] | undefined> = { orders: o.data, expenses: e.data, customers: c.data };
-  const old = (d: string) => d < new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+  const old = (d: string) => d < today(new Date(Date.now() - 30 * 864e5));
   return (
     <Page title="Archive" subtitle="Archived records are hidden from working lists but stay in every total and report. Records can be archived after 30 days.">
       {ARCH.map((a) => { const rows = data[a.table] ?? []; const arch = rows.filter((r) => r.archived_at); const can = rows.filter((r) => !r.archived_at && old(a.date(r)) && (a.table !== "orders" || ["Cancelled", "Returned", "Delivered"].includes(r.status)));
