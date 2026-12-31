@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { costToSave, entryTotal, fillCost, heatPress, orderProfit, walletHistory, yearChoices } from "@/lib/v3-calc";
+import { costToSave, entryDeleteBlock, entryTotal, fillCost, heatPress, orderProfit, walletHistory, yearChoices } from "@/lib/v3-calc";
 
 describe("cost per unit or total cost", () => {
   it("works out the total from the unit cost", () => {
@@ -57,4 +57,15 @@ describe("heat press report", () => {
     expect(heatPress(orders, lines, { q: "buyer 2" }).orders).toBe(1);
     expect(heatPress(orders, lines, { q: "none" })).toMatchObject({ total: 0, orders: 0, pieces: 0 });
   });
+});
+
+describe("deleting one stock entry", () => {
+  it("allows an entry that is still fully in stock", () => { expect(entryDeleteBlock({ qty: 10, total_cost: 1500 }, { qty_on_hand: 10, stock_value: 1500 })).toBe(""); });
+  it("refuses when some pieces were used", () => { expect(entryDeleteBlock({ qty: 40, total_cost: 1000 }, { qty_on_hand: 38, stock_value: 950 })).toContain("already used"); });
+  it("allows it again once the correct entry is added", () => { expect(entryDeleteBlock({ qty: 40, total_cost: 1000 }, { qty_on_hand: 78, stock_value: 1950 })).toBe(""); });
+  it("refuses when the value left would be negative or left without pieces", () => {
+    expect(entryDeleteBlock({ qty: 50, total_cost: 15000 }, { qty_on_hand: 60, stock_value: 8000 })).not.toBe("");
+    expect(entryDeleteBlock({ qty: 10, total_cost: 1000 }, { qty_on_hand: 10, stock_value: 1400 })).not.toBe("");
+  });
+  it("asks to delete a later repayment first", () => { expect(entryDeleteBlock({ qty: 1, total_cost: 5 }, { qty_on_hand: 9, stock_value: 45 }, 5)).toContain("Cash & Accounts"); });
 });
