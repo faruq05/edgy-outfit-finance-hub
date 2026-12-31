@@ -467,3 +467,5 @@ grant execute on function public.return_order(uuid,boolean,text), public.post_st
   public.add_shareholder(text,numeric,text,numeric,date,uuid) to authenticated, service_role;
 
 commit;
+
+notify pgrst, 'reload schema';
