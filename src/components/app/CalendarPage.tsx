@@ -12,8 +12,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { useFinance, useRemove, useSave, useTable } from "@/lib/data";
-import { dueRows } from "@/lib/finance";
+import { useRemove, useSave, useTable } from "@/lib/data";
 import {
   daysInRange,
   eventStatus,
@@ -52,7 +51,9 @@ function errorMessage(error: unknown) {
 
 export function CalendarPage() {
   const reminders = useTable("reminders");
-  const finance = useFinance();
+  const finance = { data: { orders: (useTable("orders").data ?? []) as any[], dues: [] as any[] }, isPending: false, error: null as Error | null, refetch: async () => undefined };
+  const payables = useTable("payables");
+  const openRec = useTable("opening_receivables");
   const save = useSave("reminders");
   const remove = useRemove("reminders");
 
@@ -89,25 +90,16 @@ export function CalendarPage() {
       done: order.status === "Delivered" || order.status === "Cancelled",
       note: [
         order.customer_name,
-        order.product_name,
         `Status: ${order.status}`,
       ].filter(Boolean).join(" · "),
     });
   }
 
-  for (const due of dueRows(finance.data?.dues ?? [])) {
-    if (!due.due_date) continue;
-
-    events.push({
-      key: `due:${due.id}`,
-      sourceId: due.id,
-      source: "due",
-      date: due.due_date,
-      title: `${due.due_type}: ${due.person}`,
-      category: "Dues",
-      done: due.status === "Settled",
-      note: `Balance: ${due.balance.toLocaleString()} · ${due.status}`,
-    });
+  for (const due of [
+    ...(payables.data ?? []).filter((p) => !p.voided_at && p.due_date).map((p) => ({ id: p.id, due_date: p.due_date as string, title: `Payable: ${p.party_name}`, note: `Amount: ${Number(p.amount).toLocaleString()}` })),
+    ...(openRec.data ?? []).filter((r) => !r.voided_at && r.due_date).map((r) => ({ id: r.id, due_date: r.due_date as string, title: `Receivable: ${r.customer_name}`, note: `Amount: ${Number(r.amount).toLocaleString()}` })),
+  ]) {
+    events.push({ key: `due:${due.id}`, sourceId: due.id, source: "due", date: due.due_date, title: due.title, category: "Dues", done: false, note: due.note });
   }
 
   const categories = Array.from(new Set([

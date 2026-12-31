@@ -6,17 +6,20 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { useFinance, useMyRoles, useTable } from "@/lib/data";
+import { useMyRoles, useTable } from "@/lib/data";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/auth";
 import { deleteDocumentFn, uploadDocumentFn } from "@/lib/documents.functions";
-import { NativeSelect } from "./CrudPage";
+import { NativeSelect } from "@/components/v3/kit";
 import type { Tables } from "@/integrations/supabase/types";
 
 export function DocumentsPage() {
   const docs = useTable("documents");
-  const finance = useFinance();
-  const shareTxs = useTable("share_transactions");
+  const orders = useTable("orders");
+  const exps = useTable("expenses");
+  const pays = useTable("payables");
+  const invs = useTable("investments");
+  const stk = useTable("stock_entries");
   const roles = useMyRoles();
   const { data: session } = useSession();
   const admin = roles.data?.some((r) => r.user_id === session?.user.id && r.role === "admin");
@@ -29,11 +32,11 @@ export function DocumentsPage() {
   const [category, setCategory] = useState("");
   const [linkType, setLinkType] = useState("");
   const [preview, setPreview] = useState<{ url: string; doc: Tables<"documents"> } | null>(null);
-  const linked = linkType === "orders" ? finance.data?.orders.map((r) => ({ id: r.id, label: r.order_no }))
-    : linkType === "expenses" ? finance.data?.expenses.map((r) => ({ id: r.id, label: `${r.expense_date} · ${r.category} · ${r.amount}` }))
-    : linkType === "dues" ? finance.data?.dues.map((r) => ({ id: r.id, label: `${r.person} · ${r.due_type}` }))
-    : linkType === "share_transactions" ? shareTxs.data?.map((r) => ({ id: r.id, label: `${r.tx_date} · ${r.tx_type} · ${r.shares} shares` }))
-    : finance.data?.inventory.map((r) => ({ id: r.id, label: `${r.purchase_date} · ${r.product_name}` }));
+  const linked = linkType === "orders" ? orders.data?.map((r) => ({ id: r.id, label: r.order_no }))
+    : linkType === "expenses" ? exps.data?.map((r) => ({ id: r.id, label: `${r.expense_date} · ${r.category} · ${r.amount}` }))
+    : linkType === "payables" ? pays.data?.map((r) => ({ id: r.id, label: `${r.party_name} · ${r.kind}` }))
+    : linkType === "investments" ? invs.data?.map((r) => ({ id: r.id, label: `${r.inv_date} · ${r.txn_no}` }))
+    : stk.data?.map((r) => ({ id: r.id, label: `${r.entry_date} · ${r.txn_no}` }));
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -75,7 +78,7 @@ export function DocumentsPage() {
     <form onSubmit={(e) => void submit(e)} className="grid gap-3 border-y border-border py-5 sm:grid-cols-2 lg:grid-cols-4">
       <label className="space-y-2 text-sm">File<input ref={input} name="file" type="file" required accept=".pdf,.png,.jpg,.jpeg,.xlsx" className="block w-full text-xs text-muted-foreground file:mr-2 file:rounded-md file:border-0 file:bg-secondary file:p-2 file:text-foreground" /></label>
       <label className="space-y-2 text-sm">Category<Input name="category" required defaultValue="General" maxLength={80} /></label>
-      <label className="space-y-2 text-sm">Link to<NativeSelect name="linked_type" className="w-full" value={linkType} onChange={(e) => setLinkType(e.target.value)}><option value="">No linked record</option><option value="orders">Order</option><option value="expenses">Expense</option><option value="inventory_purchases">Inventory purchase</option><option value="dues">Due</option><option value="share_transactions">Share record</option></NativeSelect></label>
+      <label className="space-y-2 text-sm">Link to<NativeSelect name="linked_type" className="w-full" value={linkType} onChange={(e) => setLinkType(e.target.value)}><option value="">No linked record</option><option value="orders">Order</option><option value="expenses">Expense</option><option value="stock_entries">Stock entry</option><option value="payables">Payable</option><option value="investments">Shareholder investment</option></NativeSelect></label>
       {linkType && <label className="space-y-2 text-sm">Record<NativeSelect name="linked_ref" required className="w-full"><option value="">Choose record</option>{linked?.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}</NativeSelect></label>}
       <div className="flex items-center gap-3 sm:col-span-2 lg:col-span-4"><Button disabled={busy} type="submit"><Upload className="size-4" />{busy ? "Uploading…" : "Upload document"}</Button><span className="text-xs text-muted-foreground">PDF, PNG, JPEG, XLSX · up to 20 MB</span></div>
     </form>
