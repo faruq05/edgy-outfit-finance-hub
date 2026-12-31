@@ -2,7 +2,7 @@ import { useState } from "react";
 import { PackagePlus, SlidersHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { Page, Stats, Stat, DataTable, Modal, F, Grid, TextIn, Pill, Button, Input, ConfirmButton, OldNew, PaymentFields } from "./kit";
 import { money, num, today, useIsAdmin, useRows, useRun, useSaveRow, type Row } from "@/lib/v3";
-import { costToSave, entryTotal, fillCost, type CostEntry } from "@/lib/v3-calc";
+import { costToSave, entryDeleteBlock, entryTotal, fillCost, type CostEntry } from "@/lib/v3-calc";
 
 export type StockModule = "product" | "accessory" | "dtf";
 const LABEL: Record<StockModule, { one: string; many: string; hint: string }> = {
@@ -18,6 +18,7 @@ export function StockPage({ module }: { module: StockModule }) {
   const [entry, setEntry] = useState<{ item?: string; type?: "old" | "new" } | null>(null);
   const [edit, setEdit] = useState<Row | null>(null);
   const [adjust, setAdjust] = useState<Row | null>(null);
+  const [history, setHistory] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const list = (items.data ?? []).filter((i) => !i.archived_at && `${i.name} ${i.sku ?? ""} ${i.category ?? ""}`.toLowerCase().includes(q.toLowerCase()));
   const qty = (items.data ?? []).reduce((s, i) => s + Number(i.qty_on_hand), 0);
@@ -44,6 +45,7 @@ export function StockPage({ module }: { module: StockModule }) {
         { h: "Status", cell: (r) => !r.is_active ? <Pill tone="neutral">Inactive</Pill> : r.is_low ? <Pill tone="danger">Low Stock</Pill> : <Pill tone="info">In Stock</Pill> },
         { h: "", cell: (r) => <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
           <Button size="sm" variant="ghost" onClick={() => setEntry({ item: r.id })}>Add stock</Button>
+          <Button size="sm" variant="ghost" onClick={() => setHistory(r.id)}>Entries</Button>
           <Button size="icon" variant="ghost" aria-label="Edit item" onClick={() => setEdit(r)}><Pencil className="size-4" /></Button>
           {isAdmin && <Button size="icon" variant="ghost" aria-label="Adjust stock" title="Stock count correction" onClick={() => setAdjust(r)}><SlidersHorizontal className="size-4" /></Button>}
           {isAdmin && <ConfirmButton label="Delete" reason variant="destructive" onConfirm={async (w) => { await run("delete_stock_item", { _id: r.id, _reason: w }, "Item deleted"); }}><p className="text-sm text-muted-foreground">Voids every Old and New entry of this item: their stock, wallet payments and payables are reversed. Refused while orders use it.</p></ConfirmButton>}
@@ -53,6 +55,7 @@ export function StockPage({ module }: { module: StockModule }) {
       {entry && <EntryDialog module={module} items={items.data ?? []} initial={entry} onClose={() => setEntry(null)} />}
       {edit && <ItemDialog module={module} row={edit} onClose={() => setEdit(null)} />}
       {adjust && <AdjustDialog row={adjust} onClose={() => setAdjust(null)} />}
+      {history && (items.data ?? []).filter((i) => i.id === history).map((i) => <EntriesDialog key={i.id} item={i} isAdmin={isAdmin} onClose={() => setHistory(null)} />)}
     </Page>
   );
 }
@@ -173,6 +176,30 @@ function AdjustDialog({ row, onClose }: { row: Row; onClose: () => void }) {
       <Grid><F label="Change in quantity (+/−)"><TextIn type="number" value={d} set={setD} /></F>
       {Number(d) > 0 && <F label="Cost per unit (optional)"><TextIn type="number" value={cost} set={setCost} /></F>}</Grid>
       <F label="Reason"><TextIn value={why} set={setWhy} /></F>
+    </Modal>
+  );
+}
+
+/** Every Old and New entry of one item. Deleting one reverses its stock, its payment and what is still owed for it. */
+function EntriesDialog({ item, isAdmin, onClose }: { item: Row; isAdmin: boolean; onClose: () => void }) {
+  const run = useRun();
+  const entries = useRows<Row>("stock_entries", { eq: { item_id: item.id }, order: "created_at" });
+  const dues = useRows<Row>("payables_summary", { eq: { ref_type: "stock_entry" } });
+  const due = (id: string) => (dues.data ?? []).find((p) => p.ref_id === id && !p.voided_at);
+  return (
+    <Modal wide open onClose={onClose} title={`Stock entries: ${item.name}`} description="Each Old or New entry of this item. To correct one, delete it and add it again.">
+      <p className="text-sm">On hand now: <b>{num(item.qty_on_hand)}</b> · Value: <b>{money(item.stock_value)}</b></p>
+      <DataTable rows={(entries.data ?? []).filter((e) => !e.voided_at)} loading={entries.isLoading || dues.isLoading} empty="No entries for this item." cols={[
+        { h: "Txn", cell: (r) => r.txn_no }, { h: "Date", cell: (r) => r.entry_date },
+        { h: "Type", cell: (r) => <Pill tone={r.entry_type === "old" ? "neutral" : "info"}>{r.entry_type === "old" ? "OLD" : "NEW"}</Pill> },
+        { h: "Qty", right: true, cell: (r) => num(r.qty) }, { h: "Unit cost", right: true, cell: (r) => money(r.unit_cost) }, { h: "Total", right: true, cell: (r) => money(r.total_cost) },
+        { h: "Paid at entry", right: true, cell: (r) => r.entry_type === "old" ? "—" : money(r.paid_amount) },
+        { h: "Still owed", right: true, cell: (r) => { const p = due(r.id); return p ? money(p.remaining) : "—"; } },
+        { h: "", hide: !isAdmin, cell: (r) => { const block = entryDeleteBlock(r as never, item as never, Number(due(r.id)?.repaid ?? 0));
+          return block ? <span className="block max-w-56 text-xs text-muted-foreground">Cannot be deleted now. {block}</span>
+            : <ConfirmButton label="Delete" reason variant="destructive" onConfirm={async (w) => { await run("void_stock_entry", { _id: r.id, _reason: w }, "Stock entry deleted"); }}>
+              <p className="text-sm text-muted-foreground">{num(r.qty)} {item.unit} leave the stock.{Number(r.paid_amount) > 0 ? ` ${money(r.paid_amount)} goes back to the wallet that paid.` : " No wallet moves."}{due(r.id) ? ` The ${money(due(r.id)?.remaining)} still owed is removed.` : ""} Orders already saved do not change.</p></ConfirmButton>; } },
+      ]} />
     </Modal>
   );
 }

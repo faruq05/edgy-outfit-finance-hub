@@ -63,3 +63,15 @@ export function walletHistory(wallets: WalletOpening[], txns: WalletTxn[]): (Wal
   // sort is stable and each wallet's rows are already in order, so balances stay consistent
   return rows.map((x, i) => ({ x, i })).sort((a, b) => a.x.txn_date.localeCompare(b.x.txn_date) || a.i - b.i).map((o) => o.x).reverse();
 }
+
+/**
+ * Why a stock entry cannot be deleted right now, or "" when it can.
+ * Deleting takes the entry's own quantity and value out again; saved orders keep the cost they were sold at.
+ */
+export function entryDeleteBlock(entry: { qty: number; total_cost: number }, item: { qty_on_hand: number; stock_value: number }, repaid = 0): string {
+  if (repaid > 0) return "A later payment was made for this purchase. Delete that payment first, in Cash & Accounts.";
+  const left = Number(item.qty_on_hand) - Number(entry.qty); const value = Number(item.stock_value) - Number(entry.total_cost);
+  if (left < -0.0001) return `Some of these pieces were already used. Add the correct entry first with Add stock, then delete this one.`;
+  if (value < -0.01 || (left < 0.0001 && value > 0.01)) return "The pieces left would no longer match their cost, because some were already used. Add the correct entry first with Add stock, then delete this one.";
+  return "";
+}
