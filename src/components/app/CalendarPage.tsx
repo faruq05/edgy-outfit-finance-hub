@@ -87,7 +87,7 @@ export function CalendarPage() {
       date: order.order_date,
       title: `Order ${order.order_no}`,
       category: "Orders",
-      done: order.status === "Delivered" || order.status === "Cancelled",
+      done: order.status === "Delivered" || order.status === "Cancelled" || order.status === "Returned",
       note: [
         order.customer_name,
         `Status: ${order.status}`,

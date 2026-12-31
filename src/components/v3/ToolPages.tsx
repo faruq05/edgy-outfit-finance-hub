@@ -68,7 +68,7 @@ export function ArchivePageV3() {
   const old = (d: string) => d < new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
   return (
     <Page title="Archive" subtitle="Archived records are hidden from working lists but stay in every total and report. Records can be archived after 30 days.">
-      {ARCH.map((a) => { const rows = data[a.table] ?? []; const arch = rows.filter((r) => r.archived_at); const can = rows.filter((r) => !r.archived_at && old(a.date(r)) && (a.table !== "orders" || ["Cancelled", "Delivered"].includes(r.status)));
+      {ARCH.map((a) => { const rows = data[a.table] ?? []; const arch = rows.filter((r) => r.archived_at); const can = rows.filter((r) => !r.archived_at && old(a.date(r)) && (a.table !== "orders" || ["Cancelled", "Returned", "Delivered"].includes(r.status)));
         return <Section key={a.table} title={a.label} hint={`${arch.length} archived`}>
           <DataTable rows={arch} empty="Nothing archived." cols={[{ h: "Record", cell: (r) => a.name(r) }, { h: "Date", cell: (r) => a.date(r) }, { h: "", cell: (r) => isAdmin ? <Button size="sm" variant="outline" onClick={() => void run("archive_record", { _table: a.table, _id: r.id, _archive: false }, "Restored")}>Restore</Button> : null }]} />
           {isAdmin && can.length > 0 && <details className="text-sm"><summary className="cursor-pointer text-primary">{can.length} older records can be archived</summary>
