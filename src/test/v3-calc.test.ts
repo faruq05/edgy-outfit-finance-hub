@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { costToSave, entryDeleteBlock, entryTotal, fillCost, heatPress, orderProfit, walletHistory, yearChoices } from "@/lib/v3-calc";
+import { costToSave, entryDeleteBlock, entryTotal, fillCost, heatPress, orderProfit, walletHistory, yearChoices, commissionFor, commissionTerms } from "@/lib/v3-calc";
 
 describe("cost per unit or total cost", () => {
   it("works out the total from the unit cost", () => {
@@ -24,6 +24,14 @@ describe("order profit", () => {
   });
   it("adds the courier difference to profit", () => {
     expect(orderProfit({ ...base, courier: 60 }).gross - orderProfit(base).gross).toBe(20);
+  });
+  it("works out the three commission methods", () => {
+    expect(commissionFor("gross", 10, 0, 600)).toBe(60);
+    expect(commissionFor("net", 10, 0, 600)).toBe(54.55);
+    expect(commissionFor("fixed", 0, 100, 600)).toBe(100);
+    expect([commissionFor("gross", 10, 0, -300), commissionFor("net", 10, 0, -300), commissionFor("fixed", 0, 100, -300)]).toEqual([0, 0, 100]);
+    expect(commissionTerms("fixed", 0, 100)).toBe("fixed ৳100 per order");
+    expect(commissionTerms("net", 10, 0)).toBe("10% on net profit");
   });
   it("pays no commission on a loss", () => {
     expect(orderProfit({ ...base, productSales: 0 })).toMatchObject({ gross: -223, commission: 0, net: -223 });
