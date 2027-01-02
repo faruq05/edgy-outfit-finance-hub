@@ -18,14 +18,25 @@ export const entryTotal = (e: CostEntry) => (e.basis === "total" ? r(Number(e.to
 
 export interface OrderFigures {
   productSales: number; delivery: number; productCost: number; accessoryCost: number; dtfCost: number;
-  courier: number; heatPress: number; other: number; pct: number;
+  courier: number; heatPress: number; other: number; pct: number; method?: CommissionMethod; fixed?: number;
 }
-/** Income (product sales + delivery collected) minus every cost gives gross profit; commission is a share of a positive gross profit. */
+export type CommissionMethod = "net" | "gross" | "fixed";
+export const COMMISSION_METHODS: { value: CommissionMethod; label: string }[] = [
+  { value: "net", label: "Commission on Net Profit" }, { value: "gross", label: "Commission on Gross Profit" }, { value: "fixed", label: "Fixed Amount Commission" },
+];
+/** Percentage methods pay nothing on a loss. "net" is the rate applied to what is left after the commission itself. */
+export function commissionFor(method: CommissionMethod, pct: number, fixed: number, gross: number) {
+  if (method === "fixed") return r(fixed, 2);
+  return r((Math.max(gross, 0) * pct) / (method === "net" ? 100 + pct : 100), 2);
+}
+export const commissionTerms = (method: string | null | undefined, pct: unknown, fixed: unknown) =>
+  method === "fixed" ? `fixed ৳${Number(fixed ?? 0).toLocaleString("en-US")} per order` : `${Number(pct ?? 0)}% on ${method === "net" ? "net" : "gross"} profit`;
+/** Income (product sales + delivery collected) minus every cost gives gross profit; net profit is what is left after commission. */
 export function orderProfit(f: OrderFigures) {
   const income = r(f.productSales + f.delivery, 2);
   const cost = r(f.productCost + f.accessoryCost + f.dtfCost + f.courier + f.heatPress + f.other, 2);
   const gross = r(income - cost, 2);
-  const commission = r((Math.max(gross, 0) * f.pct) / 100, 2);
+  const commission = commissionFor(f.method ?? "gross", f.pct, f.fixed ?? 0, gross);
   return { income, cost, gross, commission, net: r(gross - commission, 2) };
 }
 

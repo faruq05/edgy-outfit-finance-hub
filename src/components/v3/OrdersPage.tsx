@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Page, Stats, Stat, DataTable, Modal, F, Grid, TextIn, WalletSelect, Pill, NativeSelect, Button, Input, ConfirmButton } from "./kit";
 import { money, num, today, useIsAdmin, useRows, useRun, type Row } from "@/lib/v3";
-import { orderProfit } from "@/lib/v3-calc";
+import { orderProfit, commissionTerms, type CommissionMethod } from "@/lib/v3-calc";
 
 const isAdminOrDraft = (o: Row, admin: boolean) => admin || o.status === "Draft";
 const DeleteImpact = ({ children }: { children: React.ReactNode }) => <p className="text-sm text-muted-foreground">{children}</p>;
@@ -122,9 +122,13 @@ function OrderForm({ order, onClose }: { order?: Row; onClose: () => void }) {
   const oldDesign = n(order?.design_cost) + n(order?.printing_cost);
   const sales = lines.product.reduce((s, l) => s + (l.item_id ? n(l.qty) * n(l.unit_price) : 0), 0);
   const person = (people.data ?? []).find((p) => p.id === d.commission_person_id);
-  const pct = Number(order && order.commission_person_id === d.commission_person_id && order.commission_pct != null ? order.commission_pct : person?.pct ?? 0);
+  // A saved order keeps the terms it was first given; choosing another person takes that person's terms.
+  const kept = useRows<Row>("orders", { eq: { id: order?.id ?? "00000000-0000-0000-0000-000000000000" }, select: "commission_method,commission_fixed,commission_pct" }).data?.[0];
+  const same = !!order && order.commission_person_id === d.commission_person_id && !!kept?.commission_method;
+  const method = ((same ? kept.commission_method : person?.method) ?? "gross") as CommissionMethod;
+  const pct = Number((same ? kept.commission_pct : person?.pct) ?? 0); const fixed = Number((same ? kept.commission_fixed : person?.fixed_amount) ?? 0);
   const otherAmt = others.reduce((s, o) => s + n(o.amount), 0);
-  const f = orderProfit({ productSales: sales + oldExtras, delivery: n(d.delivery_charge), productCost: costOf("product"), accessoryCost: costOf("accessory"), dtfCost: costOf("dtf"), courier: n(d.courier_cost), heatPress: n(d.heat_press_amount), other: otherAmt + oldDesign, pct });
+  const f = orderProfit({ productSales: sales + oldExtras, delivery: n(d.delivery_charge), productCost: costOf("product"), accessoryCost: costOf("accessory"), dtfCost: costOf("dtf"), courier: n(d.courier_cost), heatPress: n(d.heat_press_amount), other: otherAmt + oldDesign, pct: person ? pct : 0, method: person ? method : "gross", fixed });
   const pickCustomer = (id: string) => { const c = (customers.data ?? []).find((x) => x.id === id); setD((p) => ({ ...p, customer_id: id, customer_name: c?.name ?? "", phone: c?.phone ?? "", address: c?.address ?? "" })); };
 
   const problems: string[] = []; const sale = d.status !== "Draft";
@@ -202,12 +206,12 @@ function OrderForm({ order, onClose }: { order?: Row; onClose: () => void }) {
 
       <Part title="Commission and profit">
         <Grid>
-          <F label="Commission person"><NativeSelect className="w-full" value={d.commission_person_id} onChange={(e) => set("commission_person_id")(e.target.value)}><option value="">None</option>{(people.data ?? []).filter((p) => (p.is_active && !p.voided_at) || p.id === d.commission_person_id).map((p) => <option key={p.id} value={p.id}>{p.name} · {p.code} · {p.pct}%</option>)}</NativeSelect></F>
+          <F label="Commission person"><NativeSelect className="w-full" value={d.commission_person_id} onChange={(e) => set("commission_person_id")(e.target.value)}><option value="">None</option>{(people.data ?? []).filter((p) => (p.is_active && !p.voided_at) || p.id === d.commission_person_id).map((p) => <option key={p.id} value={p.id}>{p.name} · {p.code} · {commissionTerms(p.method, p.pct, p.fixed_amount)}</option>)}</NativeSelect></F>
         </Grid>
         <div className="space-y-1 rounded-lg bg-secondary/40 p-3 text-sm">
           {sum("Product sales", sales)}{oldExtras > 0 && sum("Accessories and DTF (older order)", oldExtras)}{sum("Delivery charge collected", n(d.delivery_charge))}
           {sum("Product cost", -costOf("product"))}{sum("Accessories cost", -costOf("accessory"))}{sum("DTF cost", -costOf("dtf"))}{sum("Courier cost", -n(d.courier_cost))}{sum("Heat press", -n(d.heat_press_amount))}{otherAmt > 0 && sum("Other costs", -otherAmt)}{oldDesign > 0 && sum("Design and printing (older order)", -oldDesign)}
-          {sum("Gross profit", f.gross, true)}{sum(`Commission${person ? ` (${person.name}, ${pct}%)` : ""}`, -f.commission)}{sum("Net profit", f.net, true)}
+          {sum("Gross profit", f.gross, true)}{sum(`Commission${person ? ` (${person.name}, ${commissionTerms(method, pct, fixed)})` : ""}`, -f.commission)}{sum("Net profit", f.net, true)}
           <p className="text-xs text-muted-foreground">Preview. The final cost is the average cost at the moment of saving.</p>
         </div>
       </Part>
@@ -280,6 +284,7 @@ function OrderDetail({ id, onClose, onEdit }: { id: string; onClose: () => void;
   const costPays = useRows<Row>("order_cost_payments", { eq: { order_id: id }, order: "created_at" });
   const [pay, setPay] = useState<"receipt" | "cod_settlement" | "refund" | null>(null);
   const [closing, setClosing] = useState<"Returned" | "Cancelled" | null>(null); const [payCost, setPayCost] = useState<{ id: string | null; label: string; amount: number } | null>(null); const [fix, setFix] = useState(false);
+  const terms = useRows<Row>("orders", { eq: { id }, select: "commission_method,commission_fixed,commission_pct" }).data?.[0];
   const o = (orders.data ?? []).find((x) => x.id === id);
   if (!o) return null;
   const nm = (i: string) => (items.data ?? []).find((x) => x.id === i)?.name ?? "—"; const wn = (i: string) => (wallets.data ?? []).find((x) => x.id === i)?.name ?? "—";
@@ -315,7 +320,7 @@ function OrderDetail({ id, onClose, onEdit }: { id: string; onClose: () => void;
           {((others.data ?? []) as Row[]).map((x) => costRow(x.id, x.label, x.amount, x.settle, x.wallet_id))}
           {o.closed_from && <><div className="mb-1 mt-2 font-medium">Result of this {o.status.toLowerCase()} order</div>
             {row("Money kept (no commission)", money(o.retained))}{row("Order costs spent", money(-o.cost_spent))}{row("Goods lost or damaged", money(-o.lost_goods))}</>}
-          {(!cancelled || o.in_profit) && <>{row("Gross profit", money(o.gross_profit), true)}{row(`Commission${o.commission_person_name ? ` (${o.commission_person_name}, ${o.commission_pct}%)` : ""}`, money(o.commission_earned))}{row("Net profit", money(o.net_profit), true)}</>}
+          {(!cancelled || o.in_profit) && <>{row("Gross profit", money(o.gross_profit), true)}{row(`Commission${o.commission_person_name ? ` (${o.commission_person_name}${terms?.commission_method ? `, ${commissionTerms(terms.commission_method, terms.commission_pct, terms.commission_fixed)}` : ""})` : ""}`, money(o.commission_earned))}{row("Net profit", money(o.net_profit), true)}</>}
           {cancelled && <p className="mt-2 text-xs text-muted-foreground">{o.in_profit ? `${o.status} orders are not sales. The income and costs above show the order as it was; only the result counts in profit.` : `This order was ${o.status.toLowerCase()} before the return rules existed, so it is not counted in sales or profit.`}</p>}
         </div>
         <div className="rounded-lg border border-border p-3 text-sm">
