@@ -102,12 +102,13 @@ begin
   select id into sh from shareholders where name='Shareholder 1';
   cash0 := (select sum(balance) from wallet_balances); cap0 := (select capital from shareholder_summary where id = sh); profit0 := (select sum(net_profit) from order_summary where is_sale);
   v := (select balance from wallet_balances where wallet_id = w_bank);
-  perform post_investment(sh, 'new', 10000, current_date, w_bank);
+  c0 := (business_valuation()->>'net_business_value')::numeric;  -- value before the money (part 16)
+  perform record_investment(sh, null, null, 'new', 10000, current_date, w_bank, null, true);
   if (select balance from wallet_balances where wallet_id = w_bank) - v <> 10000 then raise exception 'FAILED: T9 bank'; end if;
   if (select capital from shareholder_summary where id = sh) - cap0 <> 10000 then raise exception 'FAILED: T9 capital'; end if;
   if (select sum(net_profit) from order_summary where is_sale) <> profit0 then raise exception 'FAILED: T9 profit'; end if;
   if (select sum(capital) from shareholder_summary) <> 100180 then raise exception 'FAILED: T9 total capital %', (select sum(capital) from shareholder_summary); end if;
-  if (select ownership_pct from shareholder_summary where id = sh) <> 25 then raise exception 'FAILED: T9 ownership silently changed'; end if;
+  if abs((select ownership_pct from shareholder_summary where id = sh) - (25 * c0 + 1000000) / (c0 + 10000)) > 0.000001 or (select sum(ownership_pct) from shareholder_summary) <> 100 then raise exception 'FAILED: T9 ownership by valuation'; end if;
   log := log || 'T9 ok; ';
 
   -- T10 Heat press 100 on an order
