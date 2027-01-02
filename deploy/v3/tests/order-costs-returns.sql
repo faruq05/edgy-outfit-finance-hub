@@ -167,9 +167,10 @@ begin
   if (dashboard_summary()->'financial'->>'net_profit_all_time')::numeric <> (select sum(net_profit) from order_summary where in_profit) then raise exception 'FAILED: 14 dashboard'; end if;
   if exists (select 1 from order_summary where in_profit and net_profit <> gross_profit - commission_earned) then raise exception 'FAILED: 14 net'; end if; n := n + 2;
 
-  -- 15 ownership stays as typed, whatever the old setting says and whoever invests
+  -- 15 capital never sets ownership, whatever the old setting says
   update business_settings set ownership_method = 'capital_ratio';
-  sh := add_shareholder('T13 owner', 25, 'old', 1000); perform post_investment(sh, 'new', 900000, current_date, w);
+  update business_settings set opening_locked_at = null;
+  sh := add_shareholder('T13 owner', 25, 'old', 1000); perform post_investment(sh, 'opening', 900000, current_date, null);
   select ownership_pct into own from shareholder_summary where id = sh;
   if own <> 25 or (select capital_ratio_pct from shareholder_summary where id = sh) < 80 then raise exception 'FAILED: 15 ownership %', own; end if; n := n + 1;
 

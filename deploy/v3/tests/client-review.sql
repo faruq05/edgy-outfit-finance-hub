@@ -98,11 +98,14 @@ begin
   if (select balance from wallet_balances where wallet_id=w_cash) <> bal0 or (select balance from wallet_balances where wallet_id=w_bk) <> 10000 then raise exception 'FAILED: C8 delete'; end if;
   log := log || 'receivables ok; ';
 
-  -- C9 shareholder with investment: OLD no cash, NEW wallet rises
+  -- C9 shareholder with investment: NEW wallet rises; OLD (only while the opening ownership is being set up) moves no cash
+  perform record_investment(null, 'CR Holder B', null, 'new', 700, current_date, w_cash, null, true);
+  select id into sh from shareholders where name = 'CR Holder B';
+  if (select balance from wallet_balances where wallet_id=w_cash) <> bal0+700 or (select capital from shareholder_summary where id=sh) <> 700 then raise exception 'FAILED: C9 new'; end if;
+  bal0 := bal0 + 700;
+  update business_settings set opening_locked_at = null;
   sh := add_shareholder('CR Holder A', 10, 'old', 5000, current_date);
   if (select balance from wallet_balances where wallet_id=w_cash) <> bal0 or (select capital from shareholder_summary where id=sh) <> 5000 then raise exception 'FAILED: C9 old'; end if;
-  sh := add_shareholder('CR Holder B', 5, 'new', 700, current_date, w_cash);
-  if (select balance from wallet_balances where wallet_id=w_cash) <> bal0+700 or (select capital from shareholder_summary where id=sh) <> 700 then raise exception 'FAILED: C9 new'; end if;
   log := log || 'shareholders ok; ';
 
   -- C10 the import can name a commission person

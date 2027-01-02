@@ -2,11 +2,12 @@ import { useMemo, useState } from "react";
 import { useLocation } from "@tanstack/react-router";
 import { Plus, Download } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Page, Section, Stats, Stat, DataTable, Modal, F, Grid, TextIn, WalletSelect, Pill, NativeSelect, Button, Input, ConfirmButton, OldNew } from "./kit";
+import { Page, Section, Stats, Stat, DataTable, Modal, F, Grid, TextIn, WalletSelect, Pill, Button, Input, ConfirmButton } from "./kit";
 import { money, num, today, useIsAdmin, useRows, useRpcQuery, useRun, useSaveRow, type Row } from "@/lib/v3";
 import { TeamMembers } from "@/components/app/TeamMembers";
 import { toCSV, download } from "@/lib/export";
 import { heatPress } from "@/lib/v3-calc";
+import { pct, investmentType } from "@/lib/v3-equity";
 
 // ---------------- Customers ----------------
 export function CustomersPage() {
@@ -33,54 +34,6 @@ function CustomerDialog({ row, save, onClose }: { row: Row | null; save: (id: st
     <Grid><F label="Name"><TextIn value={n} set={setN} /></F><F label="Phone"><TextIn value={p} set={setP} /></F></Grid><F label="Address"><TextIn value={a} set={setA} /></F></Modal>);
 }
 
-// ---------------- Shareholders ----------------
-export function ShareholdersPage() {
-  const isAdmin = useIsAdmin(); const run = useRun(); const sh = useRows<Row>("shareholder_summary", {}); const inv = useRows<Row>("investments", { order: "created_at" }); const snaps = useRows<Row>("valuation_snapshots", { order: "created_at" });
-  const val = useRpcQuery<any>("business_valuation"); const saveSh = useSaveRow("shareholders");
-  const [dlg, setDlg] = useState<"inv" | "new" | null>(null); const v = val.data;
-  const net = Number(v?.net_business_value ?? 0);
-  return (
-    <Page title="Shareholders" subtitle="Ownership, investments and business valuation. Opening investments are historical capital, not new cash." actions={isAdmin ? <><Button variant="outline" onClick={() => setDlg("new")}>Add shareholder</Button><Button onClick={() => setDlg("inv")}><Plus className="size-4" /> New investment</Button></> : undefined}>
-      <Stats><Stat label="Total capital invested" value={money((sh.data ?? []).reduce((s, r) => s + Number(r.capital), 0))} /><Stat label="Net Business Value (estimate)" value={money(net)} hint="Total assets − total liabilities" /><Stat label="Total assets" value={money(v?.total_assets)} /><Stat label="Total liabilities" value={money(v?.total_liabilities)} /></Stats>
-      <Tabs defaultValue="list"><TabsList><TabsTrigger value="list">Shareholders</TabsTrigger><TabsTrigger value="inv">Investments</TabsTrigger><TabsTrigger value="val">Valuation</TabsTrigger></TabsList>
-        <TabsContent value="list" className="space-y-3">
-          <DataTable rows={sh.data ?? []} cols={[{ h: "Shareholder", cell: (r) => <span className="font-medium">{r.name}</span> }, { h: "Capital invested", right: true, cell: (r) => money(r.capital) }, { h: "Ownership %", right: true, cell: (r) => r.ownership_pct == null ? "—" : `${num(r.ownership_pct)}%` }, { h: "Capital ratio %", right: true, cell: (r) => `${num(r.capital_ratio_pct)}%` },
-            { h: "Share of value", right: true, cell: (r) => r.ownership_pct == null ? "—" : money(net * Number(r.ownership_pct) / 100) }, { h: "", cell: (r) => isAdmin ? <Button size="sm" variant="ghost" onClick={async () => { const p = prompt(`Recorded ownership % for ${r.name}`, String(r.recorded_pct ?? "")); if (p !== null && p !== "") await saveSh(r.id, { ownership_pct: Number(p) }); }}>Set %</Button> : null }]} />
-          <div className="rounded-lg border border-border bg-card/60 p-3 text-sm space-y-2">
-            <p><b>Ownership %</b> is the percentage an administrator types. It never changes by itself, also not after a new investment.</p>
-            <p className="text-muted-foreground"><b>Capital ratio %</b> is each person's share of all money invested. It is worked out for information only.</p>
-          </div>
-        </TabsContent>
-        <TabsContent value="inv"><DataTable rows={inv.data ?? []} cols={[{ h: "Txn", cell: (r) => <span className="font-mono text-xs">{r.txn_no}</span> }, { h: "Date", cell: (r) => r.inv_date }, { h: "Shareholder", cell: (r) => (sh.data ?? []).find((s) => s.id === r.shareholder_id)?.name ?? "—" }, { h: "Type", cell: (r) => <Pill tone={r.voided_at ? "danger" : r.entry_type === "opening" ? "info" : "success"}>{r.voided_at ? "Void" : r.entry_type === "opening" ? "Opening (historical)" : "New investment"}</Pill> }, { h: "Amount", right: true, cell: (r) => money(r.amount) },
-          { h: "", cell: (r) => !isAdmin || r.voided_at ? null : r.entry_type === "opening" ? <Button size="sm" variant="outline" onClick={async () => { const a = prompt("Corrected opening amount (BDT)", String(r.amount)); if (!a) return; const why = prompt("Reason for this correction (required)"); if (!why || why.trim().length < 3) return; await run("correct_opening_investment", { _id: r.id, _amount: Number(a), _reason: why }, "Opening investment corrected"); }}>Correct</Button> : <ConfirmButton label="Delete" reason variant="destructive" onConfirm={async (w) => { await run("void_investment", { _id: r.id, _reason: w }, "Investment deleted and reversed"); }}><p className="text-sm text-muted-foreground">Reverses the wallet receipt and the capital it added.</p></ConfirmButton> }]} /></TabsContent>
-        <TabsContent value="val" className="space-y-3">
-          <p className="text-sm text-muted-foreground">{String(v?.note ?? "Estimate based on recorded assets and liabilities, not a guaranteed market price.")}</p>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="rounded-lg border border-border p-3 text-sm space-y-1"><div className="font-medium">Assets</div>{([["Settled wallet cash", "settled_cash"], ["Product inventory", "product_inventory"], ["Accessories inventory", "accessory_inventory"], ["DTF inventory", "dtf_inventory"], ["Goods in undelivered orders", "reserved_goods"], ["Fixed assets", "fixed_assets"], ["Receivables", "receivables"], ["COD held by couriers", "cod_held"], ["Total assets", "total_assets"]] as const).map(([l, k]) => <div key={k} className="flex justify-between"><span className="text-muted-foreground">{l}</span><span>{money(v?.[k])}</span></div>)}</div>
-            <div className="rounded-lg border border-border p-3 text-sm space-y-1"><div className="font-medium">Liabilities</div>{([["Supplier and other payables", "supplier_and_other_payables"], ["Loans to repay", "loans_to_repay"], ["Unpaid commission", "unpaid_commission"], ["Refunds owed to customers", "refunds_due"], ["Paid for, not yet delivered", "customer_advances"], ["Order costs not paid yet", "order_costs_due"], ["Total liabilities", "total_liabilities"]] as const).map(([l, k]) => <div key={k} className="flex justify-between"><span className="text-muted-foreground">{l}</span><span>{money(v?.[k])}</span></div>)}<div className="flex justify-between border-t border-border pt-1 font-semibold"><span>Net Business Value</span><span>{money(net)}</span></div></div>
-          </div>
-          <Section title="Valuation history" actions={isAdmin ? <Button size="sm" variant="outline" onClick={() => void run("take_valuation_snapshot", { _note: "Manual snapshot", _source: "manual" }, "Snapshot saved")}>Save snapshot now</Button> : undefined}>
-            <DataTable rows={snaps.data ?? []} empty="No snapshots yet. One is saved automatically on the 1st of each month." cols={[{ h: "Date", cell: (r) => r.snap_date }, { h: "Source", cell: (r) => r.source }, { h: "Total assets", right: true, cell: (r) => money(r.data.total_assets) }, { h: "Liabilities", right: true, cell: (r) => money(r.data.total_liabilities) }, { h: "Net value", right: true, cell: (r) => money(r.data.net_business_value) }]} /></Section>
-        </TabsContent></Tabs>
-      {dlg === "inv" && <InvestDialog shareholders={sh.data ?? []} onClose={() => setDlg(null)} />}
-      {dlg === "new" && <NewShareholder onClose={() => setDlg(null)} />}
-    </Page>
-  );
-}
-function NewShareholder({ onClose }: { onClose: () => void }) {
-  const run = useRun(); const [n, setN] = useState(""); const [p, setP] = useState(""); const [type, setType] = useState<"old" | "new">("old"); const [a, setA] = useState(""); const [w, setW] = useState(""); const [d, setD] = useState(today()); const old = type === "old";
-  const bad = !n.trim() || Number(p) < 0 || Number(p) > 100 || Number(a) < 0 || (!old && !(Number(a) > 0 && w));
-  return <Modal open onClose={onClose} title="Add shareholder" description="OLD = invested before you started the system: no cash moves. NEW = the money comes in now: the wallet goes up." footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button disabled={bad} onClick={async () => { const r = await run("add_shareholder", { _name: n.trim(), _pct: p === "" ? null : Number(p), _type: type, _amount: Number(a || 0), _date: d, _wallet: old ? null : w }, "Shareholder saved"); if (r.ok) onClose(); }}>Save</Button></>}>
-    <OldNew value={type} set={setType} oldText="OLD (already invested)" newText="NEW (money received now)" />
-    <Grid><F label="Name *"><TextIn value={n} set={setN} /></F><F label="Ownership %"><TextIn type="number" value={p} set={setP} /></F><F label={old ? "Investment (BDT)" : "Investment (BDT) *"}><TextIn type="number" value={a} set={setA} /></F><F label="Date"><TextIn type="date" value={d} set={setD} /></F></Grid>
-    <fieldset disabled={old} className={old ? "opacity-60" : ""}><F label="Received into wallet" hint={old ? "OLD never moves cash" : "Mandatory for NEW"}><WalletSelect value={old ? "" : w} set={setW} /></F></fieldset></Modal>;
-}
-function InvestDialog({ shareholders, onClose }: { shareholders: Row[]; onClose: () => void }) {
-  const run = useRun(); const [s, setS] = useState(""); const [a, setA] = useState(""); const [w, setW] = useState(""); const [d, setD] = useState(today());
-  return (<Modal open onClose={onClose} title="New investment received" description="Money actually received: the wallet and shareholder capital increase. It is not sales income or profit, and ownership percentages are not changed automatically." footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button disabled={!s || !w || !(Number(a) > 0)} onClick={async () => { const r = await run("post_investment", { _shareholder: s, _type: "new", _amount: Number(a), _date: d, _wallet: w, _note: null }, "Investment saved"); if (r.ok) onClose(); }}>Save</Button></>}>
-    <Grid><F label="Shareholder"><NativeSelect className="w-full" value={s} onChange={(e) => setS(e.target.value)}><option value="">Choose…</option>{shareholders.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</NativeSelect></F><F label="Receiving wallet"><WalletSelect value={w} set={setW} /></F><F label="Amount"><TextIn type="number" value={a} set={setA} /></F><F label="Date"><TextIn type="date" value={d} set={setD} /></F></Grid></Modal>);
-}
-
 // ---------------- Reports ----------------
 /** Sale figures are blank for a returned or cancelled order: only what it kept, spent and lost counts. */
 const sold = (r: Row, v: unknown) => (r.is_sale ? money(v) : "—");
@@ -89,6 +42,7 @@ export function ReportsPage() {
   const [from, setFrom] = useState(""); const [to, setTo] = useState(""); const [g, setG] = useState("month");
   const orders = useRows<Row>("order_summary", {}); const bal = useRows<Row>("wallet_balances", {}); const tx = useRows<Row>("wallet_txns", { order: "txn_date" }); const stock = useRows<Row>("stock_item_summary", { order: "name", asc: true }); const entries = useRows<Row>("stock_entries", {});
   const rec = useRows<Row>("receivables_all", {}); const pay = useRows<Row>("payables_summary", {}); const com = useRows<Row>("commission_summary", {}); const exp = useRows<Row>("expenses", {}); const sh = useRows<Row>("shareholder_summary", {}); const snaps = useRows<Row>("valuation_snapshots", { order: "snap_date" });
+  const invs = useRows<Row>("investments", { order: "created_at" }); const val = useRpcQuery<any>("business_valuation");
   const lines = useRows<Row>("order_items", { select: "order_id,qty,stock_items(module)" }); const [hq, setHq] = useState(""); const start = useLocation({ select: (l) => l.hash }) === "heat" ? "heat" : "sales";
   const heat = heatPress((orders.data ?? []) as Parameters<typeof heatPress>[0], (lines.data ?? []).map((l) => ({ order_id: l.order_id, qty: l.qty, module: l.stock_items?.module })), { from, to, q: hq });
   const inR = (d: string) => (!from || d >= from) && (!to || d <= to);
@@ -117,8 +71,9 @@ export function ReportsPage() {
           <Section title="Payables by supplier / person"><DataTable rows={(pay.data ?? []).filter((r) => !r.voided_at && Number(r.remaining) > 0)} cols={[{ h: "Person / supplier", cell: (r) => r.party_name }, { h: "Type", cell: (r) => r.kind }, { h: "Remaining", right: true, cell: (r) => money(r.remaining) }, { h: "Status", cell: (r) => r.status }]} /></Section></TabsContent>
         <TabsContent value="commission"><DataTable rows={com.data ?? []} cols={[{ h: "Person", cell: (r) => `${r.name} (${r.code})` }, { h: "Earned", right: true, cell: (r) => money(r.earned) }, { h: "Paid", right: true, cell: (r) => money(r.paid) }, { h: "Remaining", right: true, cell: (r) => money(r.remaining) }]} /></TabsContent>
         <TabsContent value="expenses"><DataTable rows={expCat.map(([k, v]) => ({ id: k, k, v }))} cols={[{ h: "Category", cell: (r) => r.k }, { h: "Total", right: true, cell: (r) => money(r.v) }]} /></TabsContent>
-        <TabsContent value="share" className="space-y-3"><DataTable rows={sh.data ?? []} cols={[{ h: "Shareholder", cell: (r) => r.name }, { h: "Capital", right: true, cell: (r) => money(r.capital) }, { h: "Ownership %", right: true, cell: (r) => r.ownership_pct == null ? "—" : `${num(r.ownership_pct)}%` }]} />
-          <Section title="Valuation history"><DataTable rows={snaps.data ?? []} cols={[{ h: "Date", cell: (r) => r.snap_date }, { h: "Net value", right: true, cell: (r) => money(r.data.net_business_value) }]} /></Section></TabsContent>
+        <TabsContent value="share" className="space-y-3"><DataTable rows={sh.data ?? []} cols={[{ h: "Shareholder", cell: (r) => r.name }, { h: "Ownership %", right: true, cell: (r) => r.ownership_pct == null ? "—" : pct(r.ownership_pct) }, { h: "Opening investment", right: true, cell: (r) => money(r.opening_capital) }, { h: "Later equity investment", right: true, cell: (r) => money(r.equity_capital) }, { h: "Total capital", right: true, cell: (r) => money(r.capital) }, { h: "Current share value", right: true, cell: (r) => r.ownership_pct == null ? "—" : money(Number(val.data?.net_business_value ?? 0) * Number(r.ownership_pct) / 100) }]} />
+          <Section title="Investments and shareholder loans"><DataTable rows={(invs.data ?? []).filter((i) => inR(i.inv_date))} empty="Nothing in this period." cols={[{ h: "Date", cell: (r) => r.inv_date }, { h: "Txn", cell: (r) => r.txn_no }, { h: "Investor", cell: (r) => r.investor_name }, { h: "Type", cell: (r) => investmentType(r) }, { h: "Amount", right: true, cell: (r) => money(r.amount) }, { h: "Ownership after", right: true, cell: (r) => r.pct_after == null ? "—" : pct(r.pct_after) }, { h: "Status", cell: (r) => r.status }]} /></Section>
+          <Section title="Valuation history"><DataTable rows={snaps.data ?? []} cols={[{ h: "Date", cell: (r) => r.snap_date }, { h: "Source", cell: (r) => r.source }, { h: "Net value", right: true, cell: (r) => money(r.data.net_business_value) }]} /></Section></TabsContent>
       </Tabs>
     </Page>
   );
