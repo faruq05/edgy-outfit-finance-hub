@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { generatePassword, inviteMessage, type TeamRole } from "@/lib/team";
 import { createTeamMemberFn, removeTeamMemberFn, resetTeamPasswordFn } from "@/lib/team.functions";
-import { NativeSelect } from "./CrudPage";
+import { NativeSelect } from "@/components/v3/kit";
 
 // Admin tools: create a team account (email, role, password) and reset a password.
 // Nothing is emailed. After saving, the admin copies the message and sends it on WhatsApp.

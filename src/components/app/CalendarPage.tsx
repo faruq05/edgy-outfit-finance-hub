@@ -12,8 +12,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { useFinance, useRemove, useSave, useTable } from "@/lib/data";
-import { dueRows } from "@/lib/finance";
+import { useRemove, useSave, useTable } from "@/lib/data";
 import {
   daysInRange,
   eventStatus,
@@ -52,7 +51,9 @@ function errorMessage(error: unknown) {
 
 export function CalendarPage() {
   const reminders = useTable("reminders");
-  const finance = useFinance();
+  const finance = { data: { orders: (useTable("orders").data ?? []) as any[], dues: [] as any[] }, isPending: false, error: null as Error | null, refetch: async () => undefined };
+  const payables = useTable("payables");
+  const openRec = useTable("opening_receivables");
   const save = useSave("reminders");
   const remove = useRemove("reminders");
 
@@ -78,7 +79,7 @@ export function CalendarPage() {
 
   const events: CalendarEvent[] = expandReminders(rows, range);
 
-  for (const order of finance.data?.orders ?? []) {
+  for (const order of (finance.data?.orders ?? []).filter((o) => !o.voided_at)) {
     events.push({
       key: `order:${order.id}`,
       sourceId: order.id,
@@ -86,28 +87,19 @@ export function CalendarPage() {
       date: order.order_date,
       title: `Order ${order.order_no}`,
       category: "Orders",
-      done: order.status === "Delivered" || order.status === "Cancelled",
+      done: order.status === "Delivered" || order.status === "Cancelled" || order.status === "Returned",
       note: [
         order.customer_name,
-        order.product_name,
         `Status: ${order.status}`,
       ].filter(Boolean).join(" · "),
     });
   }
 
-  for (const due of dueRows(finance.data?.dues ?? [])) {
-    if (!due.due_date) continue;
-
-    events.push({
-      key: `due:${due.id}`,
-      sourceId: due.id,
-      source: "due",
-      date: due.due_date,
-      title: `${due.due_type}: ${due.person}`,
-      category: "Dues",
-      done: due.status === "Settled",
-      note: `Balance: ${due.balance.toLocaleString()} · ${due.status}`,
-    });
+  for (const due of [
+    ...(payables.data ?? []).filter((p) => !p.voided_at && p.due_date).map((p) => ({ id: p.id, due_date: p.due_date as string, title: `Payable: ${p.party_name}`, note: `Amount: ${Number(p.amount).toLocaleString()}` })),
+    ...(openRec.data ?? []).filter((r) => !r.voided_at && r.due_date).map((r) => ({ id: r.id, due_date: r.due_date as string, title: `Receivable: ${r.customer_name}`, note: `Amount: ${Number(r.amount).toLocaleString()}` })),
+  ]) {
+    events.push({ key: `due:${due.id}`, sourceId: due.id, source: "due", date: due.due_date, title: due.title, category: "Dues", done: false, note: due.note });
   }
 
   const categories = Array.from(new Set([
@@ -476,12 +468,12 @@ export function CalendarPage() {
                   )}
                 >
                   <div className="mb-2 flex items-center justify-between gap-1">
-                    <Button
+                    <button
                       type="button"
                       aria-label={`View ${formatDate(date)}`}
                       aria-current={date === today ? "date" : undefined}
                       className={cn(
-                        "rounded-md px-2 py-1 text-sm font-medium hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        "cursor-pointer rounded-md px-2 py-1 text-sm font-medium text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         date === today && "bg-primary text-primary-foreground hover:bg-primary/90",
                         outsideMonth && "text-muted-foreground",
                       )}
@@ -493,7 +485,7 @@ export function CalendarPage() {
                       {view === "month"
                         ? Number(date.slice(-2))
                         : formatDate(date, { weekday: "short", month: "short", day: "numeric" })}
-                    </Button>
+                    </button>
 
                     <Button
                       variant="ghost"
@@ -511,12 +503,12 @@ export function CalendarPage() {
                       const currentStatus = eventStatus(event, today);
 
                       return (
-                        <Button
+                        <button
                           key={event.key}
                           type="button"
                           onClick={() => openEvent(event)}
                           className={cn(
-                            "block w-full rounded-md border border-border bg-background p-2 text-left text-xs transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                            "block w-full cursor-pointer whitespace-normal rounded-md border border-border bg-background p-2 text-left text-xs text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                             currentStatus === "overdue" && "border-destructive/40 bg-destructive/5",
                             currentStatus === "upcoming" && "border-primary/30",
                             event.done && "bg-muted text-muted-foreground",
@@ -538,7 +530,7 @@ export function CalendarPage() {
                                 ? "Recurring reminder"
                                 : "Reminder"}
                           </span>
-                        </Button>
+                        </button>
                       );
                     })}
 

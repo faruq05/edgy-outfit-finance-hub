@@ -1,7 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
-import type { FinanceData } from "./finance";
 
 export type TableName = keyof Database["public"]["Tables"];
 
@@ -22,32 +21,6 @@ export function useTable<T extends TableName>(table: T, enabled = true) {
     queryKey: ["table", table],
     enabled,
     queryFn: async () => (await fetchAll(table)) as unknown as Database["public"]["Tables"][T]["Row"][],
-  });
-}
-
-const FIN_TABLES = ["orders", "products", "inventory_purchases", "accessory_purchases", "asset_purchases", "expenses", "dues", "shareholders", "capital_log", "wallets", "business_settings", "valuation_items"] as const;
-
-export function useFinance() {
-  return useQuery({
-    queryKey: ["table", "__finance"],
-    queryFn: async (): Promise<FinanceData> => {
-      const r = await Promise.all(FIN_TABLES.map((t) => fetchAll(t)));
-      const g = (i: number) => (r[i] ?? []) as never[];
-      return {
-        orders: g(0),
-        products: g(1),
-        inventory: g(2),
-        accessories: g(3),
-        assets: g(4),
-        expenses: g(5),
-        dues: g(6),
-        shareholders: g(7),
-        capital: g(8),
-        wallets: g(9),
-        settings: (g(10)[0] ?? null) as FinanceData["settings"],
-        valuationItems: g(11),
-      };
-    },
   });
 }
 

@@ -10,170 +10,352 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "17.1"
+    PostgrestVersion: "17.2"
   }
   public: {
     Tables: {
-      accessory_purchases: {
+      activity_log: {
         Row: {
-          archived_at: string | null
+          action: string
+          actor_email: string | null
+          actor_id: string | null
           created_at: string
-          fingerprint: string | null
           id: string
-          item: string
-          note: string | null
-          paid_from: string | null
-          purchase_date: string
-          qty: number
-          rate: number
+          new_data: Json | null
+          old_data: Json | null
+          record_id: string | null
+          table_name: string
         }
         ComputedFields: never
         Insert: {
-          archived_at?: string | null
+          action: string
+          actor_email?: string | null
+          actor_id?: string | null
           created_at?: string
-          fingerprint?: string | null
           id?: string
-          item: string
-          note?: string | null
-          paid_from?: string | null
-          purchase_date: string
-          qty?: number
-          rate?: number
+          new_data?: Json | null
+          old_data?: Json | null
+          record_id?: string | null
+          table_name: string
         }
         Update: {
-          archived_at?: string | null
+          action?: string
+          actor_email?: string | null
+          actor_id?: string | null
           created_at?: string
-          fingerprint?: string | null
           id?: string
-          item?: string
-          note?: string | null
-          paid_from?: string | null
-          purchase_date?: string
-          qty?: number
-          rate?: number
+          new_data?: Json | null
+          old_data?: Json | null
+          record_id?: string | null
+          table_name?: string
         }
         Relationships: []
       }
-      asset_purchases: {
+      assets: {
         Row: {
           archived_at: string | null
+          category: string | null
           created_at: string
-          fingerprint: string | null
+          created_by: string | null
+          entry_date: string
+          entry_type: string
           id: string
-          item: string
+          name: string
           note: string | null
-          paid_from: string | null
-          purchase_date: string
-          qty: number
-          rate: number
+          paid_amount: number
+          supplier_id: string | null
+          txn_no: string
+          unpaid_amount: number
+          value: number
+          voided_at: string | null
+          wallet_id: string | null
         }
         ComputedFields: never
         Insert: {
           archived_at?: string | null
+          category?: string | null
           created_at?: string
-          fingerprint?: string | null
+          created_by?: string | null
+          entry_date?: string
+          entry_type: string
           id?: string
-          item: string
+          name: string
           note?: string | null
-          paid_from?: string | null
-          purchase_date: string
-          qty?: number
-          rate?: number
+          paid_amount?: number
+          supplier_id?: string | null
+          txn_no: string
+          unpaid_amount?: number
+          value: number
+          voided_at?: string | null
+          wallet_id?: string | null
         }
         Update: {
           archived_at?: string | null
+          category?: string | null
           created_at?: string
-          fingerprint?: string | null
+          created_by?: string | null
+          entry_date?: string
+          entry_type?: string
           id?: string
-          item?: string
+          name?: string
           note?: string | null
-          paid_from?: string | null
-          purchase_date?: string
-          qty?: number
-          rate?: number
+          paid_amount?: number
+          supplier_id?: string | null
+          txn_no?: string
+          unpaid_amount?: number
+          value?: number
+          voided_at?: string | null
+          wallet_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "assets_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "suppliers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "assets_wallet_id_fkey"
+            columns: ["wallet_id"]
+            isOneToOne: false
+            referencedRelation: "wallet_balances"
+            referencedColumns: ["wallet_id"]
+          },
+          {
+            foreignKeyName: "assets_wallet_id_fkey"
+            columns: ["wallet_id"]
+            isOneToOne: false
+            referencedRelation: "wallets"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       business_settings: {
         Row: {
-          accessories_opening: number
-          assets_opening: number
+          business_name: string
+          currency: string
           id: number
-          inventory_opening: number
-          payable_opening: number
-          prior_net_profit: number
-          receivable_opening: number
+          low_stock_default: number
+          ownership_method: string
           reminder_days_ahead: number
-          report_day: number
-          report_frequency: string
-          start_month: string
           updated_at: string
         }
         ComputedFields: never
         Insert: {
-          accessories_opening?: number
-          assets_opening?: number
+          business_name?: string
+          currency?: string
           id?: number
-          inventory_opening?: number
-          payable_opening?: number
-          prior_net_profit?: number
-          receivable_opening?: number
+          low_stock_default?: number
+          ownership_method?: string
           reminder_days_ahead?: number
-          report_day?: number
-          report_frequency?: string
-          start_month?: string
           updated_at?: string
         }
         Update: {
-          accessories_opening?: number
-          assets_opening?: number
+          business_name?: string
+          currency?: string
           id?: number
-          inventory_opening?: number
-          payable_opening?: number
-          prior_net_profit?: number
-          receivable_opening?: number
+          low_stock_default?: number
+          ownership_method?: string
           reminder_days_ahead?: number
-          report_day?: number
-          report_frequency?: string
-          start_month?: string
           updated_at?: string
         }
         Relationships: []
       }
-      capital_log: {
+      commission_entries: {
         Row: {
           amount: number
           created_at: string
-          entry_date: string
-          entry_type: string
-          fingerprint: string | null
+          gross_profit: number
           id: string
-          note: string | null
-          shareholder: string
-          wallet: string | null
+          order_id: string
+          pct: number
+          person_id: string
+          voided_at: string | null
         }
         ComputedFields: never
         Insert: {
-          amount?: number
+          amount: number
           created_at?: string
-          entry_date: string
-          entry_type: string
-          fingerprint?: string | null
+          gross_profit: number
           id?: string
-          note?: string | null
-          shareholder: string
-          wallet?: string | null
+          order_id: string
+          pct: number
+          person_id: string
+          voided_at?: string | null
         }
         Update: {
           amount?: number
           created_at?: string
-          entry_date?: string
-          entry_type?: string
-          fingerprint?: string | null
+          gross_profit?: number
+          id?: string
+          order_id?: string
+          pct?: number
+          person_id?: string
+          voided_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "commission_entries_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "order_summary"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "commission_entries_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "commission_entries_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "commission_people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "commission_entries_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "commission_summary"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      commission_payments: {
+        Row: {
+          amount: number
+          created_at: string
+          created_by: string | null
+          id: string
+          note: string | null
+          pay_date: string
+          person_id: string
+          txn_no: string
+          voided_at: string | null
+          wallet_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          created_at?: string
+          created_by?: string | null
           id?: string
           note?: string | null
-          shareholder?: string
-          wallet?: string | null
+          pay_date?: string
+          person_id: string
+          txn_no: string
+          voided_at?: string | null
+          wallet_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          note?: string | null
+          pay_date?: string
+          person_id?: string
+          txn_no?: string
+          voided_at?: string | null
+          wallet_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "commission_payments_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "commission_people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "commission_payments_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "commission_summary"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "commission_payments_wallet_id_fkey"
+            columns: ["wallet_id"]
+            isOneToOne: false
+            referencedRelation: "wallet_balances"
+            referencedColumns: ["wallet_id"]
+          },
+          {
+            foreignKeyName: "commission_payments_wallet_id_fkey"
+            columns: ["wallet_id"]
+            isOneToOne: false
+            referencedRelation: "wallets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      commission_people: {
+        Row: {
+          code: string | null
+          created_at: string
+          id: string
+          is_active: boolean
+          name: string
+          note: string | null
+          pct: number
+        }
+        ComputedFields: never
+        Insert: {
+          code?: string | null
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name: string
+          note?: string | null
+          pct: number
+        }
+        Update: {
+          code?: string | null
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          note?: string | null
+          pct?: number
+        }
+        Relationships: []
+      }
+      customers: {
+        Row: {
+          address: string | null
+          archived_at: string | null
+          created_at: string
+          id: string
+          name: string
+          note: string | null
+          phone: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string | null
+          archived_at?: string | null
+          created_at?: string
+          id?: string
+          name: string
+          note?: string | null
+          phone?: string | null
+          updated_at?: string
+        }
+        Update: {
+          address?: string | null
+          archived_at?: string | null
+          created_at?: string
+          id?: string
+          name?: string
+          note?: string | null
+          phone?: string | null
+          updated_at?: string
         }
         Relationships: []
       }
@@ -217,416 +399,104 @@ export type Database = {
         }
         Relationships: []
       }
-      dues: {
-        Row: {
-          amount: number
-          created_at: string
-          due_created: string
-          due_date: string | null
-          due_type: string
-          fingerprint: string | null
-          id: string
-          money_moved: boolean
-          person: string
-          reason: string | null
-          settled: number
-          wallet: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          amount?: number
-          created_at?: string
-          due_created: string
-          due_date?: string | null
-          due_type: string
-          fingerprint?: string | null
-          id?: string
-          money_moved?: boolean
-          person: string
-          reason?: string | null
-          settled?: number
-          wallet?: string | null
-        }
-        Update: {
-          amount?: number
-          created_at?: string
-          due_created?: string
-          due_date?: string | null
-          due_type?: string
-          fingerprint?: string | null
-          id?: string
-          money_moved?: boolean
-          person?: string
-          reason?: string | null
-          settled?: number
-          wallet?: string | null
-        }
-        Relationships: []
-      }
       expense_categories: {
         Row: {
           id: string
-          name: string
-          sort: number
-        }
-        ComputedFields: never
-        Insert: {
-          id?: string
-          name: string
-          sort?: number
-        }
-        Update: {
-          id?: string
-          name?: string
-          sort?: number
-        }
-        Relationships: []
-      }
-      fixed_assets: {
-        Row: {
-          accumulated_depreciation: number
-          asset_code: string
-          category: string | null
-          created_at: string
-          depreciation_method: string
-          depreciation_rate: number | null
-          disposal_proceeds: number | null
-          disposed_on: string | null
-          id: string
-          is_opening: boolean
-          name: string
-          note: string | null
-          original_cost: number
-          payment_account: string | null
-          purchase_date: string
-          quantity: number
-          salvage_value: number
-          status: string
-          supplier: string | null
-          updated_at: string
-          useful_life_years: number | null
-        }
-        ComputedFields: never
-        Insert: {
-          accumulated_depreciation?: number
-          asset_code: string
-          category?: string | null
-          created_at?: string
-          depreciation_method?: string
-          depreciation_rate?: number | null
-          disposal_proceeds?: number | null
-          disposed_on?: string | null
-          id?: string
-          is_opening?: boolean
-          name: string
-          note?: string | null
-          original_cost: number
-          payment_account?: string | null
-          purchase_date: string
-          quantity?: number
-          salvage_value?: number
-          status?: string
-          supplier?: string | null
-          updated_at?: string
-          useful_life_years?: number | null
-        }
-        Update: {
-          accumulated_depreciation?: number
-          asset_code?: string
-          category?: string | null
-          created_at?: string
-          depreciation_method?: string
-          depreciation_rate?: number | null
-          disposal_proceeds?: number | null
-          disposed_on?: string | null
-          id?: string
-          is_opening?: boolean
-          name?: string
-          note?: string | null
-          original_cost?: number
-          payment_account?: string | null
-          purchase_date?: string
-          quantity?: number
-          salvage_value?: number
-          status?: string
-          supplier?: string | null
-          updated_at?: string
-          useful_life_years?: number | null
-        }
-        Relationships: []
-      }
-      asset_depreciation: {
-        Row: {
-          accumulated_after: number
-          amount: number
-          asset_id: string
-          created_at: string
-          id: string
-          ledger_entry_id: string | null
-          period_month: string
-        }
-        ComputedFields: never
-        Insert: {
-          accumulated_after: number
-          amount: number
-          asset_id: string
-          created_at?: string
-          id?: string
-          ledger_entry_id?: string | null
-          period_month: string
-        }
-        Update: {
-          accumulated_after?: number
-          amount?: number
-          asset_id?: string
-          created_at?: string
-          id?: string
-          ledger_entry_id?: string | null
-          period_month?: string
-        }
-        Relationships: []
-      }
-      dtf_types: {
-        Row: {
-          id: string
-          name: string
-          sort: number
           is_active: boolean
-          created_at: string
+          name: string
+          sort: number
         }
         ComputedFields: never
         Insert: {
           id?: string
+          is_active?: boolean
           name: string
           sort?: number
-          is_active?: boolean
-          created_at?: string
         }
         Update: {
           id?: string
+          is_active?: boolean
           name?: string
           sort?: number
-          is_active?: boolean
-          created_at?: string
-        }
-        Relationships: []
-      }
-      dtf_batches: {
-        Row: {
-          id: string
-          batch_code: string
-          purchase_date: string
-          total_meters: number
-          total_amount: number
-          credit_account: string
-          is_opening: boolean
-          supplier: string | null
-          note: string | null
-          ledger_entry_id: string | null
-          created_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          id?: string
-          batch_code: string
-          purchase_date: string
-          total_meters?: number
-          total_amount: number
-          credit_account: string
-          is_opening?: boolean
-          supplier?: string | null
-          note?: string | null
-          ledger_entry_id?: string | null
-          created_at?: string
-        }
-        Update: {
-          id?: string
-          batch_code?: string
-          purchase_date?: string
-          total_meters?: number
-          total_amount?: number
-          credit_account?: string
-          is_opening?: boolean
-          supplier?: string | null
-          note?: string | null
-          ledger_entry_id?: string | null
-          created_at?: string
-        }
-        Relationships: []
-      }
-      dtf_batch_lines: {
-        Row: {
-          id: string
-          batch_id: string
-          dtf_type_id: string
-          quantity: number
-          unit_cost: number
-        }
-        ComputedFields: never
-        Insert: {
-          id?: string
-          batch_id: string
-          dtf_type_id: string
-          quantity: number
-          unit_cost: number
-        }
-        Update: {
-          id?: string
-          batch_id?: string
-          dtf_type_id?: string
-          quantity?: number
-          unit_cost?: number
-        }
-        Relationships: []
-      }
-      dtf_usage: {
-        Row: {
-          id: string
-          usage_date: string
-          dtf_type_id: string
-          quantity: number
-          cost_per_piece: number
-          cost_amount: number
-          production_ref: string | null
-          ledger_entry_id: string | null
-          created_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          id?: string
-          usage_date: string
-          dtf_type_id: string
-          quantity: number
-          cost_per_piece: number
-          cost_amount: number
-          production_ref?: string | null
-          ledger_entry_id?: string | null
-          created_at?: string
-        }
-        Update: {
-          id?: string
-          usage_date?: string
-          dtf_type_id?: string
-          quantity?: number
-          cost_per_piece?: number
-          cost_amount?: number
-          production_ref?: string | null
-          ledger_entry_id?: string | null
-          created_at?: string
-        }
-        Relationships: []
-      }
-      dtf_sales: {
-        Row: {
-          id: string
-          sale_date: string
-          customer: string | null
-          dtf_type_id: string
-          quantity: number
-          unit_cost: number
-          selling_price: number
-          revenue: number
-          cogs: number
-          paid: boolean
-          paid_account: string | null
-          ledger_entry_id: string | null
-          created_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          id?: string
-          sale_date: string
-          customer?: string | null
-          dtf_type_id: string
-          quantity: number
-          unit_cost: number
-          selling_price: number
-          revenue: number
-          cogs: number
-          paid?: boolean
-          paid_account?: string | null
-          ledger_entry_id?: string | null
-          created_at?: string
-        }
-        Update: {
-          id?: string
-          sale_date?: string
-          customer?: string | null
-          dtf_type_id?: string
-          quantity?: number
-          unit_cost?: number
-          selling_price?: number
-          revenue?: number
-          cogs?: number
-          paid?: boolean
-          paid_account?: string | null
-          ledger_entry_id?: string | null
-          created_at?: string
-        }
-        Relationships: []
-      }
-      formula_versions: {
-        Row: {
-          id: string
-          formula_key: string
-          version: number
-          params: Json
-          reason: string
-          changed_by: string | null
-          changed_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          id?: string
-          formula_key: string
-          version: number
-          params: Json
-          reason: string
-          changed_by?: string | null
-          changed_at?: string
-        }
-        Update: {
-          formula_key?: string
-          version?: number
-          params?: Json
-          reason?: string
-          changed_at?: string
         }
         Relationships: []
       }
       expenses: {
         Row: {
           amount: number
+          archived_at: string | null
+          attachment_path: string | null
           category: string
+          category_id: string | null
           created_at: string
-          description: string | null
+          created_by: string | null
           expense_date: string
-          fingerprint: string | null
           id: string
-          paid_from: string | null
+          note: string | null
+          paid: boolean
+          payee: string | null
+          txn_no: string
+          voided_at: string | null
+          wallet_id: string | null
         }
         ComputedFields: never
         Insert: {
-          amount?: number
+          amount: number
+          archived_at?: string | null
+          attachment_path?: string | null
           category: string
+          category_id?: string | null
           created_at?: string
-          description?: string | null
-          expense_date: string
-          fingerprint?: string | null
+          created_by?: string | null
+          expense_date?: string
           id?: string
-          paid_from?: string | null
+          note?: string | null
+          paid?: boolean
+          payee?: string | null
+          txn_no: string
+          voided_at?: string | null
+          wallet_id?: string | null
         }
         Update: {
           amount?: number
+          archived_at?: string | null
+          attachment_path?: string | null
           category?: string
+          category_id?: string | null
           created_at?: string
-          description?: string | null
+          created_by?: string | null
           expense_date?: string
-          fingerprint?: string | null
           id?: string
-          paid_from?: string | null
+          note?: string | null
+          paid?: boolean
+          payee?: string | null
+          txn_no?: string
+          voided_at?: string | null
+          wallet_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "expenses_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "expense_categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expenses_wallet_id_fkey"
+            columns: ["wallet_id"]
+            isOneToOne: false
+            referencedRelation: "wallet_balances"
+            referencedColumns: ["wallet_id"]
+          },
+          {
+            foreignKeyName: "expenses_wallet_id_fkey"
+            columns: ["wallet_id"]
+            isOneToOne: false
+            referencedRelation: "wallets"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       import_logs: {
         Row: {
@@ -665,48 +535,77 @@ export type Database = {
         }
         Relationships: []
       }
-      inventory_purchases: {
+      investments: {
         Row: {
-          archived_at: string | null
-          product_id: string | null
           amount: number
           created_at: string
-          fingerprint: string | null
+          created_by: string | null
+          entry_type: string
           id: string
+          inv_date: string
           note: string | null
-          paid_from: string | null
-          pieces: number
-          product_name: string
-          purchase_date: string
+          shareholder_id: string
+          txn_no: string
+          voided_at: string | null
+          wallet_id: string | null
         }
         ComputedFields: never
         Insert: {
-          archived_at?: string | null
-          product_id?: string | null
-          amount?: number
+          amount: number
           created_at?: string
-          fingerprint?: string | null
+          created_by?: string | null
+          entry_type: string
           id?: string
+          inv_date?: string
           note?: string | null
-          paid_from?: string | null
-          pieces?: number
-          product_name: string
-          purchase_date: string
+          shareholder_id: string
+          txn_no: string
+          voided_at?: string | null
+          wallet_id?: string | null
         }
         Update: {
-          archived_at?: string | null
-          product_id?: string | null
           amount?: number
           created_at?: string
-          fingerprint?: string | null
+          created_by?: string | null
+          entry_type?: string
           id?: string
+          inv_date?: string
           note?: string | null
-          paid_from?: string | null
-          pieces?: number
-          product_name?: string
-          purchase_date?: string
+          shareholder_id?: string
+          txn_no?: string
+          voided_at?: string | null
+          wallet_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "investments_shareholder_id_fkey"
+            columns: ["shareholder_id"]
+            isOneToOne: false
+            referencedRelation: "shareholder_summary"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "investments_shareholder_id_fkey"
+            columns: ["shareholder_id"]
+            isOneToOne: false
+            referencedRelation: "shareholders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "investments_wallet_id_fkey"
+            columns: ["wallet_id"]
+            isOneToOne: false
+            referencedRelation: "wallet_balances"
+            referencedColumns: ["wallet_id"]
+          },
+          {
+            foreignKeyName: "investments_wallet_id_fkey"
+            columns: ["wallet_id"]
+            isOneToOne: false
+            referencedRelation: "wallets"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       invitations: {
         Row: {
@@ -733,118 +632,523 @@ export type Database = {
         }
         Relationships: []
       }
+      opening_receivables: {
+        Row: {
+          amount: number
+          created_at: string
+          created_by: string | null
+          customer_id: string | null
+          customer_name: string
+          due_date: string | null
+          id: string
+          note: string | null
+          phone: string | null
+          txn_no: string
+          voided_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          created_at?: string
+          created_by?: string | null
+          customer_id?: string | null
+          customer_name: string
+          due_date?: string | null
+          id?: string
+          note?: string | null
+          phone?: string | null
+          txn_no: string
+          voided_at?: string | null
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          created_by?: string | null
+          customer_id?: string | null
+          customer_name?: string
+          due_date?: string | null
+          id?: string
+          note?: string | null
+          phone?: string | null
+          txn_no?: string
+          voided_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "opening_receivables_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      order_items: {
+        Row: {
+          id: string
+          item_id: string
+          order_id: string
+          qty: number
+          unit_cost: number
+          unit_price: number
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          item_id: string
+          order_id: string
+          qty: number
+          unit_cost?: number
+          unit_price?: number
+        }
+        Update: {
+          id?: string
+          item_id?: string
+          order_id?: string
+          qty?: number
+          unit_cost?: number
+          unit_price?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_items_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "stock_item_summary"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_items_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "stock_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_items_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "order_summary"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_items_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      order_other_costs: {
+        Row: {
+          amount: number
+          id: string
+          label: string
+          order_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          id?: string
+          label: string
+          order_id: string
+        }
+        Update: {
+          amount?: number
+          id?: string
+          label?: string
+          order_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_other_costs_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "order_summary"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_other_costs_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      order_payments: {
+        Row: {
+          amount: number
+          created_at: string
+          created_by: string | null
+          id: string
+          kind: string
+          note: string | null
+          order_id: string
+          pay_date: string
+          txn_no: string
+          voided_at: string | null
+          wallet_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          kind: string
+          note?: string | null
+          order_id: string
+          pay_date?: string
+          txn_no: string
+          voided_at?: string | null
+          wallet_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          kind?: string
+          note?: string | null
+          order_id?: string
+          pay_date?: string
+          txn_no?: string
+          voided_at?: string | null
+          wallet_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_payments_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "order_summary"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_payments_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_payments_wallet_id_fkey"
+            columns: ["wallet_id"]
+            isOneToOne: false
+            referencedRelation: "wallet_balances"
+            referencedColumns: ["wallet_id"]
+          },
+          {
+            foreignKeyName: "order_payments_wallet_id_fkey"
+            columns: ["wallet_id"]
+            isOneToOne: false
+            referencedRelation: "wallets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       orders: {
         Row: {
-          archived_at: string | null
-          product_id: string | null
           address: string | null
-          boosting_cost: number
+          archived_at: string | null
+          cancel_reason: string | null
+          cod_courier_amount: number
+          collection_mode: string
+          commission_pct: number | null
+          commission_person_id: string | null
           courier_cost: number
           created_at: string
-          customer_name: string | null
+          created_by: string | null
+          customer_id: string | null
+          customer_name: string
           delivery_charge: number
           design_cost: number
+          heat_press_amount: number
           id: string
+          note: string | null
           order_date: string
           order_no: string
-          other_cost: number
-          packaging_cost: number
-          payment_received: boolean
           phone: string | null
-          product_name: string
-          qty: number
+          printing_cost: number
+          restocked: boolean | null
           status: string
-          unit_price: number
           updated_at: string
-          wallet: string | null
         }
         ComputedFields: never
         Insert: {
-          archived_at?: string | null
-          product_id?: string | null
           address?: string | null
-          boosting_cost?: number
+          archived_at?: string | null
+          cancel_reason?: string | null
+          cod_courier_amount?: number
+          collection_mode?: string
+          commission_pct?: number | null
+          commission_person_id?: string | null
           courier_cost?: number
           created_at?: string
-          customer_name?: string | null
+          created_by?: string | null
+          customer_id?: string | null
+          customer_name: string
           delivery_charge?: number
           design_cost?: number
+          heat_press_amount?: number
           id?: string
-          order_date: string
+          note?: string | null
+          order_date?: string
           order_no: string
-          other_cost?: number
-          packaging_cost?: number
-          payment_received?: boolean
           phone?: string | null
-          product_name: string
-          qty?: number
+          printing_cost?: number
+          restocked?: boolean | null
           status?: string
-          unit_price?: number
           updated_at?: string
-          wallet?: string | null
         }
         Update: {
-          archived_at?: string | null
-          product_id?: string | null
           address?: string | null
-          boosting_cost?: number
+          archived_at?: string | null
+          cancel_reason?: string | null
+          cod_courier_amount?: number
+          collection_mode?: string
+          commission_pct?: number | null
+          commission_person_id?: string | null
           courier_cost?: number
           created_at?: string
-          customer_name?: string | null
+          created_by?: string | null
+          customer_id?: string | null
+          customer_name?: string
           delivery_charge?: number
           design_cost?: number
+          heat_press_amount?: number
           id?: string
+          note?: string | null
           order_date?: string
           order_no?: string
-          other_cost?: number
-          packaging_cost?: number
-          payment_received?: boolean
           phone?: string | null
-          product_name?: string
-          qty?: number
+          printing_cost?: number
+          restocked?: boolean | null
           status?: string
-          unit_price?: number
           updated_at?: string
-          wallet?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "orders_commission_person_id_fkey"
+            columns: ["commission_person_id"]
+            isOneToOne: false
+            referencedRelation: "commission_people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "orders_commission_person_id_fkey"
+            columns: ["commission_person_id"]
+            isOneToOne: false
+            referencedRelation: "commission_summary"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "orders_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+        ]
       }
-      products: {
+      payable_payments: {
         Row: {
-          image_path: string | null
-          category: string | null
+          amount: number
           created_at: string
-          earlier_investment: number | null
+          created_by: string | null
           id: string
-          name: string
-          old_cost: number | null
-          sku: string | null
-          usual_price: number | null
+          note: string | null
+          pay_date: string
+          payable_id: string
+          txn_no: string
+          voided_at: string | null
+          wallet_id: string
         }
         ComputedFields: never
         Insert: {
-          image_path?: string | null
-          category?: string | null
+          amount: number
           created_at?: string
-          earlier_investment?: number | null
+          created_by?: string | null
           id?: string
-          name: string
-          old_cost?: number | null
-          sku?: string | null
-          usual_price?: number | null
+          note?: string | null
+          pay_date?: string
+          payable_id: string
+          txn_no: string
+          voided_at?: string | null
+          wallet_id: string
         }
         Update: {
-          image_path?: string | null
-          category?: string | null
+          amount?: number
           created_at?: string
-          earlier_investment?: number | null
+          created_by?: string | null
           id?: string
-          name?: string
-          old_cost?: number | null
-          sku?: string | null
-          usual_price?: number | null
+          note?: string | null
+          pay_date?: string
+          payable_id?: string
+          txn_no?: string
+          voided_at?: string | null
+          wallet_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "payable_payments_payable_id_fkey"
+            columns: ["payable_id"]
+            isOneToOne: false
+            referencedRelation: "payables"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payable_payments_payable_id_fkey"
+            columns: ["payable_id"]
+            isOneToOne: false
+            referencedRelation: "payables_summary"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payable_payments_wallet_id_fkey"
+            columns: ["wallet_id"]
+            isOneToOne: false
+            referencedRelation: "wallet_balances"
+            referencedColumns: ["wallet_id"]
+          },
+          {
+            foreignKeyName: "payable_payments_wallet_id_fkey"
+            columns: ["wallet_id"]
+            isOneToOne: false
+            referencedRelation: "wallets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payables: {
+        Row: {
+          amount: number
+          created_at: string
+          created_by: string | null
+          due_date: string | null
+          id: string
+          kind: string
+          note: string | null
+          party_name: string
+          party_type: string
+          payable_date: string
+          reason: string | null
+          ref_id: string | null
+          ref_type: string | null
+          supplier_id: string | null
+          txn_no: string
+          voided_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          created_at?: string
+          created_by?: string | null
+          due_date?: string | null
+          id?: string
+          kind: string
+          note?: string | null
+          party_name: string
+          party_type?: string
+          payable_date?: string
+          reason?: string | null
+          ref_id?: string | null
+          ref_type?: string | null
+          supplier_id?: string | null
+          txn_no: string
+          voided_at?: string | null
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          created_by?: string | null
+          due_date?: string | null
+          id?: string
+          kind?: string
+          note?: string | null
+          party_name?: string
+          party_type?: string
+          payable_date?: string
+          reason?: string | null
+          ref_id?: string | null
+          ref_type?: string | null
+          supplier_id?: string | null
+          txn_no?: string
+          voided_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payables_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "suppliers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      receivable_payments: {
+        Row: {
+          amount: number
+          created_at: string
+          created_by: string | null
+          id: string
+          note: string | null
+          opening_receivable_id: string
+          pay_date: string
+          txn_no: string
+          voided_at: string | null
+          wallet_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          note?: string | null
+          opening_receivable_id: string
+          pay_date?: string
+          txn_no: string
+          voided_at?: string | null
+          wallet_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          note?: string | null
+          opening_receivable_id?: string
+          pay_date?: string
+          txn_no?: string
+          voided_at?: string | null
+          wallet_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "receivable_payments_opening_receivable_id_fkey"
+            columns: ["opening_receivable_id"]
+            isOneToOne: false
+            referencedRelation: "opening_receivables"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "receivable_payments_wallet_id_fkey"
+            columns: ["wallet_id"]
+            isOneToOne: false
+            referencedRelation: "wallet_balances"
+            referencedColumns: ["wallet_id"]
+          },
+          {
+            foreignKeyName: "receivable_payments_wallet_id_fkey"
+            columns: ["wallet_id"]
+            isOneToOne: false
+            referencedRelation: "wallets"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       reminders: {
         Row: {
@@ -884,7 +1188,6 @@ export type Database = {
         Row: {
           created_at: string
           data: NonNullable<Json>
-          frequency: string
           id: string
           period_start: string
         }
@@ -892,159 +1195,270 @@ export type Database = {
         Insert: {
           created_at?: string
           data: NonNullable<Json>
-          frequency?: string
           id?: string
           period_start: string
         }
         Update: {
           created_at?: string
           data?: NonNullable<Json>
-          frequency?: string
           id?: string
           period_start?: string
         }
         Relationships: []
       }
-      share_transactions: {
+      shareholders: {
         Row: {
-          amount: number | null
-          capital_log_id: string | null
           created_at: string
-          created_by: string | null
-          currency: string
-          from_shareholder_id: string | null
           id: string
-          investment_type: string | null
+          is_active: boolean
+          name: string
           note: string | null
-          pre_money_valuation: number | null
-          price_per_share: number | null
-          reference: string | null
-          request_id: string | null
-          reversed_at: string | null
-          reversed_by: string | null
-          reverses_id: string | null
-          shares: number
-          status: string
-          to_shareholder_id: string | null
-          tx_date: string
-          tx_type: string
-          wallet: string | null
+          ownership_pct: number | null
+          shares: number | null
         }
         ComputedFields: never
         Insert: {
-          amount?: number | null
-          capital_log_id?: string | null
           created_at?: string
-          created_by?: string | null
-          currency?: string
-          from_shareholder_id?: string | null
           id?: string
-          investment_type?: string | null
+          is_active?: boolean
+          name: string
           note?: string | null
-          pre_money_valuation?: number | null
-          price_per_share?: number | null
-          reference?: string | null
-          request_id?: string | null
-          reversed_at?: string | null
-          reversed_by?: string | null
-          reverses_id?: string | null
-          shares: number
-          status?: string
-          to_shareholder_id?: string | null
-          tx_date: string
-          tx_type: string
-          wallet?: string | null
+          ownership_pct?: number | null
+          shares?: number | null
         }
         Update: {
-          amount?: number | null
-          capital_log_id?: string | null
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          note?: string | null
+          ownership_pct?: number | null
+          shares?: number | null
+        }
+        Relationships: []
+      }
+      stock_entries: {
+        Row: {
+          archived_at: string | null
+          created_at: string
+          created_by: string | null
+          entry_date: string
+          entry_type: string
+          id: string
+          item_id: string
+          note: string | null
+          paid_amount: number
+          qty: number
+          supplier_id: string | null
+          total_cost: number
+          txn_no: string
+          unit_cost: number
+          unpaid_amount: number
+          voided_at: string | null
+          wallet_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          archived_at?: string | null
           created_at?: string
           created_by?: string | null
-          currency?: string
-          from_shareholder_id?: string | null
+          entry_date?: string
+          entry_type: string
           id?: string
-          investment_type?: string | null
+          item_id: string
           note?: string | null
-          pre_money_valuation?: number | null
-          price_per_share?: number | null
-          reference?: string | null
-          request_id?: string | null
-          reversed_at?: string | null
-          reversed_by?: string | null
-          reverses_id?: string | null
-          shares?: number
-          status?: string
-          to_shareholder_id?: string | null
-          tx_date?: string
-          tx_type?: string
-          wallet?: string | null
+          paid_amount?: number
+          qty: number
+          supplier_id?: string | null
+          total_cost: number
+          txn_no: string
+          unit_cost: number
+          unpaid_amount?: number
+          voided_at?: string | null
+          wallet_id?: string | null
+        }
+        Update: {
+          archived_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          entry_date?: string
+          entry_type?: string
+          id?: string
+          item_id?: string
+          note?: string | null
+          paid_amount?: number
+          qty?: number
+          supplier_id?: string | null
+          total_cost?: number
+          txn_no?: string
+          unit_cost?: number
+          unpaid_amount?: number
+          voided_at?: string | null
+          wallet_id?: string | null
         }
         Relationships: [
           {
-            foreignKeyName: "share_transactions_from_shareholder_id_fkey"
-            columns: ["from_shareholder_id"]
+            foreignKeyName: "stock_entries_item_id_fkey"
+            columns: ["item_id"]
             isOneToOne: false
-            referencedRelation: "shareholders"
+            referencedRelation: "stock_item_summary"
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "share_transactions_reverses_id_fkey"
-            columns: ["reverses_id"]
+            foreignKeyName: "stock_entries_item_id_fkey"
+            columns: ["item_id"]
             isOneToOne: false
-            referencedRelation: "share_transactions"
+            referencedRelation: "stock_items"
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "share_transactions_to_shareholder_id_fkey"
-            columns: ["to_shareholder_id"]
+            foreignKeyName: "stock_entries_supplier_id_fkey"
+            columns: ["supplier_id"]
             isOneToOne: false
-            referencedRelation: "shareholders"
+            referencedRelation: "suppliers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_entries_wallet_id_fkey"
+            columns: ["wallet_id"]
+            isOneToOne: false
+            referencedRelation: "wallet_balances"
+            referencedColumns: ["wallet_id"]
+          },
+          {
+            foreignKeyName: "stock_entries_wallet_id_fkey"
+            columns: ["wallet_id"]
+            isOneToOne: false
+            referencedRelation: "wallets"
             referencedColumns: ["id"]
           },
         ]
       }
-      shareholders: {
+      stock_items: {
         Row: {
-          active: boolean
+          archived_at: string | null
+          category: string | null
           created_at: string
-          email: string | null
           id: string
-          initial_investment: number
-          joined_on: string | null
+          image_path: string | null
+          is_active: boolean
+          low_stock_level: number | null
+          module: string
           name: string
-          phone: string | null
-          share_pct: number
+          note: string | null
+          selling_price: number
+          sku: string | null
+          unit: string
+          updated_at: string
         }
         ComputedFields: never
         Insert: {
-          active?: boolean
+          archived_at?: string | null
+          category?: string | null
           created_at?: string
-          email?: string | null
           id?: string
-          initial_investment?: number
-          joined_on?: string | null
+          image_path?: string | null
+          is_active?: boolean
+          low_stock_level?: number | null
+          module: string
           name: string
-          phone?: string | null
-          share_pct?: number
+          note?: string | null
+          selling_price?: number
+          sku?: string | null
+          unit?: string
+          updated_at?: string
         }
         Update: {
-          active?: boolean
+          archived_at?: string | null
+          category?: string | null
           created_at?: string
-          email?: string | null
           id?: string
-          initial_investment?: number
-          joined_on?: string | null
+          image_path?: string | null
+          is_active?: boolean
+          low_stock_level?: number | null
+          module?: string
           name?: string
-          phone?: string | null
-          share_pct?: number
+          note?: string | null
+          selling_price?: number
+          sku?: string | null
+          unit?: string
+          updated_at?: string
         }
         Relationships: []
+      }
+      stock_moves: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          item_id: string
+          move_date: string
+          move_type: string
+          note: string | null
+          qty: number
+          ref_id: string | null
+          ref_type: string | null
+          reverses: string | null
+          value: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          item_id: string
+          move_date?: string
+          move_type: string
+          note?: string | null
+          qty: number
+          ref_id?: string | null
+          ref_type?: string | null
+          reverses?: string | null
+          value: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          item_id?: string
+          move_date?: string
+          move_type?: string
+          note?: string | null
+          qty?: number
+          ref_id?: string | null
+          ref_type?: string | null
+          reverses?: string | null
+          value?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stock_moves_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "stock_item_summary"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_moves_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "stock_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_moves_reverses_fkey"
+            columns: ["reverses"]
+            isOneToOne: false
+            referencedRelation: "stock_moves"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       suppliers: {
         Row: {
           address: string | null
+          archived_at: string | null
           created_at: string
-          email: string | null
           id: string
           name: string
           note: string | null
@@ -1053,8 +1467,8 @@ export type Database = {
         ComputedFields: never
         Insert: {
           address?: string | null
+          archived_at?: string | null
           created_at?: string
-          email?: string | null
           id?: string
           name: string
           note?: string | null
@@ -1062,8 +1476,8 @@ export type Database = {
         }
         Update: {
           address?: string | null
+          archived_at?: string | null
           created_at?: string
-          email?: string | null
           id?: string
           name?: string
           note?: string | null
@@ -1071,40 +1485,88 @@ export type Database = {
         }
         Relationships: []
       }
-      activity_log: {
+      transfers: {
         Row: {
-          action: string
-          actor_email: string | null
-          actor_id: string | null
+          amount: number
           created_at: string
+          created_by: string | null
+          from_wallet_id: string
           id: string
-          new_data: Json | null
-          old_data: Json | null
-          record_id: string | null
-          table_name: string
+          note: string | null
+          to_wallet_id: string
+          transfer_date: string
+          txn_no: string
+          voided_at: string | null
         }
         ComputedFields: never
         Insert: {
-          action: string
-          actor_email?: string | null
-          actor_id?: string | null
+          amount: number
           created_at?: string
+          created_by?: string | null
+          from_wallet_id: string
           id?: string
-          new_data?: Json | null
-          old_data?: Json | null
-          record_id?: string | null
-          table_name: string
+          note?: string | null
+          to_wallet_id: string
+          transfer_date?: string
+          txn_no: string
+          voided_at?: string | null
         }
         Update: {
-          action?: string
-          actor_email?: string | null
-          actor_id?: string | null
+          amount?: number
           created_at?: string
+          created_by?: string | null
+          from_wallet_id?: string
           id?: string
-          new_data?: Json | null
-          old_data?: Json | null
-          record_id?: string | null
-          table_name?: string
+          note?: string | null
+          to_wallet_id?: string
+          transfer_date?: string
+          txn_no?: string
+          voided_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "transfers_from_wallet_id_fkey"
+            columns: ["from_wallet_id"]
+            isOneToOne: false
+            referencedRelation: "wallet_balances"
+            referencedColumns: ["wallet_id"]
+          },
+          {
+            foreignKeyName: "transfers_from_wallet_id_fkey"
+            columns: ["from_wallet_id"]
+            isOneToOne: false
+            referencedRelation: "wallets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transfers_to_wallet_id_fkey"
+            columns: ["to_wallet_id"]
+            isOneToOne: false
+            referencedRelation: "wallet_balances"
+            referencedColumns: ["wallet_id"]
+          },
+          {
+            foreignKeyName: "transfers_to_wallet_id_fkey"
+            columns: ["to_wallet_id"]
+            isOneToOne: false
+            referencedRelation: "wallets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      txn_counters: {
+        Row: {
+          last_no: number
+          prefix: string
+        }
+        ComputedFields: never
+        Insert: {
+          last_no?: number
+          prefix: string
+        }
+        Update: {
+          last_no?: number
+          prefix?: string
         }
         Relationships: []
       }
@@ -1130,221 +1592,435 @@ export type Database = {
         }
         Relationships: []
       }
-      valuation_items: {
+      valuation_snapshots: {
         Row: {
-          amount: number
-          category: string
           created_at: string
           created_by: string | null
-          currency: string
-          description: string
-          effective_date: string
+          data: NonNullable<Json>
+          id: string
+          note: string | null
+          shareholders: NonNullable<Json>
+          snap_date: string
+          source: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          data: NonNullable<Json>
+          id?: string
+          note?: string | null
+          shareholders?: NonNullable<Json>
+          snap_date: string
+          source?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          data?: NonNullable<Json>
+          id?: string
+          note?: string | null
+          shareholders?: NonNullable<Json>
+          snap_date?: string
+          source?: string
+        }
+        Relationships: []
+      }
+      wallet_txns: {
+        Row: {
+          amount: number
+          created_at: string
+          created_by: string | null
+          direction: string
           id: string
           kind: string
           note: string | null
-          reference: string | null
-          status: string
-          updated_at: string
-          updated_by: string | null
-          valuation_basis: string
+          ref_id: string | null
+          ref_type: string | null
+          reverses: string | null
+          txn_date: string
+          txn_no: string
+          wallet_id: string
         }
         ComputedFields: never
         Insert: {
           amount: number
-          category: string
           created_at?: string
           created_by?: string | null
-          currency?: string
-          description: string
-          effective_date?: string
+          direction: string
           id?: string
           kind: string
           note?: string | null
-          reference?: string | null
-          status?: string
-          updated_at?: string
-          updated_by?: string | null
-          valuation_basis?: string
+          ref_id?: string | null
+          ref_type?: string | null
+          reverses?: string | null
+          txn_date?: string
+          txn_no: string
+          wallet_id: string
         }
         Update: {
           amount?: number
-          category?: string
           created_at?: string
           created_by?: string | null
-          currency?: string
-          description?: string
-          effective_date?: string
+          direction?: string
           id?: string
           kind?: string
           note?: string | null
-          reference?: string | null
-          status?: string
-          updated_at?: string
-          updated_by?: string | null
-          valuation_basis?: string
+          ref_id?: string | null
+          ref_type?: string | null
+          reverses?: string | null
+          txn_date?: string
+          txn_no?: string
+          wallet_id?: string
         }
-        Relationships: []
-      }
-      valuation_snapshots: {
-        Row: {
-          breakdown: NonNullable<Json>
-          created_at: string
-          created_by: string | null
-          currency: string
-          id: string
-          method: string
-          net_valuation: number
-          note: string | null
-          ownership: NonNullable<Json>
-          snapshot_at: string
-          source: string
-          source_ref: string | null
-          total_assets: number
-          total_liabilities: number
-          total_shares: number
-          value_per_share: number | null
-        }
-        ComputedFields: never
-        Insert: {
-          breakdown?: NonNullable<Json>
-          created_at?: string
-          created_by?: string | null
-          currency?: string
-          id?: string
-          method?: string
-          net_valuation: number
-          note?: string | null
-          ownership?: NonNullable<Json>
-          snapshot_at?: string
-          source: string
-          source_ref?: string | null
-          total_assets: number
-          total_liabilities: number
-          total_shares: number
-          value_per_share?: number | null
-        }
-        Update: {
-          breakdown?: NonNullable<Json>
-          created_at?: string
-          created_by?: string | null
-          currency?: string
-          id?: string
-          method?: string
-          net_valuation?: number
-          note?: string | null
-          ownership?: NonNullable<Json>
-          snapshot_at?: string
-          source?: string
-          source_ref?: string | null
-          total_assets?: number
-          total_liabilities?: number
-          total_shares?: number
-          value_per_share?: number | null
-        }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "wallet_txns_reverses_fkey"
+            columns: ["reverses"]
+            isOneToOne: false
+            referencedRelation: "wallet_txns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wallet_txns_wallet_id_fkey"
+            columns: ["wallet_id"]
+            isOneToOne: false
+            referencedRelation: "wallet_balances"
+            referencedColumns: ["wallet_id"]
+          },
+          {
+            foreignKeyName: "wallet_txns_wallet_id_fkey"
+            columns: ["wallet_id"]
+            isOneToOne: false
+            referencedRelation: "wallets"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       wallets: {
         Row: {
-          correction: number
           created_at: string
           id: string
+          is_active: boolean
+          kind: string
           name: string
+          opening_balance: number
           sort: number
-          starting_balance: number
         }
         ComputedFields: never
         Insert: {
-          correction?: number
           created_at?: string
           id?: string
+          is_active?: boolean
+          kind?: string
           name: string
+          opening_balance?: number
           sort?: number
-          starting_balance?: number
         }
         Update: {
-          correction?: number
           created_at?: string
           id?: string
+          is_active?: boolean
+          kind?: string
           name?: string
+          opening_balance?: number
           sort?: number
-          starting_balance?: number
         }
         Relationships: []
       }
     }
     Views: {
-      ledger_account_balances: {
+      commission_summary: {
         Row: {
-          account_type: string | null
           code: string | null
+          earned: number | null
+          id: string | null
+          is_active: boolean | null
           name: string | null
-          net_debit: number | null
-          total_credit: number | null
-          total_debit: number | null
+          paid: number | null
+          pct: number | null
+          remaining: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
-      ledger_trial_balance: {
+      order_summary: {
         Row: {
-          is_balanced: boolean | null
-          total_credit: number | null
-          total_debit: number | null
+          address: string | null
+          archived_at: string | null
+          cancel_reason: string | null
+          cod_courier_amount: number | null
+          cod_held: number | null
+          collection_mode: string | null
+          commission_amount: number | null
+          commission_earned: number | null
+          commission_pct: number | null
+          commission_person_code: string | null
+          commission_person_id: string | null
+          commission_person_name: string | null
+          courier_cost: number | null
+          created_at: string | null
+          created_by: string | null
+          customer_id: string | null
+          customer_name: string | null
+          delivery_charge: number | null
+          design_cost: number | null
+          gross_profit: number | null
+          heat_press_amount: number | null
+          id: string | null
+          is_sale: boolean | null
+          net_profit: number | null
+          note: string | null
+          order_date: string | null
+          order_no: string | null
+          other_costs: number | null
+          payment_status: string | null
+          phone: string | null
+          printing_cost: number | null
+          product_amount: number | null
+          product_cost: number | null
+          receipts: number | null
+          receivable: number | null
+          received_total: number | null
+          refunds: number | null
+          restocked: boolean | null
+          settlements: number | null
+          status: string | null
+          total_cod: number | null
+          updated_at: string | null
         }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "orders_commission_person_id_fkey"
+            columns: ["commission_person_id"]
+            isOneToOne: false
+            referencedRelation: "commission_people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "orders_commission_person_id_fkey"
+            columns: ["commission_person_id"]
+            isOneToOne: false
+            referencedRelation: "commission_summary"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "orders_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payables_summary: {
+        Row: {
+          amount: number | null
+          created_at: string | null
+          created_by: string | null
+          due_date: string | null
+          id: string | null
+          kind: string | null
+          note: string | null
+          party_name: string | null
+          party_type: string | null
+          payable_date: string | null
+          reason: string | null
+          ref_id: string | null
+          ref_type: string | null
+          remaining: number | null
+          repaid: number | null
+          status: string | null
+          supplier_id: string | null
+          txn_no: string | null
+          voided_at: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "payables_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "suppliers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      receivables_all: {
+        Row: {
+          customer_id: string | null
+          customer_name: string | null
+          due_date: string | null
+          entry_date: string | null
+          note: string | null
+          phone: string | null
+          received: number | null
+          ref_id: string | null
+          reference: string | null
+          remaining: number | null
+          source: string | null
+          status: string | null
+          total_due: number | null
+        }
+        ComputedFields: never
         Relationships: []
       }
-      dtf_stock: {
+      shareholder_summary: {
         Row: {
-          dtf_type_id: string | null
+          capital: number | null
+          capital_ratio_pct: number | null
+          id: string | null
           name: string | null
-          quantity: number | null
-          value: number | null
+          ownership_pct: number | null
+          recorded_pct: number | null
+          share_pct: number | null
+          shares: number | null
         }
+        ComputedFields: never
+        Relationships: []
+      }
+      stock_item_summary: {
+        Row: {
+          archived_at: string | null
+          avg_cost: number | null
+          category: string | null
+          created_at: string | null
+          id: string | null
+          image_path: string | null
+          is_active: boolean | null
+          is_low: boolean | null
+          low_stock_level: number | null
+          module: string | null
+          name: string | null
+          note: string | null
+          qty_new_added: number | null
+          qty_old_added: number | null
+          qty_on_hand: number | null
+          qty_used: number | null
+          selling_price: number | null
+          sku: string | null
+          stock_value: number | null
+          unit: string | null
+          updated_at: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      wallet_balances: {
+        Row: {
+          balance: number | null
+          corrections: number | null
+          is_active: boolean | null
+          kind: string | null
+          money_in: number | null
+          money_out: number | null
+          name: string | null
+          opening_balance: number | null
+          transfers_in: number | null
+          transfers_out: number | null
+          wallet_id: string | null
+        }
+        ComputedFields: never
         Relationships: []
       }
     }
     Functions: {
-      save_formula_version: {
-        Args: { _key: string; _params: Json; _reason: string }
-        Returns: number
-      }
-      restore_formula_default: {
-        Args: { _key: string; _reason: string }
-        Returns: number
-      }
-      current_formula: {
-        Args: { _key: string }
-        Returns: Json
-      }
-      dtf_adjust: {
-        Args: { _type: string; _date: string; _quantity: number; _unit_cost: number | null; _is_opening: boolean; _note: string | null }
+      acting_as_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      acting_as_member: { Args: Record<PropertyKey, never>; Returns: boolean }
+      add_opening_receivable: {
+        Args: {
+          _amount: number
+          _customer: string
+          _due: string
+          _name: string
+          _note: string
+          _phone: string
+        }
         Returns: string
       }
-      record_fund_transfer: {
-        Args: { _from: string; _to: string; _amount: number; _date: string; _note: string | null }
+      add_payable: {
+        Args: {
+          _amount: number
+          _date: string
+          _due?: string
+          _party: string
+          _reason: string
+          _supplier: string
+        }
         Returns: string
       }
-      reverse_fund_transfer: {
-        Args: { _id: string; _reason: string }
+      adjust_stock: {
+        Args: {
+          _item: string
+          _qty_delta: number
+          _reason: string
+          _unit_cost?: number
+        }
+        Returns: string
+      }
+      archive_record: {
+        Args: { _archive?: boolean; _id: string; _table: string }
         Returns: undefined
       }
-      settle_payable: {
-        Args: { _payable: string; _amount: number; _paid_on: string; _account: string; _party: string | null; _note: string | null }
+      business_valuation: { Args: Record<PropertyKey, never>; Returns: Json }
+      cancel_order: {
+        Args: { _order: string; _reason?: string; _restock: boolean }
+        Returns: undefined
+      }
+      claim_my_invitations: {
+        Args: Record<PropertyKey, never>
+        Returns: Database["public"]["Enums"]["app_role"][]
+      }
+      correct_wallet: {
+        Args: { _delta: number; _reason: string; _wallet: string }
         Returns: string
       }
-      record_dtf_batch: {
-        Args: { _batch_code: string; _date: string; _total_meters: number; _total_amount: number; _credit_account: string; _is_opening: boolean; _supplier: string | null; _note: string | null; _lines: Json }
+      dashboard_summary: { Args: { _year?: number }; Returns: Json }
+      edit_asset: {
+        Args: {
+          _category: string
+          _date: string
+          _id: string
+          _name: string
+          _note: string
+          _paid?: number
+          _supplier?: string
+          _supplier_name?: string
+          _type: string
+          _value: number
+          _wallet?: string
+        }
         Returns: string
       }
-      post_dtf_usage: {
-        Args: { _type: string; _quantity: number; _cost_per_piece: number | null; _date: string; _production_ref: string | null }
+      edit_expense: {
+        Args: {
+          _amount: number
+          _attachment?: string
+          _category: string
+          _date: string
+          _id: string
+          _note: string
+          _paid: boolean
+          _payee?: string
+          _wallet: string
+        }
         Returns: string
       }
-      post_dtf_sale: {
-        Args: { _type: string; _quantity: number; _unit_cost: number | null; _selling_price: number; _date: string; _customer: string | null; _paid: boolean; _paid_account: string | null }
-        Returns: string
-      }
-      post_asset_depreciation: {
-        Args: { _amount: number; _asset_id: string; _period: string }
+      edit_stock_entry: {
+        Args: {
+          _date: string
+          _id: string
+          _item: string
+          _note: string
+          _paid?: number
+          _qty: number
+          _supplier?: string
+          _supplier_name?: string
+          _type: string
+          _unit_cost: number
+          _wallet?: string
+        }
         Returns: string
       }
       has_role: {
@@ -1354,30 +2030,253 @@ export type Database = {
         }
         Returns: boolean
       }
-      import_workbook: {
-        Args: { _file_name: string; _payload: Json }
+      import_opening: {
+        Args: { _commit?: boolean; _file_name: string; _payload: Json }
         Returns: Json
       }
       is_member: { Args: { _user_id: string }; Returns: boolean }
-      record_share_transaction: { Args: { _p: Json }; Returns: string }
-      reverse_share_transaction: {
-        Args: { _id: string; _reason: string }
+      next_txn_id: { Args: { _prefix: string }; Returns: string }
+      pay_commission: {
+        Args: {
+          _amount: number
+          _date: string
+          _note?: string
+          _person: string
+          _wallet: string
+        }
         Returns: string
       }
+      pb_create: {
+        Args: {
+          _amount: number
+          _date: string
+          _due?: string
+          _kind: string
+          _party: string
+          _reason: string
+          _ref_id: string
+          _ref_type: string
+          _supplier: string
+        }
+        Returns: string
+      }
+      pb_void_ref: {
+        Args: { _ref_id: string; _ref_type: string }
+        Returns: undefined
+      }
+      post_asset: {
+        Args: {
+          _category: string
+          _date: string
+          _name: string
+          _note: string
+          _paid?: number
+          _supplier?: string
+          _supplier_name?: string
+          _type: string
+          _value: number
+          _wallet?: string
+        }
+        Returns: string
+      }
+      post_expense: {
+        Args: {
+          _amount: number
+          _attachment?: string
+          _category: string
+          _date: string
+          _note: string
+          _paid: boolean
+          _payee?: string
+          _wallet: string
+        }
+        Returns: string
+      }
+      post_investment: {
+        Args: {
+          _amount: number
+          _date: string
+          _note?: string
+          _shareholder: string
+          _type: string
+          _wallet: string
+        }
+        Returns: string
+      }
+      post_stock_entry: {
+        Args: {
+          _date: string
+          _item: string
+          _note: string
+          _paid?: number
+          _qty: number
+          _supplier?: string
+          _supplier_name?: string
+          _type: string
+          _unit_cost: number
+          _wallet?: string
+        }
+        Returns: string
+      }
+      post_transfer: {
+        Args: {
+          _amount: number
+          _date: string
+          _from: string
+          _note?: string
+          _to: string
+        }
+        Returns: string
+      }
+      receive_payment: {
+        Args: {
+          _amount: number
+          _date: string
+          _note?: string
+          _ref: string
+          _source: string
+          _wallet: string
+        }
+        Returns: string
+      }
+      record_loan: {
+        Args: {
+          _amount: number
+          _date: string
+          _due?: string
+          _party: string
+          _reason: string
+          _wallet: string
+        }
+        Returns: string
+      }
+      record_order_payment: {
+        Args: {
+          _amount: number
+          _date: string
+          _kind: string
+          _note?: string
+          _order: string
+          _wallet: string
+        }
+        Returns: string
+      }
+      repay_payable: {
+        Args: {
+          _amount: number
+          _date: string
+          _note?: string
+          _payable: string
+          _wallet: string
+        }
+        Returns: string
+      }
+      require_admin: { Args: Record<PropertyKey, never>; Returns: undefined }
+      require_member: { Args: Record<PropertyKey, never>; Returns: undefined }
       roll_recurring_reminders: {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
-      run_monthly_automation: {
-        Args: Record<PropertyKey, never>
+      save_order: { Args: { _p: Json }; Returns: string }
+      settle_purchase: {
+        Args: {
+          _date: string
+          _kind: string
+          _paid: number
+          _party: string
+          _reason: string
+          _ref_id: string
+          _ref_type: string
+          _supplier: string
+          _total: number
+          _wallet: string
+          _wallet_kind: string
+        }
         Returns: undefined
       }
-      setup_opening_shares: {
-        Args: { _date: string; _rows: Json }
+      sm_post: {
+        Args: {
+          _date: string
+          _item: string
+          _note?: string
+          _qty: number
+          _ref_id: string
+          _ref_type: string
+          _type: string
+          _value: number
+        }
+        Returns: string
+      }
+      sm_reverse_ref: {
+        Args: { _reason?: string; _ref_id: string; _ref_type: string }
         Returns: number
       }
-      share_balance: { Args: { _sid: string }; Returns: number }
-      sync_share_pct: { Args: Record<PropertyKey, never>; Returns: undefined }
+      stock_qty_value: {
+        Args: { _item: string }
+        Returns: Record<string, unknown>
+      }
+      take_valuation_snapshot: {
+        Args: { _note?: string; _source?: string }
+        Returns: string
+      }
+      void_asset: {
+        Args: { _id: string; _reason?: string }
+        Returns: undefined
+      }
+      void_commission_payment: {
+        Args: { _id: string; _reason?: string }
+        Returns: undefined
+      }
+      void_expense: {
+        Args: { _id: string; _reason?: string }
+        Returns: undefined
+      }
+      void_investment: {
+        Args: { _id: string; _reason?: string }
+        Returns: undefined
+      }
+      void_order_payment: {
+        Args: { _id: string; _reason?: string }
+        Returns: undefined
+      }
+      void_payable: {
+        Args: { _id: string; _reason?: string }
+        Returns: undefined
+      }
+      void_payable_payment: {
+        Args: { _id: string; _reason?: string }
+        Returns: undefined
+      }
+      void_receivable_payment: {
+        Args: { _id: string; _reason?: string }
+        Returns: undefined
+      }
+      void_stock_entry: {
+        Args: { _id: string; _reason?: string }
+        Returns: undefined
+      }
+      void_transfer: {
+        Args: { _id: string; _reason?: string }
+        Returns: undefined
+      }
+      wt_post: {
+        Args: {
+          _amount: number
+          _date: string
+          _dir: string
+          _kind: string
+          _note: string
+          _prefix?: string
+          _ref_id: string
+          _ref_type: string
+          _wallet: string
+        }
+        Returns: string
+      }
+      wt_reverse_ref: {
+        Args: { _reason?: string; _ref_id: string; _ref_type: string }
+        Returns: number
+      }
     }
     Enums: {
       app_role: "admin" | "staff"
